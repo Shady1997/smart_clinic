@@ -122,8 +122,9 @@ public class AppointmentService {
     public Appointment reschedule(TenantContext ctx, String id, Instant newStart) {
         var a = require(ctx, id);
         if (a.getStatus() != AppointmentStatus.BOOKED) throw state("Only booked appointments can be rescheduled.");
-        var slot = schedules.findSlot(ctx.clinicId(), a.getDoctorId(), newStart, false)
-                .orElseThrow(() -> unavailable(ctx.clinicId(), a.getDoctorId(), newStart, false));
+        final String doctorId = a.getDoctorId();
+        var slot = schedules.findSlot(ctx.clinicId(), doctorId, newStart, false)
+                .orElseThrow(() -> unavailable(ctx.clinicId(), doctorId, newStart, false));
         Instant old = a.getStartAt();
         a.setStartAt(slot.start());
         a.setEndAt(slot.end());
