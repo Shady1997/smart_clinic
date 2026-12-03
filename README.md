@@ -48,9 +48,9 @@ Only **Docker** is required (Docker Desktop on Windows/macOS with ≥ 6 GB memor
 docker compose up -d --build          # first build: 5–15 min (downloads Maven and npm packages)
 docker compose ps                     # wait until "api" shows (healthy)
 ```
-Open **http://localhost:3000**. Also available: API docs http://localhost:8080/api/v1/docs · emails http://localhost:8025 · files http://localhost:9001.
+Open **http://localhost:3000**. Also available: API docs http://localhost:8080/api/v1/docs · emails http://localhost:8025.
 
-The containers include everything: Java 21 runtime, Tesseract OCR with Arabic and English, fonts for PDF rendering, nginx serving the web app and proxying `/api` and `/ws`, MongoDB (replica set), Redis, ClamAV, MinIO and Mailpit. The API runs with the `dev` profile: payment sandbox, demo drug data (not for clinical use), the rule-based demo AI assistant, and `admin@smartclinic.local` as platform administrator.
+The containers include everything: Java 21 runtime, Tesseract OCR with Arabic and English, fonts for PDF rendering, nginx serving the web app and proxying `/api` and `/ws`, MongoDB (replica set), Redis, ClamAV and Mailpit. Uploaded documents are kept on the `documents-data` Docker volume (production uses an encrypted S3 bucket). The API runs with the `dev` profile: payment sandbox, demo drug data (not for clinical use), the rule-based demo AI assistant, and `admin@smartclinic.local` as platform administrator.
 
 ClamAV downloads virus signatures on its first start (5–10 minutes, ~2 GB RAM). Until it's ready, uploads are refused with "virus scanner unavailable"; everything else works.
 

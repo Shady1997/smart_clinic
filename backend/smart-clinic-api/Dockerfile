@@ -13,6 +13,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --create-home app
 WORKDIR /app
+RUN mkdir -p /app/data/documents && chown -R app:app /app/data
 COPY --from=build /src/target/smart-clinic-api-*.jar app.jar
 USER app
 ENV JAVA_TOOL_OPTIONS="-Djava.awt.headless=true"
