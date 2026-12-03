@@ -38,6 +38,7 @@ public class PaymobGateway implements PaymentGateway {
     private final ObjectMapper mapper;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
+    @org.springframework.beans.factory.annotation.Autowired
     public PaymobGateway(AppProperties props, ObjectMapper mapper) {
         this(props.payments().paymob(), mapper);
     }

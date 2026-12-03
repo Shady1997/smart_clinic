@@ -77,7 +77,8 @@ public class VisitService {
         v.setVisitType(type);
         v.setVisitDate(visitDate == null ? Instant.now() : visitDate);
         v.getContent().setChiefComplaint(chiefComplaint == null ? null : chiefComplaint.trim());
-        String code = templateCode != null && !templateCode.isBlank() ? templateCode : v.getSpecialtyCode();
+        String code = templateCode != null && !templateCode.isBlank() ? templateCode
+                : v.getSpecialtyCode() != null ? v.getSpecialtyCode() : "GENERAL_PRACTICE";   // clinics without a specialty use general practice
         var template = templatesProvider.getObject().resolveLatest(ctx.organizationId(), code);
         if (template.isPresent()) applyTemplate(v, template.get());
         if (templateCode != null && !templateCode.isBlank() && v.getTemplateCode() == null) {

@@ -20,11 +20,12 @@ services:
 
   frontend-tests:
     image: node:22-alpine
-    working_dir: /app
+    # The whole repository is mounted: some frontend tests check backend files (error codes, safety alert types).
+    working_dir: /repo/frontend/web
     command: ["sh", "-c", "npm ci && npm run typecheck && npm test && npm run build"]
     volumes:
-      - ./frontend/web:/app
-      - /app/node_modules
+      - .:/repo
+      - /repo/frontend/web/node_modules
 
 volumes:
   maven-cache:

@@ -47,7 +47,7 @@ class MfaFlowIT extends IntegrationTestBase {
         // Password alone no longer yields tokens.
         String challenge = loginRaw(email).getResponse().getContentAsString();
         assertThat((Boolean) JsonPath.read(challenge, "$.data.mfaRequired")).isTrue();
-        assertThat((Object) JsonPath.read(challenge, "$.data.accessToken")).isNull();
+        assertThat(challenge).doesNotContain("accessToken");   // null fields are omitted from responses
         String mfaToken = JsonPath.read(challenge, "$.data.mfaToken");
 
         // The challenge token is not an access token.

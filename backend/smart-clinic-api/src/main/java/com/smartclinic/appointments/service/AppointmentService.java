@@ -64,8 +64,9 @@ public class AppointmentService {
                             Instant startAt, String reason, Appointment.Source source, boolean awaitingPayment) {
         var link = links.findByClinicIdAndPatientIdAndStatus(clinicId, patientId, "ACTIVE")
                 .orElseThrow(() -> new BusinessException(ErrorCode.PATIENT_NOT_FOUND, "Patient record was not found."));
-        var slot = schedules.findSlot(clinicId, doctorId, startAt, source == Appointment.Source.PATIENT_PORTAL)
-                .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_AVAILABLE, "That time isn't available. Choose one of the free slots."));
+        boolean forPatient = source == Appointment.Source.PATIENT_PORTAL;
+        var slot = schedules.findSlot(clinicId, doctorId, startAt, forPatient)
+                .orElseThrow(() -> unavailable(clinicId, doctorId, startAt, forPatient));
         ZoneId zone = schedules.zone(clinicId);
 
         var a = new Appointment();
@@ -122,7 +123,7 @@ public class AppointmentService {
         var a = require(ctx, id);
         if (a.getStatus() != AppointmentStatus.BOOKED) throw state("Only booked appointments can be rescheduled.");
         var slot = schedules.findSlot(ctx.clinicId(), a.getDoctorId(), newStart, false)
-                .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_AVAILABLE, "That time isn't available. Choose one of the free slots."));
+                .orElseThrow(() -> unavailable(ctx.clinicId(), a.getDoctorId(), newStart, false));
         Instant old = a.getStartAt();
         a.setStartAt(slot.start());
         a.setEndAt(slot.end());
@@ -202,6 +203,15 @@ public class AppointmentService {
 
     static String slotKey(String doctorId, Instant start) {
         return doctorId + "|" + start.getEpochSecond();
+    }
+
+
+    /** A time on the schedule grid that is no longer free was just taken (409); anything else isn't bookable (400). */
+    private BusinessException unavailable(String clinicId, String doctorId, Instant start, boolean forPatient) {
+        if (schedules.isOnGrid(clinicId, doctorId, start, forPatient)) {
+            return new BusinessException(ErrorCode.SLOT_TAKEN, "Someone just booked that time. Choose another slot.");
+        }
+        return new BusinessException(ErrorCode.SLOT_NOT_AVAILABLE, "That time isn't available. Choose one of the free slots.");
     }
 
     private static BusinessException slotTaken() {

@@ -135,6 +135,17 @@ public class ScheduleService {
         return availability(clinicId, doctorId, day, day, forPatient).stream().filter(s -> s.start().equals(start)).findFirst();
     }
 
+    /** True if start is on the doctor's slot grid for that day (working hours, notice, window), booked or not. */
+    boolean isOnGrid(String clinicId, String doctorId, Instant start, boolean forPatient) {
+        var schedule = schedules.findByClinicIdAndDoctorId(clinicId, doctorId).orElse(null);
+        if (schedule == null || (forPatient && !schedule.isAllowPatientBooking())) return false;
+        ZoneId zone = zone(clinicId);
+        LocalDate day = start.atZone(zone).toLocalDate();
+        Instant earliest = Instant.now().plus(Duration.ofMinutes(forPatient ? schedule.getMinNoticeMinutes() : 0));
+        LocalDate lastAllowed = forPatient ? LocalDate.now(zone).plusDays(schedule.getBookingWindowDays()) : null;
+        return SlotGenerator.candidates(schedule, day, day, zone, earliest, lastAllowed).stream().anyMatch(w -> w.start().equals(start));
+    }
+
     public Optional<DoctorSchedule> find(String clinicId, String doctorId) {
         return schedules.findByClinicIdAndDoctorId(clinicId, doctorId);
     }

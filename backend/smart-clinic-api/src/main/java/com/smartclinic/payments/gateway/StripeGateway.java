@@ -35,6 +35,7 @@ public class StripeGateway implements PaymentGateway {
     private final ObjectMapper mapper;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
+    @org.springframework.beans.factory.annotation.Autowired
     public StripeGateway(AppProperties props, ObjectMapper mapper) {
         this(props.payments().stripe().secretKey(), props.payments().stripe().webhookSecret(), mapper);
     }

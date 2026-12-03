@@ -26,6 +26,7 @@ public class ClamAvScanner implements MalwareScanner {
     private final int port;
     private final int timeoutMs;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public ClamAvScanner(AppProperties props) {
         this(props.scanning().clamavHost(), props.scanning().clamavPort(), (int) props.scanning().timeout().toMillis());
         log.info("Malware scanning: ClamAV at {}:{}", host, port);

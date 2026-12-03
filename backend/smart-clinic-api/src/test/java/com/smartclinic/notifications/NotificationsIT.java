@@ -33,15 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Epic 14: in-app notifications, queued emails, preferences, reminders and privacy of staff emails. */
 class NotificationsIT extends IntegrationTestBase {
-    static final List<EmailMessage> OUTBOX = new CopyOnWriteArrayList<>();
     static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
-
-    @TestConfiguration
-    static class CaptureMail {
-        @Bean
-        @Primary
-        EmailTransport capture() { return OUTBOX::add; }
-    }
 
     @Autowired PlatformUserLookup userLookup;
     @Autowired ClinicMembershipRepository clinicMembers;
@@ -86,12 +78,7 @@ class NotificationsIT extends IntegrationTestBase {
     }
 
     private EmailMessage awaitEmail(Predicate<EmailMessage> p) throws InterruptedException {
-        for (int i = 0; i < 30; i++) {
-            var m = OUTBOX.stream().filter(p).findFirst();
-            if (m.isPresent()) return m.get();
-            Thread.sleep(500);
-        }
-        return null;
+        return com.smartclinic.support.TestMailbox.await(p);
     }
 
     @Test

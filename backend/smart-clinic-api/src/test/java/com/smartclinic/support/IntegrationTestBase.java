@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Shared containers (started once per JVM) and helpers for API-level integration tests. */
 @SpringBootTest
+@org.springframework.context.annotation.Import(TestMailbox.Config.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class IntegrationTestBase {

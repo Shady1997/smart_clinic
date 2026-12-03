@@ -1,0 +1,12 @@
+# Only for "Option B" (backend/frontend running on your machine, infrastructure in Docker):
+#   docker compose -f docker-compose.yml -f docker-compose.local-dev.yml up -d mongo mongo-init redis mailpit
+# Publishes the infrastructure ports on all interfaces of this machine — use on a development machine/VM only.
+services:
+  mongo:
+    ports: ["27017:27017"]
+  redis:
+    ports: ["6379:6379"]
+  clamav:
+    ports: ["3310:3310"]
+  mailpit:
+    ports: ["8025:8025", "1025:1025"]

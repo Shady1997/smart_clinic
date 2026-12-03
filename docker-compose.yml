@@ -1,5 +1,6 @@
 # Local development stack. Not a production topology (see blueprint section 14).
-# Databases listen on 127.0.0.1 only; only the API (8080) and web (3000) are reachable from other machines.
+# Databases, cache and virus scanner are reachable only by the other containers (no host ports).
+# Published: web 3000, API 8080, mail viewer 8025. For running the apps outside Docker, add docker-compose.local-dev.yml.
 # Start everything:  docker compose up -d --build      → open http://localhost:3000
 name: smart-clinic
 
@@ -7,7 +8,6 @@ services:
   mongo:
     image: mongo:7.0
     command: ["--replSet", "rs0", "--bind_ip_all"]
-    ports: ["127.0.0.1:27017:27017"]
     volumes: [mongo-data:/data/db]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
@@ -23,7 +23,6 @@ services:
 
   redis:
     image: redis:7.4-alpine
-    ports: ["127.0.0.1:6379:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -32,7 +31,6 @@ services:
   # Needs about 2 GB of RAM. Signatures are refreshed automatically by freshclam inside the container.
   clamav:
     image: clamav/clamav:1.4
-    ports: ["127.0.0.1:3310:3310"]
     volumes:
       - clamav-db:/var/lib/clamav
       - ./infrastructure/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
@@ -46,7 +44,7 @@ services:
   # Local mail catcher: every email the app sends appears at http://localhost:8025 (nothing leaves the machine).
   mailpit:
     image: axllent/mailpit:v1.20
-    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+    ports: ["8025:8025"]
 
   api:
     build: ./backend/smart-clinic-api

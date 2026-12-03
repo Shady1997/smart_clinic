@@ -26,7 +26,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, JwtAuthFilter jwtFilter, ObjectMapper mapper,
-                                    CorsConfigurationSource cors) throws Exception {
+                                    @org.springframework.beans.factory.annotation.Qualifier("corsConfigurationSource") CorsConfigurationSource cors) throws Exception {
         http
             // Stateless bearer tokens for API calls. The refresh cookie is SameSite=Strict and
             // path-scoped to /api/v1/auth, which is what protects /auth/refresh from CSRF.
@@ -37,7 +37,7 @@ public class SecurityConfig {
                 .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
                 .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                 .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31536000))
-                .permissionsPolicyHeader(pp -> pp.policy("camera=(), microphone=(), geolocation=(), payment=()")))
+                .permissionsPolicy(pp -> pp.policy("camera=(), microphone=(), geolocation=(), payment=()")))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
                         "/api/v1/auth/logout", "/api/v1/auth/verify-email", "/api/v1/auth/forgot-password",

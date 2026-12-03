@@ -96,7 +96,7 @@ class TenantIsolationIT extends IntegrationTestBase {
         assertThat((String) JsonPath.read(body, "$.data.id")).isEqualTo(patientOfA);
         assertThat((String) JsonPath.read(body, "$.data.demographics.fullName")).startsWith("A. Hassan");
         // Clinic A's phone number must not leak into clinic B's copy.
-        assertThat((Object) JsonPath.read(body, "$.data.demographics.phone")).isNull();
+        assertThat((java.util.Map<String, Object>) JsonPath.read(body, "$.data.demographics")).doesNotContainKey("phone");
     }
 
     @Test

@@ -59,11 +59,11 @@ Useful commands: `docker compose logs -f api` · `docker compose down` (stop) ·
 ### Option B — apps on your machine (hot reload)
 Requirements: Docker, JDK 21, Maven 3.9+, Node 22.
 ```bash
-docker compose up -d mongo mongo-init redis mailpit       # infrastructure only
+docker compose -f docker-compose.yml -f docker-compose.local-dev.yml up -d mongo mongo-init redis mailpit   # infrastructure with host ports
 cd backend/smart-clinic-api && mvn spring-boot:run -Dspring-boot.run.profiles=dev     # API on :8080
 cd frontend/web && npm install && npm run dev                                         # web on http://localhost:5173
 ```
-IntelliJ: set *Active profiles* to `dev` in the `SmartClinicApplication` run configuration. Without the `dev` profile the app refuses to start (no secrets) — intentional. Optional locally: `docker compose up -d clamav` plus `SCANNER_TYPE=clamav`, and `sudo apt install tesseract-ocr tesseract-ocr-ara` for OCR. In this mode emails are printed to the API log as `[DEV EMAIL] … link=…` unless you set `MAIL_TRANSPORT=smtp SMTP_HOST=localhost SMTP_PORT=1025 SMTP_AUTH=false SMTP_STARTTLS=false`.
+IntelliJ: set *Active profiles* to `dev` in the `SmartClinicApplication` run configuration. Without the `dev` profile the app refuses to start (no secrets) — intentional. Optional locally: `docker compose -f docker-compose.yml -f docker-compose.local-dev.yml up -d clamav` plus `SCANNER_TYPE=clamav`, and `sudo apt install tesseract-ocr tesseract-ocr-ara` for OCR. In this mode emails are printed to the API log as `[DEV EMAIL] … link=…` unless you set `MAIL_TRANSPORT=smtp SMTP_HOST=localhost SMTP_PORT=1025 SMTP_AUTH=false SMTP_STARTTLS=false`.
 
 If the build fails with `ExceptionInInitializerError ... TypeTag :: UNKNOWN`, the IDE is using an old Lombok: reload Maven so it uses the pinned 1.18.42.
 
