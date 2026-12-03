@@ -1,0 +1,57 @@
+# Public demo on one cloud VM (Oracle Cloud Always Free, or any Ubuntu server) with automatic HTTPS.
+#   ./deploy/oracle/make-env.sh            # once: writes .env with fresh secrets and your domain
+#   docker compose -f docker-compose.yml -f docker-compose.cloud.yml up -d --build
+# Only Caddy is public (80/443). API, web, database, cache and scanner are reachable only inside Docker.
+# Demo data only — see documentation/hosting-oracle-free.md before putting anything real in it.
+services:
+  api:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      MANAGEMENT_PORT: "8081"
+      JWT_SECRET: ${JWT_SECRET:?run deploy/oracle/make-env.sh first}
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?run deploy/oracle/make-env.sh first}
+      IDENTITY_HMAC_KEY: ${IDENTITY_HMAC_KEY:?run deploy/oracle/make-env.sh first}
+      WEB_BASE_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env}
+      ALLOWED_ORIGINS: https://${APP_DOMAIN}
+      REFRESH_COOKIE_SECURE: "true"
+      TRUST_FORWARDED_FOR: "true"
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:?set PLATFORM_ADMIN_EMAILS in .env}
+      PLATFORM_ADMIN_REQUIRE_MFA: ${PLATFORM_ADMIN_REQUIRE_MFA:-true}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
+      PAYMENT_SANDBOX_SECRET: ${PAYMENT_SANDBOX_SECRET:?run deploy/oracle/make-env.sh first}
+      # Mail: captured by Mailpit (open it through an SSH tunnel) unless you fill in a real SMTP provider in .env.
+      MAIL_FROM: ${MAIL_FROM:-Smart Clinic <no-reply@smartclinic.local>}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+    ports: !reset []
+    healthcheck:
+      # Health lives on the management port in this profile.
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+  web:
+    ports: !reset []
+  clamav:
+    # Debian-based image: published for amd64 AND arm64 (Oracle Ampere A1 is arm64).
+    image: clamav/clamav-debian:1.4
+  mailpit:
+    # Not public. View it from your PC with:  ssh -L 8025:127.0.0.1:8025 ubuntu@<server-ip>  → http://localhost:8025
+    ports: !override ["127.0.0.1:8025:8025"]
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in .env}
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web: { condition: service_started }
+      api: { condition: service_healthy }
+volumes:
+  caddy-data:
+  caddy-config:

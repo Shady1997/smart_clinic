@@ -102,6 +102,19 @@ cd frontend/web && npm test
 19. **Your data**: in the patient portal (or Security for staff) download your data as JSON or request account deletion; process the request in **Admin → Data requests**.
 20. Register a patient account, fill in the profile, press **Show my code**; as the doctor, use **Connect with code** on the Patients page. Back in the patient account, switch on AI decision support for that clinic and see it appear in the clinic's consent history.
 
+## Public demo address from your own PC (ngrok, free)
+
+See [documentation/hosting-ngrok.md](documentation/hosting-ngrok.md):  `bash deploy/ngrok/tunnel.sh setup` then `bash deploy/ngrok/tunnel.sh up`.
+
+## Free online demo (Oracle Cloud)
+
+One free server, automatic HTTPS, demo data only: see [documentation/hosting-oracle-free.md](documentation/hosting-oracle-free.md).
+
+```bash
+bash deploy/oracle/prepare-server.sh && bash deploy/oracle/make-env.sh
+docker compose -f docker-compose.yml -f docker-compose.cloud.yml up -d --build
+```
+
 ## How tenant isolation works
 
 Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X-Clinic-Id`. These are a **selection, never proof**. `TenantContextInterceptor` resolves them against `organization_memberships` / `clinic_memberships` on every request, computes effective permissions, and rejects anything else with an audited 403. Patients are only reachable through a `patient_clinic_links` row for the active clinic; any other id returns 404 so identifiers cannot be probed. Access tokens contain no tenant or permission claims, so revoking a membership takes effect on the next request.

@@ -1,3 +1,5 @@
+> **Free demo hosting:** to put a demo on one free Oracle Cloud server with HTTPS, follow [hosting-oracle-free.md](hosting-oracle-free.md).
+
 # Deployment guide
 
 ## 1. Architecture in production

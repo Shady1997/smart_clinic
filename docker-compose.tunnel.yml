@@ -1,0 +1,39 @@
+# Public HTTPS address for the app running on your own PC/VM, through an ngrok tunnel (free, no port forwarding).
+# Use the helper instead of typing this:   bash deploy/ngrok/tunnel.sh setup | up | url | logs | down
+#   (= docker compose --env-file .env.ngrok -f docker-compose.yml -f docker-compose.tunnel.yml ...)
+# Runs as a SEPARATE stack ("smart-clinic-public") with its own database volumes and its own secrets,
+# so your local test data (dev profile, dev keys) is untouched. Stop the local stack first: docker compose down
+# Demo data only — never real patients.
+name: smart-clinic-public
+
+services:
+  api:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      MANAGEMENT_PORT: "8081"
+      JWT_SECRET: ${JWT_SECRET:?run bash deploy/ngrok/tunnel.sh setup}
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?run bash deploy/ngrok/tunnel.sh setup}
+      IDENTITY_HMAC_KEY: ${IDENTITY_HMAC_KEY:?run bash deploy/ngrok/tunnel.sh setup}
+      PAYMENT_SANDBOX_SECRET: ${PAYMENT_SANDBOX_SECRET:?run bash deploy/ngrok/tunnel.sh setup}
+      WEB_BASE_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env.ngrok}
+      ALLOWED_ORIGINS: https://${APP_DOMAIN}
+      REFRESH_COOKIE_SECURE: "true"
+      TRUST_FORWARDED_FOR: "true"
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:?set PLATFORM_ADMIN_EMAILS in .env.ngrok}
+      PLATFORM_ADMIN_REQUIRE_MFA: ${PLATFORM_ADMIN_REQUIRE_MFA:-true}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
+    ports: !reset []
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+  web:
+    ports: !reset []
+  # Mail viewer stays local to the VM (port 8025) — emails are captured, not delivered.
+  ngrok:
+    image: ngrok/ngrok:3
+    restart: unless-stopped
+    command: ["http", "web:80", "--url=https://${APP_DOMAIN}", "--log=stdout"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?set NGROK_AUTHTOKEN in .env.ngrok}
+    depends_on:
+      web: { condition: service_started }
+      api: { condition: service_healthy }
