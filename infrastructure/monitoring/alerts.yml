@@ -1,0 +1,50 @@
+# Alert rules for Smart Clinic. Route "page" severity to on-call (phone/SMS), "ticket" to the team channel.
+groups:
+  - name: smartclinic
+    rules:
+      - alert: ApiDown
+        expr: up{job="smartclinic-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "API not reachable by Prometheus for 2 minutes" }
+      - alert: HighServerErrorRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 1) > 0.02
+        for: 10m
+        labels: { severity: page }
+        annotations: { summary: "More than 2% of requests are failing with 5xx" }
+      - alert: SlowRequests
+        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m])) by (le)) > 1.5
+        for: 15m
+        labels: { severity: ticket }
+        annotations: { summary: "p95 latency above 1.5 s for 15 minutes" }
+      - alert: UrgentFollowUpAlertUnseen
+        expr: smartclinic_followup_urgent_unseen_15m > 0
+        for: 1m
+        labels: { severity: page }
+        annotations: { summary: "An urgent patient follow-up alert has not been seen by a doctor for 15 minutes — contact the clinic" }
+      - alert: BackgroundJobsStuck
+        expr: smartclinic_jobs_overdue > 20
+        for: 10m
+        labels: { severity: page }
+        annotations: { summary: "Background jobs are not being processed (reminders, emails, OCR, payment expiry)" }
+      - alert: BackgroundJobsFailing
+        expr: increase(smartclinic_jobs_dead[1h]) > 5 or smartclinic_jobs_dead > 50
+        labels: { severity: ticket }
+        annotations: { summary: "Background jobs are failing — check the admin portal → Background jobs" }
+      - alert: PaymentWebhookSignatureFailures
+        expr: smartclinic_webhooks_rejected_1h > 10
+        labels: { severity: ticket }
+        annotations: { summary: "Many payment webhooks with invalid signatures — wrong secret or an attack" }
+      - alert: SignInAttackSuspected
+        expr: smartclinic_login_failures_15m > 200
+        labels: { severity: page }
+        annotations: { summary: "Unusually many failed sign-ins in 15 minutes" }
+      - alert: AiFailuresHigh
+        expr: smartclinic_ai_failed_1h > 20
+        labels: { severity: ticket }
+        annotations: { summary: "AI requests failing — check the AI provider and the admin portal → AI quality" }
+      - alert: JvmMemoryHigh
+        expr: sum(jvm_memory_used_bytes{area="heap"}) / sum(jvm_memory_max_bytes{area="heap"}) > 0.9
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "JVM heap above 90% for 10 minutes" }

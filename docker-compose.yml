@@ -1,0 +1,113 @@
+# Local development stack. Not a production topology (see blueprint section 14).
+# Databases listen on 127.0.0.1 only; only the API (8080) and web (3000) are reachable from other machines.
+# Start everything:  docker compose up -d --build      → open http://localhost:3000
+name: smart-clinic
+
+services:
+  mongo:
+    image: mongo:7.0
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      retries: 20
+
+  mongo-init:
+    image: mongo:7.0
+    depends_on: { mongo: { condition: service_healthy } }
+    volumes: [./infrastructure/mongo/init-replica-set.sh:/init.sh:ro]
+    entrypoint: ["/bin/sh", "/init.sh"]
+    restart: "no"
+
+  redis:
+    image: redis:7.4-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+
+  # Antivirus. First start downloads virus signatures (~300 MB) and can take several minutes.
+  # Needs about 2 GB of RAM. Signatures are refreshed automatically by freshclam inside the container.
+  clamav:
+    image: clamav/clamav:1.4
+    ports: ["127.0.0.1:3310:3310"]
+    volumes:
+      - clamav-db:/var/lib/clamav
+      - ./infrastructure/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping", "1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10m
+
+  # Local mail catcher: every email the app sends appears at http://localhost:8025 (nothing leaves the machine).
+  mailpit:
+    image: axllent/mailpit:v1.20
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+
+  # S3-compatible private object storage for medical documents. Used by the api container;
+  # a locally run backend in the dev profile stores files on disk instead (see STORAGE_TYPE).
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-smartclinic}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-locally}
+    volumes: [minio-data:/data]
+
+  api:
+    build: ./backend/smart-clinic-api
+    depends_on:
+      mongo-init: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+      # Not "healthy": ClamAV's first start downloads signatures (several minutes). Until it's ready, uploads are
+      # refused with "virus scanner unavailable" (fail closed); everything else works immediately.
+      clamav: { condition: service_started }
+      mailpit: { condition: service_started }
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      MONGODB_URI: mongodb://mongo:27017/smart_clinic_db?replicaSet=rs0
+      REDIS_HOST: redis
+      # Set these in .env when opening the app from another machine, e.g. http://192.168.1.50:3000
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      STORAGE_TYPE: s3
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: smart-clinic-documents
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-smartclinic}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change-me-locally}
+      S3_CREATE_BUCKET: "true"
+      SCANNER_TYPE: clamav
+      CLAMAV_HOST: clamav
+      MAIL_TRANSPORT: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_AUTH: "false"
+      SMTP_STARTTLS: "false"
+    ports: ["8080:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/web/Dockerfile
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ["3000:80"]
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+  minio-data:
+  clamav-db:

@@ -1,0 +1,28 @@
+{
+  "_comment": "Placeholder prices and limits — set commercially before launch. Amounts in minor units, VAT excluded.",
+  "plans": [
+    {"code": "TRIAL", "selectable": false, "trialDays": 14,
+     "name": {"en": "Free trial", "ar": "تجربة مجانية"},
+     "limits": {"clinics": 3, "doctors": 2, "staff": 3, "aiRequestsPerMonth": 50},
+     "features": ["AI", "URGENT_CHAT", "FOLLOWUP"], "prices": {}},
+    {"code": "SOLO", "selectable": true, "rank": 1,
+     "name": {"en": "Solo doctor", "ar": "طبيب منفرد"},
+     "description": {"en": "One doctor, one clinic, a small team.", "ar": "طبيب واحد وعيادة واحدة وفريق صغير."},
+     "limits": {"clinics": 1, "doctors": 1, "staff": 2, "aiRequestsPerMonth": 200},
+     "features": ["AI", "URGENT_CHAT", "FOLLOWUP"],
+     "prices": {"EGP": {"MONTHLY": 75000, "YEARLY": 750000}, "USD": {"MONTHLY": 2900, "YEARLY": 29000}}},
+    {"code": "CLINIC", "selectable": true, "rank": 2,
+     "name": {"en": "Clinic", "ar": "عيادة"},
+     "description": {"en": "A clinic with several doctors.", "ar": "عيادة بها عدة أطباء."},
+     "limits": {"clinics": 1, "doctors": 5, "staff": 10, "aiRequestsPerMonth": 1000},
+     "features": ["AI", "URGENT_CHAT", "FOLLOWUP"],
+     "prices": {"EGP": {"MONTHLY": 200000, "YEARLY": 2000000}, "USD": {"MONTHLY": 7900, "YEARLY": 79000}}},
+    {"code": "GROUP", "selectable": true, "rank": 3,
+     "name": {"en": "Medical group", "ar": "مجموعة طبية"},
+     "description": {"en": "Several clinics under one organization.", "ar": "عدة عيادات تحت مؤسسة واحدة."},
+     "limits": {"clinics": 10, "doctors": 30, "staff": 60, "aiRequestsPerMonth": 5000},
+     "features": ["AI", "URGENT_CHAT", "FOLLOWUP"],
+     "prices": {"EGP": {"MONTHLY": 600000, "YEARLY": 6000000}, "USD": {"MONTHLY": 24900, "YEARLY": 249000}}}
+  ],
+  "vatRates": {"EG": 14.0, "SA": 15.0, "AE": 5.0, "BH": 10.0, "OM": 5.0, "JO": 16.0, "KW": 0.0, "QA": 0.0}
+}

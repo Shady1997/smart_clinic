@@ -1,0 +1,311 @@
+{
+ "name": {
+  "en": "Neurology",
+  "ar": "المخ والأعصاب"
+ },
+ "aiGuidance": "Neurology visit: consciousness, headache pattern and red flags, focal deficits, reflexes and gait.",
+ "sections": [
+  {
+   "key": "consciousness",
+   "title": {
+    "en": "Consciousness",
+    "ar": "مستوى الوعي"
+   },
+   "fields": [
+    {
+     "key": "gcs",
+     "type": "SCALE",
+     "label": {
+      "en": "Glasgow Coma Scale",
+      "ar": "مقياس غلاسكو للغيبوبة"
+     },
+     "required": true,
+     "min": 3,
+     "max": 15,
+     "step": 1,
+     "unit": "/15"
+    },
+    {
+     "key": "orientation",
+     "type": "SELECT",
+     "label": {
+      "en": "Orientation",
+      "ar": "الإدراك"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "oriented",
+       "label": {
+        "en": "Oriented",
+        "ar": "مدرك"
+       }
+      },
+      {
+       "value": "confused",
+       "label": {
+        "en": "Confused",
+        "ar": "مشوش"
+       }
+      },
+      {
+       "value": "disoriented",
+       "label": {
+        "en": "Disoriented",
+        "ar": "غير مدرك"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "symptoms",
+   "title": {
+    "en": "Symptoms",
+    "ar": "الأعراض"
+   },
+   "fields": [
+    {
+     "key": "headachePattern",
+     "type": "SELECT",
+     "label": {
+      "en": "Headache pattern",
+      "ar": "نمط الصداع"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "none",
+       "label": {
+        "en": "None",
+        "ar": "لا يوجد"
+       }
+      },
+      {
+       "value": "tension",
+       "label": {
+        "en": "Tension-type",
+        "ar": "توتري"
+       }
+      },
+      {
+       "value": "migraine",
+       "label": {
+        "en": "Migraine",
+        "ar": "صداع نصفي"
+       }
+      },
+      {
+       "value": "cluster",
+       "label": {
+        "en": "Cluster",
+        "ar": "عنقودي"
+       }
+      },
+      {
+       "value": "thunderclap",
+       "label": {
+        "en": "Thunderclap (sudden, severe)",
+        "ar": "مفاجئ وشديد"
+       }
+      },
+      {
+       "value": "other",
+       "label": {
+        "en": "Other",
+        "ar": "أخرى"
+       }
+      }
+     ],
+     "help": {
+      "en": "A thunderclap headache needs urgent assessment.",
+      "ar": "الصداع المفاجئ الشديد يحتاج تقييمًا عاجلًا."
+     }
+    },
+    {
+     "key": "seizures",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Seizures",
+      "ar": "تشنجات"
+     },
+     "required": false
+    }
+   ]
+  },
+  {
+   "key": "examination",
+   "title": {
+    "en": "Neurological examination",
+    "ar": "الفحص العصبي"
+   },
+   "fields": [
+    {
+     "key": "focalDeficits",
+     "type": "MULTISELECT",
+     "label": {
+      "en": "Focal deficits",
+      "ar": "عجز عصبي موضعي"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "none",
+       "label": {
+        "en": "None",
+        "ar": "لا يوجد"
+       }
+      },
+      {
+       "value": "weakness",
+       "label": {
+        "en": "Weakness",
+        "ar": "ضعف"
+       }
+      },
+      {
+       "value": "numbness",
+       "label": {
+        "en": "Numbness",
+        "ar": "تنميل"
+       }
+      },
+      {
+       "value": "speech",
+       "label": {
+        "en": "Speech",
+        "ar": "الكلام"
+       }
+      },
+      {
+       "value": "vision",
+       "label": {
+        "en": "Vision",
+        "ar": "الرؤية"
+       }
+      },
+      {
+       "value": "facialDroop",
+       "label": {
+        "en": "Facial droop",
+        "ar": "ارتخاء الوجه"
+       }
+      },
+      {
+       "value": "ataxia",
+       "label": {
+        "en": "Ataxia",
+        "ar": "عدم اتزان"
+       }
+      }
+     ]
+    },
+    {
+     "key": "reflexes",
+     "type": "SELECT",
+     "label": {
+      "en": "Reflexes",
+      "ar": "المنعكسات"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "normal",
+       "label": {
+        "en": "Normal",
+        "ar": "طبيعية"
+       }
+      },
+      {
+       "value": "brisk",
+       "label": {
+        "en": "Brisk",
+        "ar": "زائدة"
+       }
+      },
+      {
+       "value": "reduced",
+       "label": {
+        "en": "Reduced",
+        "ar": "ضعيفة"
+       }
+      },
+      {
+       "value": "absent",
+       "label": {
+        "en": "Absent",
+        "ar": "غائبة"
+       }
+      },
+      {
+       "value": "asymmetric",
+       "label": {
+        "en": "Asymmetric",
+        "ar": "غير متماثلة"
+       }
+      }
+     ]
+    },
+    {
+     "key": "gait",
+     "type": "SELECT",
+     "label": {
+      "en": "Gait",
+      "ar": "المشية"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "normal",
+       "label": {
+        "en": "Normal",
+        "ar": "طبيعية"
+       }
+      },
+      {
+       "value": "ataxic",
+       "label": {
+        "en": "Ataxic",
+        "ar": "غير متزنة"
+       }
+      },
+      {
+       "value": "hemiparetic",
+       "label": {
+        "en": "Hemiparetic",
+        "ar": "شلل نصفي"
+       }
+      },
+      {
+       "value": "parkinsonian",
+       "label": {
+        "en": "Parkinsonian",
+        "ar": "باركنسونية"
+       }
+      },
+      {
+       "value": "antalgic",
+       "label": {
+        "en": "Antalgic",
+        "ar": "مشية الألم"
+       }
+      }
+     ]
+    },
+    {
+     "key": "neuroNotes",
+     "type": "TEXTAREA",
+     "label": {
+      "en": "Notes",
+      "ar": "ملاحظات"
+     },
+     "required": false
+    }
+   ]
+  }
+ ],
+ "code": "NEUROLOGY",
+ "specialtyCode": "NEUROLOGY",
+ "version": 1
+}

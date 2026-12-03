@@ -1,0 +1,215 @@
+{
+ "name": {
+  "en": "Paediatrics",
+  "ar": "طب الأطفال"
+ },
+ "aiGuidance": "Paediatric visit: growth percentiles, development, feeding and vaccination status; doses must be weight-based.",
+ "sections": [
+  {
+   "key": "growth",
+   "title": {
+    "en": "Growth",
+    "ar": "النمو"
+   },
+   "fields": [
+    {
+     "key": "weightPercentile",
+     "type": "NUMBER",
+     "label": {
+      "en": "Weight percentile",
+      "ar": "مئين الوزن"
+     },
+     "required": false,
+     "min": 0,
+     "max": 100,
+     "step": 1,
+     "unit": "th"
+    },
+    {
+     "key": "heightPercentile",
+     "type": "NUMBER",
+     "label": {
+      "en": "Height percentile",
+      "ar": "مئين الطول"
+     },
+     "required": false,
+     "min": 0,
+     "max": 100,
+     "step": 1,
+     "unit": "th"
+    },
+    {
+     "key": "headCircumferenceCm",
+     "type": "NUMBER",
+     "label": {
+      "en": "Head circumference",
+      "ar": "محيط الرأس"
+     },
+     "required": false,
+     "min": 20,
+     "max": 70,
+     "step": 0.1,
+     "unit": "cm"
+    }
+   ]
+  },
+  {
+   "key": "development",
+   "title": {
+    "en": "Development and feeding",
+    "ar": "التطور والتغذية"
+   },
+   "fields": [
+    {
+     "key": "milestones",
+     "type": "SELECT",
+     "label": {
+      "en": "Developmental milestones",
+      "ar": "مراحل التطور"
+     },
+     "required": true,
+     "options": [
+      {
+       "value": "ageAppropriate",
+       "label": {
+        "en": "Age-appropriate",
+        "ar": "مناسبة للعمر"
+       }
+      },
+      {
+       "value": "delayed",
+       "label": {
+        "en": "Delayed",
+        "ar": "متأخرة"
+       }
+      },
+      {
+       "value": "regression",
+       "label": {
+        "en": "Regression",
+        "ar": "تراجع"
+       }
+      }
+     ]
+    },
+    {
+     "key": "milestoneNotes",
+     "type": "TEXTAREA",
+     "label": {
+      "en": "Development notes",
+      "ar": "ملاحظات التطور"
+     },
+     "required": false
+    },
+    {
+     "key": "feeding",
+     "type": "SELECT",
+     "label": {
+      "en": "Feeding",
+      "ar": "التغذية"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "breast",
+       "label": {
+        "en": "Breastfeeding",
+        "ar": "رضاعة طبيعية"
+       }
+      },
+      {
+       "value": "formula",
+       "label": {
+        "en": "Formula",
+        "ar": "رضاعة صناعية"
+       }
+      },
+      {
+       "value": "mixed",
+       "label": {
+        "en": "Mixed",
+        "ar": "مختلطة"
+       }
+      },
+      {
+       "value": "solids",
+       "label": {
+        "en": "Starting solids",
+        "ar": "بداية الأطعمة الصلبة"
+       }
+      },
+      {
+       "value": "familyDiet",
+       "label": {
+        "en": "Family diet",
+        "ar": "طعام العائلة"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vaccination",
+   "title": {
+    "en": "Vaccination",
+    "ar": "التطعيمات"
+   },
+   "fields": [
+    {
+     "key": "vaccinationStatus",
+     "type": "SELECT",
+     "label": {
+      "en": "Vaccination status",
+      "ar": "حالة التطعيمات"
+     },
+     "required": true,
+     "options": [
+      {
+       "value": "upToDate",
+       "label": {
+        "en": "Up to date",
+        "ar": "مكتملة"
+       }
+      },
+      {
+       "value": "delayed",
+       "label": {
+        "en": "Delayed",
+        "ar": "متأخرة"
+       }
+      },
+      {
+       "value": "unknown",
+       "label": {
+        "en": "Unknown",
+        "ar": "غير معروفة"
+       }
+      }
+     ]
+    },
+    {
+     "key": "vaccinesDue",
+     "type": "TEXT",
+     "label": {
+      "en": "Vaccines due",
+      "ar": "التطعيمات المستحقة"
+     },
+     "required": false
+    },
+    {
+     "key": "parentConcerns",
+     "type": "TEXTAREA",
+     "label": {
+      "en": "Parents' concerns",
+      "ar": "مخاوف الوالدين"
+     },
+     "required": false
+    }
+   ]
+  }
+ ],
+ "code": "PEDIATRICS",
+ "specialtyCode": "PEDIATRICS",
+ "version": 1
+}

@@ -1,0 +1,30 @@
+app:
+  security:
+    jwt-secret: test-only-jwt-secret-at-least-32-bytes-long!!!
+    refresh-cookie-secure: false
+    field-encryption-key: ZGV2LW9ubHktYWVzLWtleS0zMi1ieXRlcy1sb25nISE=
+    identity-hmac-key: test-only-identity-hmac-key
+  auth:
+    require-email-verification: false
+  storage:
+    type: local
+    local-root: target/test-documents
+  jobs:
+    poll-interval: PT1S
+  mail:
+    transport: log
+  payments:
+    sandbox:
+      enabled: true
+      secret: test-sandbox-secret
+  medications:
+    seed-demo: true
+  ai:
+    demo-enabled: true
+  platform:
+    admin-emails: platform.admin@smartclinic.test
+    require-mfa: false
+  rate-limit:
+    auth-per-minute: 100000
+    webhook-per-minute: 100000
+    trust-forwarded-for: false

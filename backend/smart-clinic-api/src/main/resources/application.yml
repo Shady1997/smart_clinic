@@ -1,0 +1,167 @@
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: smart-clinic-api
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/smart_clinic_db?directConnection=true}
+      auto-index-creation: true
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Redis is used only through StringRedisTemplate (rate limiting), never as a repository store.
+      repositories:
+        enabled: false
+  servlet:
+    multipart:
+      max-file-size: ${MAX_UPLOAD_SIZE:50MB}
+      max-request-size: ${MAX_UPLOAD_REQUEST_SIZE:55MB}
+  messages:
+    basename: i18n/messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 20000
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /api/v1/openapi
+  swagger-ui:
+    path: /api/v1/docs
+
+app:
+  security:
+    # All three MUST come from a secrets manager in staging/production.
+    jwt-secret: ${JWT_SECRET:}
+    access-token-ttl: ${ACCESS_TOKEN_TTL:PT15M}
+    refresh-token-ttl: ${REFRESH_TOKEN_TTL:P14D}
+    refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
+    field-encryption-key: ${FIELD_ENCRYPTION_KEY:}
+    identity-hmac-key: ${IDENTITY_HMAC_KEY:}
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}
+  auth:
+    require-email-verification: ${REQUIRE_EMAIL_VERIFICATION:true}
+    login-max-attempts: 5
+    login-lockout: PT15M
+  web:
+    base-url: ${WEB_BASE_URL:http://localhost:5173}
+  scanning:
+    # none: files marked NOT_SCANNED (development). clamav: every upload is scanned by clamd before storage.
+    type: ${SCANNER_TYPE:none}
+    clamav-host: ${CLAMAV_HOST:localhost}
+    clamav-port: ${CLAMAV_PORT:3310}
+    timeout: ${CLAMAV_TIMEOUT:PT60S}
+  mail:
+    # log: print emails to the console (dev only). smtp: send through spring.mail.* (SMTP_HOST, ...).
+    transport: ${MAIL_TRANSPORT:}
+    from: ${MAIL_FROM:Smart Clinic <no-reply@smartclinic.local>}
+  production:
+    # Escape hatch for staging only: start even if the production safety check finds problems (they are logged).
+    allow-unsafe: ${ALLOW_UNSAFE_PRODUCTION_CONFIG:false}
+  rate-limit:
+    # Requests per minute per client IP on public endpoints (sign-in, registration, password reset, webhooks).
+    auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:30}
+    webhook-per-minute: ${RATE_LIMIT_WEBHOOK_PER_MINUTE:300}
+    # Trust X-Forwarded-For from the reverse proxy (only when the API isn't reachable directly).
+    trust-forwarded-for: ${TRUST_FORWARDED_FOR:true}
+  platform:
+    # Emails of platform administrators (super-admin portal). Comma-separated.
+    admin-emails: ${PLATFORM_ADMIN_EMAILS:}
+    # Platform administrators must have signed in with two-step verification.
+    require-mfa: ${PLATFORM_ADMIN_REQUIRE_MFA:true}
+  ai:
+    # Self-hosted model with an OpenAI-compatible API (e.g. vLLM, Ollama, TGI) inside your own infrastructure. Preferred.
+    internal:
+      enabled: ${AI_INTERNAL_ENABLED:false}
+      base-url: ${AI_INTERNAL_BASE_URL:http://localhost:11434}
+      api-key: ${AI_INTERNAL_API_KEY:}
+      model: ${AI_INTERNAL_MODEL:}
+    # External provider (Anthropic Claude). Used only with organization permission + patient consent, de-identified.
+    external:
+      enabled: ${AI_EXTERNAL_ENABLED:false}
+      api-key: ${ANTHROPIC_API_KEY:}
+      model: ${AI_EXTERNAL_MODEL:claude-sonnet-4-6}
+      base-url: ${AI_EXTERNAL_BASE_URL:https://api.anthropic.com}
+    # Rule-based stand-in for development and tests. Not an AI model; outputs are labelled as demo.
+    demo-enabled: ${AI_DEMO_ENABLED:false}
+    timeout: ${AI_TIMEOUT:PT60S}
+    requests-per-hour: ${AI_REQUESTS_PER_HOUR:60}
+  medications:
+    # Loads a small DEMO catalogue and interaction set when empty. Never enable with real patients:
+    # import a licensed national drug database instead (POST /api/v1/admin/medications/import).
+    seed-demo: ${MEDICATIONS_SEED_DEMO:false}
+    # Finalized prescriptions from the last N days count as current medicines in safety checks.
+    current-medication-days: ${CURRENT_MEDICATION_DAYS:30}
+  payments:
+    checkout-expiry: ${PAYMENT_CHECKOUT_EXPIRY:PT15M}
+    sandbox:
+      # Built-in fake gateway for development and demos. Never enable in production.
+      enabled: ${PAYMENT_SANDBOX_ENABLED:false}
+      secret: ${PAYMENT_SANDBOX_SECRET:sandbox-dev-secret}
+    stripe:
+      enabled: ${STRIPE_ENABLED:false}
+      secret-key: ${STRIPE_SECRET_KEY:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    paymob:
+      enabled: ${PAYMOB_ENABLED:false}
+      api-base: ${PAYMOB_API_BASE:https://accept.paymob.com}
+      secret-key: ${PAYMOB_SECRET_KEY:}
+      public-key: ${PAYMOB_PUBLIC_KEY:}
+      hmac-secret: ${PAYMOB_HMAC_SECRET:}
+      # Comma-separated integration ids (card, wallet, ...), from the Paymob dashboard.
+      integration-ids: ${PAYMOB_INTEGRATION_IDS:}
+  notifications:
+    reminder-hours-before: ${REMINDER_HOURS_BEFORE:24}
+  jobs:
+    # Background worker for document scanning/OCR, reminders, etc. Disable on API-only replicas.
+    worker-enabled: ${JOBS_WORKER_ENABLED:true}
+    poll-interval: ${JOBS_POLL_INTERVAL:PT2S}
+  extraction:
+    enabled: ${EXTRACTION_ENABLED:true}
+    # Tesseract CLI for OCR of images and scanned PDFs. Leave as "tesseract" if it's on PATH.
+    tesseract-command: ${TESSERACT_COMMAND:tesseract}
+    languages: ${OCR_LANGUAGES:ara+eng}
+    max-pages: ${OCR_MAX_PAGES:20}
+    timeout: ${OCR_TIMEOUT:PT2M}
+  storage:
+    # local: files under local-root (development only). s3: any S3-compatible store.
+    type: ${STORAGE_TYPE:local}
+    local-root: ${STORAGE_LOCAL_ROOT:./data/documents}
+    s3:
+      endpoint: ${S3_ENDPOINT:}
+      region: ${S3_REGION:eu-central-1}
+      bucket: ${S3_BUCKET:smart-clinic-documents}
+      access-key: ${S3_ACCESS_KEY:}
+      secret-key: ${S3_SECRET_KEY:}
+      path-style: ${S3_PATH_STYLE:true}
+      create-bucket: ${S3_CREATE_BUCKET:false}
+
+logging:
+  pattern:
+    level: "%5p [req=%X{requestId:-}]"

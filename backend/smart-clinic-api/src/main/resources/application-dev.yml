@@ -1,0 +1,21 @@
+# Local development only. Never use these keys anywhere else.
+app:
+  security:
+    jwt-secret: dev-only-jwt-secret-change-me-at-least-32-bytes-long!!
+    refresh-cookie-secure: false
+    field-encryption-key: ZGV2LW9ubHktYWVzLWtleS0zMi1ieXRlcy1sb25nISE=
+    identity-hmac-key: dev-only-identity-hmac-key-change-me
+  auth:
+    require-email-verification: false
+  mail:
+    transport: ${MAIL_TRANSPORT:log}
+  payments:
+    sandbox:
+      enabled: ${PAYMENT_SANDBOX_ENABLED:true}
+  medications:
+    seed-demo: true
+  ai:
+    demo-enabled: ${AI_DEMO_ENABLED:true}
+  platform:
+    admin-emails: ${PLATFORM_ADMIN_EMAILS:admin@smartclinic.local}
+    require-mfa: ${PLATFORM_ADMIN_REQUIRE_MFA:false}

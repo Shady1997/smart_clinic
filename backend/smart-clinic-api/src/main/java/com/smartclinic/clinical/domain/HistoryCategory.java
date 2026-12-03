@@ -1,0 +1,3 @@
+package com.smartclinic.clinical.domain;
+
+public enum HistoryCategory { ALLERGY, CHRONIC_CONDITION, CURRENT_MEDICATION, PAST_SURGERY, FAMILY_HISTORY, SOCIAL_HISTORY, IMMUNIZATION }

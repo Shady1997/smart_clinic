@@ -1,0 +1,15 @@
+# Production reverse proxy with automatic HTTPS (Let's Encrypt). Replace the domain.
+{$APP_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	# API and live updates go to the backend; everything else to the web app (nginx with its own CSP).
+	@api path /api/* /ws*
+	reverse_proxy @api api:8080
+	reverse_proxy web:80
+	request_body {
+		max_size 55MB
+	}
+}

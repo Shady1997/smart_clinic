@@ -1,0 +1,8 @@
+# ADR-020: Notifications, emails and reminders
+
+- **In-app first.** Every event creates a `notifications` record for the recipient (type + parameters + link). Text is rendered by the client in the reader's current language. Records expire after 90 days. Creating a notification never fails the action that triggered it.
+- **Email via the job queue.** If the recipient's preferences include the category, a `NOTIFICATION_EMAIL` job is queued with the notification id only. The job renders the email in the recipient's preferred language from message bundles (`i18n/messages[_ar].properties`), sends it through the configured transport, retries with back-off, and marks it `SENT` or `FAILED`. A sent notification is never emailed twice.
+- **Privacy.** Notification parameters are display values only (names, times, test names for the ordering doctor in-app). Emails to **staff** always use the generic `staff-update` template — no patient names or clinical content leave the system by email. Patients' emails contain their own appointment details only. Browser push notifications are not used.
+- **Transports.** `log` (development) or `smtp` (any provider). No transport configured → the app refuses to start. Mailpit in docker-compose shows all emails at http://localhost:8025.
+- **Reminders.** Scheduled at booking time as a delayed job (`runAt = start − 24 h`, configurable). The job carries the start time it was created for and skips itself if the appointment was cancelled, completed, marked no-show or moved; rescheduling schedules a new reminder. No reminder is scheduled for appointments less than 2 hours away or for patients without a portal account.
+- **Delivery to the browser** is by polling (30 s) for now; the chat milestone adds WebSocket push.

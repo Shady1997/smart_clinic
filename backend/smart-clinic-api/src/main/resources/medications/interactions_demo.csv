@@ -1,0 +1,20 @@
+a,b,severity,effect,recommendation,source
+aspirin,warfarin,MAJOR,Increased bleeding risk,Avoid unless specifically indicated; monitor INR and bleeding closely,DEMO
+class:nsaids,warfarin,MAJOR,Increased bleeding risk (GI bleeding),Prefer paracetamol for pain; if unavoidable monitor INR and bleeding,DEMO
+metronidazole,warfarin,MAJOR,Markedly increased INR (CYP2C9 inhibition),Avoid or reduce warfarin dose and monitor INR closely,DEMO
+ciprofloxacin,warfarin,MODERATE,Increased INR,Monitor INR during and after the course,DEMO
+clarithromycin,warfarin,MAJOR,Increased INR and bleeding risk,Monitor INR closely or choose another antibiotic,DEMO
+clarithromycin,simvastatin,CONTRAINDICATED,Risk of myopathy and rhabdomyolysis (CYP3A4 inhibition),Do not combine; pause simvastatin during the course or choose another antibiotic,DEMO
+atorvastatin,clarithromycin,MODERATE,Increased atorvastatin levels and myopathy risk,Limit atorvastatin dose or pause during the course,DEMO
+clopidogrel,omeprazole,MODERATE,Reduced antiplatelet effect of clopidogrel,Prefer pantoprazole if a PPI is needed,DEMO
+clopidogrel,esomeprazole,MODERATE,Reduced antiplatelet effect of clopidogrel,Prefer pantoprazole if a PPI is needed,DEMO
+class:ace inhibitors,spironolactone,MAJOR,Risk of severe hyperkalaemia,Monitor potassium and kidney function; avoid in renal impairment,DEMO
+class:ace inhibitors,class:nsaids,MODERATE,Reduced antihypertensive effect and risk of kidney injury,Avoid long courses; monitor blood pressure and kidney function,DEMO
+aspirin,ibuprofen,MODERATE,Reduced cardioprotective effect of aspirin and more GI bleeding,Avoid regular combined use; separate doses if needed,DEMO
+aspirin,clopidogrel,MODERATE,Increased bleeding risk,Combination is sometimes intended (e.g. after stenting); confirm indication,DEMO
+esomeprazole,levothyroxine,MINOR,Possible reduced levothyroxine absorption,Monitor TSH if long-term,DEMO
+levothyroxine,omeprazole,MINOR,Possible reduced levothyroxine absorption,Monitor TSH if long-term,DEMO
+clarithromycin,glimepiride,MODERATE,Risk of hypoglycaemia,Monitor blood glucose,DEMO
+furosemide,class:nsaids,MODERATE,Reduced diuretic effect and kidney risk,Monitor fluid status and kidney function,DEMO
+sulfamethoxazole,warfarin,MAJOR,Markedly increased INR,Avoid or monitor INR closely,DEMO
+class:opioids,tramadol,MAJOR,Additive CNS and respiratory depression,Avoid combining opioids,DEMO

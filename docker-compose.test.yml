@@ -1,0 +1,30 @@
+# Run every test without installing Java, Maven or Node — only Docker is needed.
+#   Backend (unit + integration):  docker compose -f docker-compose.test.yml run --rm backend-tests
+#   Frontend (typecheck, unit tests, production build):  docker compose -f docker-compose.test.yml run --rm frontend-tests
+# Backend integration tests start their own MongoDB and Redis through Testcontainers, so this container talks to the
+# Docker engine via its socket (works with Docker Desktop on Windows/macOS and Docker Engine on Linux).
+name: smart-clinic-tests
+services:
+  backend-tests:
+    image: maven:3.9.9-eclipse-temurin-21
+    working_dir: /src
+    command: ["mvn", "-B", "verify"]
+    volumes:
+      - ./backend/smart-clinic-api:/src
+      - maven-cache:/root/.m2
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend-tests:
+    image: node:22-alpine
+    working_dir: /app
+    command: ["sh", "-c", "npm ci && npm run typecheck && npm test && npm run build"]
+    volumes:
+      - ./frontend/web:/app
+      - /app/node_modules
+
+volumes:
+  maven-cache:

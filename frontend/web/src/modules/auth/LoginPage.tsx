@@ -1,0 +1,103 @@
+import { useState } from 'react';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import { Box, Button, Link, Stack, TextField, Typography } from '@mui/material';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useTranslation } from 'react-i18next';
+import { AuthLayout } from '@/layouts/AuthLayout';
+import { ErrorAlert } from '@/components/ErrorAlert';
+import { useAuth } from './AuthContext';
+
+const schema = z.object({ email: z.string().email(), password: z.string().min(1) });
+type Form = z.infer<typeof schema>;
+
+export function LoginPage() {
+  const { t } = useTranslation();
+  const { login, verifyMfa } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [error, setError] = useState<unknown>(null);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { register, handleSubmit, formState } = useForm<Form>({ resolver: zodResolver(schema) });
+  const next = (location.state as { from?: string } | null)?.from ?? '/';
+
+  const onSubmit = handleSubmit(async ({ email, password }) => {
+    setError(null);
+    try {
+      const challenge = await login(email, password);
+      if (challenge) setMfaToken(challenge);
+      else navigate(next, { replace: true });
+    } catch (e) {
+      setError(e);
+    }
+  });
+
+  const onVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await verifyMfa(mfaToken!, code);
+      navigate(next, { replace: true });
+    } catch (err) {
+      setError(err);
+      setCode('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (mfaToken) {
+    return (
+      <AuthLayout title={t('mfa.loginTitle')}>
+        <Stack component="form" spacing={2.5} onSubmit={onVerify} noValidate>
+          <Typography color="text.secondary">{useRecovery ? t('mfa.recoveryPrompt') : t('mfa.loginPrompt')}</Typography>
+          <ErrorAlert error={error} />
+          <TextField
+            label={useRecovery ? t('mfa.recoveryCode') : t('mfa.code')}
+            value={code}
+            onChange={(e) => setCode(useRecovery ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 6))}
+            autoFocus
+            autoComplete="one-time-code"
+            inputProps={{ dir: 'ltr', inputMode: useRecovery ? 'text' : 'numeric', style: { letterSpacing: '0.3em', fontSize: '1.25rem' } }}
+          />
+          <Button type="submit" variant="contained" size="large" disabled={busy || (!useRecovery && code.length !== 6) || !code}>
+            {t('mfa.verify')}
+          </Button>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+            <Link component="button" type="button" variant="body2" onClick={() => { setUseRecovery(!useRecovery); setCode(''); }}>
+              {useRecovery ? t('mfa.useApp') : t('mfa.useRecovery')}
+            </Link>
+            <Link component="button" type="button" variant="body2" onClick={() => { setMfaToken(null); setCode(''); setError(null); }}>
+              {t('common.back')}
+            </Link>
+          </Box>
+        </Stack>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout title={t('auth.signInTitle')}>
+      <Stack component="form" spacing={2.5} onSubmit={onSubmit} noValidate>
+        <ErrorAlert error={error} />
+        <TextField label={t('auth.email')} type="email" autoComplete="username" inputProps={{ dir: 'ltr' }}
+          error={!!formState.errors.email} helperText={formState.errors.email && t('auth.invalidEmail')}
+          {...register('email')} />
+        <TextField label={t('auth.password')} type="password" autoComplete="current-password"
+          error={!!formState.errors.password} {...register('password')} />
+        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting}>
+          {t('auth.signIn')}
+        </Button>
+        <Box>
+          <Typography variant="body2" component="span" color="text.secondary">{t('auth.noAccount')} </Typography>
+          <Link component={RouterLink} to="/register" state={location.state} variant="body2">{t('auth.createAccount')}</Link>
+        </Box>
+      </Stack>
+    </AuthLayout>
+  );
+}

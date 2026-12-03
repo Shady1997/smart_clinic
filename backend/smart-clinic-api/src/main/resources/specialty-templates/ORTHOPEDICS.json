@@ -1,0 +1,270 @@
+{
+ "name": {
+  "en": "Orthopaedics",
+  "ar": "العظام"
+ },
+ "aiGuidance": "Orthopaedic visit: site, side, mechanism, pain, range of motion and neurovascular status.",
+ "sections": [
+  {
+   "key": "complaint",
+   "title": {
+    "en": "Complaint",
+    "ar": "الشكوى"
+   },
+   "fields": [
+    {
+     "key": "site",
+     "type": "SELECT",
+     "label": {
+      "en": "Site",
+      "ar": "المكان"
+     },
+     "required": true,
+     "options": [
+      {
+       "value": "neck",
+       "label": {
+        "en": "Neck",
+        "ar": "الرقبة"
+       }
+      },
+      {
+       "value": "shoulder",
+       "label": {
+        "en": "Shoulder",
+        "ar": "الكتف"
+       }
+      },
+      {
+       "value": "elbow",
+       "label": {
+        "en": "Elbow",
+        "ar": "الكوع"
+       }
+      },
+      {
+       "value": "wristHand",
+       "label": {
+        "en": "Wrist / hand",
+        "ar": "الرسغ / اليد"
+       }
+      },
+      {
+       "value": "thoracicSpine",
+       "label": {
+        "en": "Thoracic spine",
+        "ar": "الظهر (الفقرات الصدرية)"
+       }
+      },
+      {
+       "value": "lumbarSpine",
+       "label": {
+        "en": "Lower back",
+        "ar": "أسفل الظهر"
+       }
+      },
+      {
+       "value": "hip",
+       "label": {
+        "en": "Hip",
+        "ar": "الحوض"
+       }
+      },
+      {
+       "value": "knee",
+       "label": {
+        "en": "Knee",
+        "ar": "الركبة"
+       }
+      },
+      {
+       "value": "ankleFoot",
+       "label": {
+        "en": "Ankle / foot",
+        "ar": "الكاحل / القدم"
+       }
+      }
+     ]
+    },
+    {
+     "key": "side",
+     "type": "SELECT",
+     "label": {
+      "en": "Side",
+      "ar": "الجهة"
+     },
+     "required": true,
+     "options": [
+      {
+       "value": "left",
+       "label": {
+        "en": "Left",
+        "ar": "يسار"
+       }
+      },
+      {
+       "value": "right",
+       "label": {
+        "en": "Right",
+        "ar": "يمين"
+       }
+      },
+      {
+       "value": "bilateral",
+       "label": {
+        "en": "Both",
+        "ar": "الجهتان"
+       }
+      },
+      {
+       "value": "central",
+       "label": {
+        "en": "Central",
+        "ar": "في المنتصف"
+       }
+      }
+     ]
+    },
+    {
+     "key": "mechanism",
+     "type": "SELECT",
+     "label": {
+      "en": "Mechanism",
+      "ar": "طريقة الإصابة"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "none",
+       "label": {
+        "en": "No injury",
+        "ar": "بدون إصابة"
+       }
+      },
+      {
+       "value": "fall",
+       "label": {
+        "en": "Fall",
+        "ar": "سقوط"
+       }
+      },
+      {
+       "value": "sports",
+       "label": {
+        "en": "Sports",
+        "ar": "رياضة"
+       }
+      },
+      {
+       "value": "roadTraffic",
+       "label": {
+        "en": "Road traffic",
+        "ar": "حادث طريق"
+       }
+      },
+      {
+       "value": "work",
+       "label": {
+        "en": "Work",
+        "ar": "عمل"
+       }
+      },
+      {
+       "value": "overuse",
+       "label": {
+        "en": "Overuse",
+        "ar": "إجهاد متكرر"
+       }
+      }
+     ]
+    },
+    {
+     "key": "painScore",
+     "type": "SCALE",
+     "label": {
+      "en": "Pain (0–10)",
+      "ar": "الألم (٠–١٠)"
+     },
+     "required": true,
+     "min": 0,
+     "max": 10,
+     "step": 1
+    }
+   ]
+  },
+  {
+   "key": "examination",
+   "title": {
+    "en": "Examination",
+    "ar": "الفحص"
+   },
+   "fields": [
+    {
+     "key": "swelling",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Swelling",
+      "ar": "تورم"
+     },
+     "required": false
+    },
+    {
+     "key": "deformity",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Deformity",
+      "ar": "تشوه"
+     },
+     "required": false
+    },
+    {
+     "key": "romFlexionDeg",
+     "type": "NUMBER",
+     "label": {
+      "en": "Flexion",
+      "ar": "الثني"
+     },
+     "required": false,
+     "min": 0,
+     "max": 180,
+     "step": 1,
+     "unit": "°"
+    },
+    {
+     "key": "romExtensionDeg",
+     "type": "NUMBER",
+     "label": {
+      "en": "Extension",
+      "ar": "المد"
+     },
+     "required": false,
+     "min": 0,
+     "max": 180,
+     "step": 1,
+     "unit": "°"
+    },
+    {
+     "key": "neurovascularIntact",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Neurovascular status intact",
+      "ar": "الحالة العصبية والوعائية سليمة"
+     },
+     "required": false
+    },
+    {
+     "key": "specialTests",
+     "type": "TEXTAREA",
+     "label": {
+      "en": "Special tests",
+      "ar": "اختبارات خاصة"
+     },
+     "required": false
+    }
+   ]
+  }
+ ],
+ "code": "ORTHOPEDICS",
+ "specialtyCode": "ORTHOPEDICS",
+ "version": 1
+}

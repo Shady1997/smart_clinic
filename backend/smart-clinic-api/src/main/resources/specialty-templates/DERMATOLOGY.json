@@ -1,0 +1,266 @@
+{
+ "name": {
+  "en": "Dermatology",
+  "ar": "الأمراض الجلدية"
+ },
+ "aiGuidance": "Dermatology visit: lesion morphology, distribution, duration and symptoms; photos are stored as documents.",
+ "sections": [
+  {
+   "key": "lesion",
+   "title": {
+    "en": "Lesion",
+    "ar": "الآفة"
+   },
+   "fields": [
+    {
+     "key": "location",
+     "type": "TEXT",
+     "label": {
+      "en": "Location",
+      "ar": "المكان"
+     },
+     "required": true
+    },
+    {
+     "key": "morphology",
+     "type": "MULTISELECT",
+     "label": {
+      "en": "Morphology",
+      "ar": "الشكل"
+     },
+     "required": true,
+     "options": [
+      {
+       "value": "macule",
+       "label": {
+        "en": "Macule",
+        "ar": "بقعة"
+       }
+      },
+      {
+       "value": "papule",
+       "label": {
+        "en": "Papule",
+        "ar": "حطاطة"
+       }
+      },
+      {
+       "value": "plaque",
+       "label": {
+        "en": "Plaque",
+        "ar": "لويحة"
+       }
+      },
+      {
+       "value": "nodule",
+       "label": {
+        "en": "Nodule",
+        "ar": "عقدة"
+       }
+      },
+      {
+       "value": "vesicle",
+       "label": {
+        "en": "Vesicle",
+        "ar": "حويصلة"
+       }
+      },
+      {
+       "value": "bulla",
+       "label": {
+        "en": "Bulla",
+        "ar": "فقاعة"
+       }
+      },
+      {
+       "value": "pustule",
+       "label": {
+        "en": "Pustule",
+        "ar": "بثرة"
+       }
+      },
+      {
+       "value": "ulcer",
+       "label": {
+        "en": "Ulcer",
+        "ar": "قرحة"
+       }
+      },
+      {
+       "value": "scale",
+       "label": {
+        "en": "Scale",
+        "ar": "قشور"
+       }
+      },
+      {
+       "value": "crust",
+       "label": {
+        "en": "Crust",
+        "ar": "قشرة"
+       }
+      }
+     ]
+    },
+    {
+     "key": "sizeMm",
+     "type": "NUMBER",
+     "label": {
+      "en": "Size",
+      "ar": "الحجم"
+     },
+     "required": false,
+     "min": 0,
+     "max": 500,
+     "step": 1,
+     "unit": "mm"
+    },
+    {
+     "key": "count",
+     "type": "SELECT",
+     "label": {
+      "en": "Number",
+      "ar": "العدد"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "single",
+       "label": {
+        "en": "Single",
+        "ar": "مفردة"
+       }
+      },
+      {
+       "value": "few",
+       "label": {
+        "en": "Few",
+        "ar": "قليلة"
+       }
+      },
+      {
+       "value": "multiple",
+       "label": {
+        "en": "Multiple",
+        "ar": "متعددة"
+       }
+      },
+      {
+       "value": "widespread",
+       "label": {
+        "en": "Widespread",
+        "ar": "منتشرة"
+       }
+      }
+     ]
+    },
+    {
+     "key": "distribution",
+     "type": "SELECT",
+     "label": {
+      "en": "Distribution",
+      "ar": "التوزيع"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "localized",
+       "label": {
+        "en": "Localised",
+        "ar": "موضعي"
+       }
+      },
+      {
+       "value": "symmetric",
+       "label": {
+        "en": "Symmetrical",
+        "ar": "متماثل"
+       }
+      },
+      {
+       "value": "dermatomal",
+       "label": {
+        "en": "Dermatomal",
+        "ar": "على مسار عصب"
+       }
+      },
+      {
+       "value": "generalized",
+       "label": {
+        "en": "Generalised",
+        "ar": "عام"
+       }
+      },
+      {
+       "value": "photoExposed",
+       "label": {
+        "en": "Sun-exposed areas",
+        "ar": "المناطق المعرضة للشمس"
+       }
+      }
+     ]
+    },
+    {
+     "key": "colour",
+     "type": "TEXT",
+     "label": {
+      "en": "Colour",
+      "ar": "اللون"
+     },
+     "required": false
+    },
+    {
+     "key": "duration",
+     "type": "TEXT",
+     "label": {
+      "en": "Duration",
+      "ar": "المدة"
+     },
+     "required": false
+    }
+   ]
+  },
+  {
+   "key": "symptoms",
+   "title": {
+    "en": "Symptoms",
+    "ar": "الأعراض"
+   },
+   "fields": [
+    {
+     "key": "itchScore",
+     "type": "SCALE",
+     "label": {
+      "en": "Itch (0–10)",
+      "ar": "الحكة (٠–١٠)"
+     },
+     "required": false,
+     "min": 0,
+     "max": 10,
+     "step": 1
+    },
+    {
+     "key": "painful",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Painful",
+      "ar": "مؤلمة"
+     },
+     "required": false
+    },
+    {
+     "key": "photoTaken",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Photo added to documents",
+      "ar": "تم رفع صورة في المستندات"
+     },
+     "required": false
+    }
+   ]
+  }
+ ],
+ "code": "DERMATOLOGY",
+ "specialtyCode": "DERMATOLOGY",
+ "version": 1
+}

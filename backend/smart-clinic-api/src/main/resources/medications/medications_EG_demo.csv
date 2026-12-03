@@ -1,0 +1,39 @@
+externalCode,brandName,brandNameAr,ingredients,form,strength,route,atc,prescriptionOnly,controlled
+DEMO-001,Panadol 500,بنادول ٥٠٠,paracetamol:500 mg:analgesics,TABLET,500 mg,oral,N02BE01,false,false
+DEMO-002,Panadol Extra,بنادول إكسترا,paracetamol:500 mg:analgesics;caffeine:65 mg:stimulants,TABLET,500/65 mg,oral,N02BE51,false,false
+DEMO-003,Abimol 500,أبيمول ٥٠٠,paracetamol:500 mg:analgesics,TABLET,500 mg,oral,N02BE01,false,false
+DEMO-004,Brufen 400,بروفين ٤٠٠,ibuprofen:400 mg:nsaids,TABLET,400 mg,oral,M01AE01,false,false
+DEMO-005,Cataflam 50,كتافلام ٥٠,diclofenac:50 mg:nsaids,TABLET,50 mg,oral,M01AB05,true,false
+DEMO-006,Aspocid 75,أسبوسيد ٧٥,aspirin:75 mg:nsaids|salicylates|antiplatelets,TABLET,75 mg,oral,B01AC06,false,false
+DEMO-007,Augmentin 1 g,أوجمنتين ١ جم,amoxicillin:875 mg:penicillins|beta-lactams;clavulanic acid:125 mg:beta-lactamase inhibitors,TABLET,1 g,oral,J01CR02,true,false
+DEMO-008,Hibiotic 1 g,هايبيوتك ١ جم,amoxicillin:875 mg:penicillins|beta-lactams;clavulanic acid:125 mg:beta-lactamase inhibitors,TABLET,1 g,oral,J01CR02,true,false
+DEMO-009,Amoxil 500,أموكسيل ٥٠٠,amoxicillin:500 mg:penicillins|beta-lactams,CAPSULE,500 mg,oral,J01CA04,true,false
+DEMO-010,Zithromax 500,زيثروماكس ٥٠٠,azithromycin:500 mg:macrolides,TABLET,500 mg,oral,J01FA10,true,false
+DEMO-011,Klacid 500,كلاسيد ٥٠٠,clarithromycin:500 mg:macrolides,TABLET,500 mg,oral,J01FA09,true,false
+DEMO-012,Ciprobay 500,سيبروباي ٥٠٠,ciprofloxacin:500 mg:fluoroquinolones,TABLET,500 mg,oral,J01MA02,true,false
+DEMO-013,Flagyl 500,فلاجيل ٥٠٠,metronidazole:500 mg:nitroimidazoles,TABLET,500 mg,oral,P01AB01,true,false
+DEMO-014,Ceftriaxone 1 g,سيفترياكسون ١ جم,ceftriaxone:1 g:cephalosporins|beta-lactams,INJECTION,1 g,intramuscular,J01DD04,true,false
+DEMO-015,Marevan 5,ماريفان ٥,warfarin:5 mg:anticoagulants,TABLET,5 mg,oral,B01AA03,true,false
+DEMO-016,Plavix 75,بلافيكس ٧٥,clopidogrel:75 mg:antiplatelets,TABLET,75 mg,oral,B01AC04,true,false
+DEMO-017,Concor 5,كونكور ٥,bisoprolol:5 mg:beta blockers,TABLET,5 mg,oral,C07AB07,true,false
+DEMO-018,Norvasc 5,نورفاسك ٥,amlodipine:5 mg:calcium channel blockers,TABLET,5 mg,oral,C08CA01,true,false
+DEMO-019,Tritace 5,تريتاس ٥,ramipril:5 mg:ace inhibitors,TABLET,5 mg,oral,C09AA05,true,false
+DEMO-020,Capoten 25,كابوتين ٢٥,captopril:25 mg:ace inhibitors,TABLET,25 mg,oral,C09AA01,true,false
+DEMO-021,Aldactone 25,ألداكتون ٢٥,spironolactone:25 mg:potassium-sparing diuretics,TABLET,25 mg,oral,C03DA01,true,false
+DEMO-022,Lasix 40,لازكس ٤٠,furosemide:40 mg:loop diuretics,TABLET,40 mg,oral,C03CA01,true,false
+DEMO-023,Lipitor 20,ليبيتور ٢٠,atorvastatin:20 mg:statins,TABLET,20 mg,oral,C10AA05,true,false
+DEMO-024,Zocor 20,زوكور ٢٠,simvastatin:20 mg:statins,TABLET,20 mg,oral,C10AA01,true,false
+DEMO-025,Glucophage 500,جلوكوفاج ٥٠٠,metformin:500 mg:biguanides,TABLET,500 mg,oral,A10BA02,true,false
+DEMO-026,Glucophage 1000,جلوكوفاج ١٠٠٠,metformin:1000 mg:biguanides,TABLET,1000 mg,oral,A10BA02,true,false
+DEMO-027,Amaryl 2,أماريل ٢,glimepiride:2 mg:sulfonylureas,TABLET,2 mg,oral,A10BB12,true,false
+DEMO-028,Eltroxin 100,إلتروكسين ١٠٠,levothyroxine:100 mcg:thyroid hormones,TABLET,100 mcg,oral,H03AA01,true,false
+DEMO-029,Nexium 40,نيكسيوم ٤٠,esomeprazole:40 mg:proton pump inhibitors,TABLET,40 mg,oral,A02BC05,true,false
+DEMO-030,Omez 20,أوميز ٢٠,omeprazole:20 mg:proton pump inhibitors,CAPSULE,20 mg,oral,A02BC01,false,false
+DEMO-031,Ventolin Inhaler,فنتولين بخاخ,salbutamol:100 mcg/dose:beta-2 agonists,INHALER,100 mcg/dose,inhalation,R03AC02,true,false
+DEMO-032,Telfast 120,تلفاست ١٢٠,fexofenadine:120 mg:antihistamines,TABLET,120 mg,oral,R06AX26,false,false
+DEMO-033,Zyrtec 10,زيرتك ١٠,cetirizine:10 mg:antihistamines,TABLET,10 mg,oral,R06AE07,false,false
+DEMO-034,Solupred 20,سولوبريد ٢٠,prednisolone:20 mg:corticosteroids,TABLET,20 mg,oral,H02AB06,true,false
+DEMO-035,Tramal 50,ترامال ٥٠,tramadol:50 mg:opioids,CAPSULE,50 mg,oral,N02AX02,true,true
+DEMO-036,Antinal 200,أنتينال ٢٠٠,nifuroxazide:200 mg:intestinal anti-infectives,CAPSULE,200 mg,oral,A07AX03,false,false
+DEMO-037,Septrin DS,سبترين دي إس,sulfamethoxazole:800 mg:sulfonamides;trimethoprim:160 mg:antibacterials,TABLET,800/160 mg,oral,J01EE01,true,false
+DEMO-038,Fucidin Cream,فيوسيدين كريم,fusidic acid:2%:antibacterials,CREAM,2%,topical,D06AX01,true,false

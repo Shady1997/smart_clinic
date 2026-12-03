@@ -1,0 +1,16 @@
+# Production profile. Activate with SPRING_PROFILES_ACTIVE=prod. The ProductionSafetyCheck refuses to start
+# if development settings are still active (see documentation/deployment.md → go-live checklist).
+server:
+  forward-headers-strategy: framework
+management:
+  # Metrics and health details on an internal port that the reverse proxy does NOT expose.
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoint:
+    health:
+      show-details: never
+app:
+  platform:
+    require-mfa: true
+  auth:
+    require-email-verification: true

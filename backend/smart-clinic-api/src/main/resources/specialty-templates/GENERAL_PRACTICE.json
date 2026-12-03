@@ -1,0 +1,219 @@
+{
+ "name": {
+  "en": "General practice",
+  "ar": "الممارسة العامة"
+ },
+ "aiGuidance": "Primary care visit: focus on presenting complaint, red flags, chronic disease control and preventive care.",
+ "sections": [
+  {
+   "key": "lifestyle",
+   "title": {
+    "en": "Lifestyle",
+    "ar": "نمط الحياة"
+   },
+   "fields": [
+    {
+     "key": "smoking",
+     "type": "SELECT",
+     "label": {
+      "en": "Smoking",
+      "ar": "التدخين"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "never",
+       "label": {
+        "en": "Never",
+        "ar": "لم يدخن أبدًا"
+       }
+      },
+      {
+       "value": "former",
+       "label": {
+        "en": "Former",
+        "ar": "مدخن سابق"
+       }
+      },
+      {
+       "value": "current",
+       "label": {
+        "en": "Current",
+        "ar": "مدخن حالي"
+       }
+      }
+     ]
+    },
+    {
+     "key": "packYears",
+     "type": "NUMBER",
+     "label": {
+      "en": "Pack-years",
+      "ar": "عدد علب السنوات"
+     },
+     "required": false,
+     "min": 0,
+     "max": 200,
+     "step": 0.5,
+     "unit": "pack-years"
+    },
+    {
+     "key": "shisha",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Uses shisha",
+      "ar": "يدخن الشيشة"
+     },
+     "required": false
+    },
+    {
+     "key": "exercise",
+     "type": "SELECT",
+     "label": {
+      "en": "Physical activity",
+      "ar": "النشاط البدني"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "none",
+       "label": {
+        "en": "None",
+        "ar": "لا يوجد"
+       }
+      },
+      {
+       "value": "light",
+       "label": {
+        "en": "Light",
+        "ar": "خفيف"
+       }
+      },
+      {
+       "value": "regular",
+       "label": {
+        "en": "Regular (≥150 min/week)",
+        "ar": "منتظم (١٥٠ دقيقة أسبوعيًا أو أكثر)"
+       }
+      }
+     ]
+    },
+    {
+     "key": "sleepHours",
+     "type": "NUMBER",
+     "label": {
+      "en": "Sleep per night",
+      "ar": "ساعات النوم ليلًا"
+     },
+     "required": false,
+     "min": 0,
+     "max": 24,
+     "step": 0.5,
+     "unit": "h"
+    }
+   ]
+  },
+  {
+   "key": "reviewOfSystems",
+   "title": {
+    "en": "Review of systems",
+    "ar": "مراجعة الأجهزة"
+   },
+   "fields": [
+    {
+     "key": "rosPositive",
+     "type": "MULTISELECT",
+     "label": {
+      "en": "Positive findings",
+      "ar": "أعراض موجودة"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "fever",
+       "label": {
+        "en": "Fever",
+        "ar": "حرارة"
+       }
+      },
+      {
+       "value": "weightLoss",
+       "label": {
+        "en": "Weight loss",
+        "ar": "فقدان وزن"
+       }
+      },
+      {
+       "value": "fatigue",
+       "label": {
+        "en": "Fatigue",
+        "ar": "إرهاق"
+       }
+      },
+      {
+       "value": "cough",
+       "label": {
+        "en": "Cough",
+        "ar": "كحة"
+       }
+      },
+      {
+       "value": "chestPain",
+       "label": {
+        "en": "Chest pain",
+        "ar": "ألم في الصدر"
+       }
+      },
+      {
+       "value": "dyspnea",
+       "label": {
+        "en": "Shortness of breath",
+        "ar": "ضيق تنفس"
+       }
+      },
+      {
+       "value": "abdominalPain",
+       "label": {
+        "en": "Abdominal pain",
+        "ar": "ألم في البطن"
+       }
+      },
+      {
+       "value": "urinary",
+       "label": {
+        "en": "Urinary symptoms",
+        "ar": "أعراض بولية"
+       }
+      },
+      {
+       "value": "headache",
+       "label": {
+        "en": "Headache",
+        "ar": "صداع"
+       }
+      },
+      {
+       "value": "rash",
+       "label": {
+        "en": "Rash",
+        "ar": "طفح جلدي"
+       }
+      }
+     ]
+    },
+    {
+     "key": "rosNotes",
+     "type": "TEXTAREA",
+     "label": {
+      "en": "Notes",
+      "ar": "ملاحظات"
+     },
+     "required": false
+    }
+   ]
+  }
+ ],
+ "code": "GENERAL_PRACTICE",
+ "specialtyCode": "GENERAL_PRACTICE",
+ "version": 1
+}

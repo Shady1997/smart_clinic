@@ -1,0 +1,425 @@
+{
+ "name": {
+  "en": "Cardiology",
+  "ar": "أمراض القلب"
+ },
+ "aiGuidance": "Cardiology visit: chest pain characterisation, functional class, cardiovascular risk factors, ECG and echo findings.",
+ "sections": [
+  {
+   "key": "symptoms",
+   "title": {
+    "en": "Symptoms",
+    "ar": "الأعراض"
+   },
+   "fields": [
+    {
+     "key": "chestPainType",
+     "type": "SELECT",
+     "label": {
+      "en": "Chest pain",
+      "ar": "ألم الصدر"
+     },
+     "required": true,
+     "options": [
+      {
+       "value": "none",
+       "label": {
+        "en": "None",
+        "ar": "لا يوجد"
+       }
+      },
+      {
+       "value": "typical",
+       "label": {
+        "en": "Typical angina",
+        "ar": "ذبحة نمطية"
+       }
+      },
+      {
+       "value": "atypical",
+       "label": {
+        "en": "Atypical",
+        "ar": "غير نمطي"
+       }
+      },
+      {
+       "value": "nonCardiac",
+       "label": {
+        "en": "Non-cardiac",
+        "ar": "غير قلبي"
+       }
+      }
+     ]
+    },
+    {
+     "key": "nyhaClass",
+     "type": "SELECT",
+     "label": {
+      "en": "NYHA functional class",
+      "ar": "التصنيف الوظيفي NYHA"
+     },
+     "required": true,
+     "options": [
+      {
+       "value": "I",
+       "label": {
+        "en": "I — no limitation",
+        "ar": "I — بدون قيود"
+       }
+      },
+      {
+       "value": "II",
+       "label": {
+        "en": "II — slight limitation",
+        "ar": "II — قيود بسيطة"
+       }
+      },
+      {
+       "value": "III",
+       "label": {
+        "en": "III — marked limitation",
+        "ar": "III — قيود واضحة"
+       }
+      },
+      {
+       "value": "IV",
+       "label": {
+        "en": "IV — symptoms at rest",
+        "ar": "IV — أعراض أثناء الراحة"
+       }
+      }
+     ]
+    },
+    {
+     "key": "palpitations",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Palpitations",
+      "ar": "خفقان"
+     },
+     "required": false
+    },
+    {
+     "key": "syncope",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Syncope",
+      "ar": "إغماء"
+     },
+     "required": false
+    },
+    {
+     "key": "orthopnea",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Orthopnoea",
+      "ar": "ضيق النفس عند الاستلقاء"
+     },
+     "required": false
+    }
+   ]
+  },
+  {
+   "key": "riskFactors",
+   "title": {
+    "en": "Cardiac history and risk factors",
+    "ar": "التاريخ القلبي وعوامل الخطورة"
+   },
+   "fields": [
+    {
+     "key": "cardiacHistory",
+     "type": "MULTISELECT",
+     "label": {
+      "en": "History",
+      "ar": "التاريخ المرضي"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "hypertension",
+       "label": {
+        "en": "Hypertension",
+        "ar": "ضغط مرتفع"
+       }
+      },
+      {
+       "value": "diabetes",
+       "label": {
+        "en": "Diabetes",
+        "ar": "سكري"
+       }
+      },
+      {
+       "value": "dyslipidemia",
+       "label": {
+        "en": "Dyslipidaemia",
+        "ar": "دهون مرتفعة"
+       }
+      },
+      {
+       "value": "ihd",
+       "label": {
+        "en": "Ischaemic heart disease",
+        "ar": "قصور الشرايين التاجية"
+       }
+      },
+      {
+       "value": "mi",
+       "label": {
+        "en": "Previous MI",
+        "ar": "جلطة قلبية سابقة"
+       }
+      },
+      {
+       "value": "heartFailure",
+       "label": {
+        "en": "Heart failure",
+        "ar": "قصور القلب"
+       }
+      },
+      {
+       "value": "af",
+       "label": {
+        "en": "Atrial fibrillation",
+        "ar": "رجفان أذيني"
+       }
+      },
+      {
+       "value": "stroke",
+       "label": {
+        "en": "Stroke / TIA",
+        "ar": "سكتة دماغية"
+       }
+      },
+      {
+       "value": "familyHistory",
+       "label": {
+        "en": "Family history of premature CAD",
+        "ar": "تاريخ عائلي لأمراض القلب المبكرة"
+       }
+      },
+      {
+       "value": "smoking",
+       "label": {
+        "en": "Smoking",
+        "ar": "تدخين"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "examination",
+   "title": {
+    "en": "Cardiovascular examination",
+    "ar": "فحص القلب والأوعية"
+   },
+   "fields": [
+    {
+     "key": "heartSounds",
+     "type": "SELECT",
+     "label": {
+      "en": "Heart sounds",
+      "ar": "أصوات القلب"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "normal",
+       "label": {
+        "en": "Normal S1 S2",
+        "ar": "طبيعية S1 S2"
+       }
+      },
+      {
+       "value": "s3",
+       "label": {
+        "en": "S3",
+        "ar": "S3"
+       }
+      },
+      {
+       "value": "s4",
+       "label": {
+        "en": "S4",
+        "ar": "S4"
+       }
+      },
+      {
+       "value": "murmur",
+       "label": {
+        "en": "Murmur",
+        "ar": "لغط"
+       }
+      }
+     ]
+    },
+    {
+     "key": "murmurGrade",
+     "type": "SCALE",
+     "label": {
+      "en": "Murmur grade",
+      "ar": "درجة اللغط"
+     },
+     "required": false,
+     "min": 1,
+     "max": 6,
+     "step": 1,
+     "unit": "/6"
+    },
+    {
+     "key": "jvpRaised",
+     "type": "BOOLEAN",
+     "label": {
+      "en": "Raised JVP",
+      "ar": "ارتفاع ضغط الوريد الوداجي"
+     },
+     "required": false
+    },
+    {
+     "key": "peripheralEdema",
+     "type": "SELECT",
+     "label": {
+      "en": "Peripheral oedema",
+      "ar": "تورم الأطراف"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "none",
+       "label": {
+        "en": "None",
+        "ar": "لا يوجد"
+       }
+      },
+      {
+       "value": "mild",
+       "label": {
+        "en": "Mild",
+        "ar": "خفيف"
+       }
+      },
+      {
+       "value": "moderate",
+       "label": {
+        "en": "Moderate",
+        "ar": "متوسط"
+       }
+      },
+      {
+       "value": "severe",
+       "label": {
+        "en": "Severe",
+        "ar": "شديد"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "investigations",
+   "title": {
+    "en": "Investigations",
+    "ar": "الفحوصات"
+   },
+   "fields": [
+    {
+     "key": "ecgRhythm",
+     "type": "SELECT",
+     "label": {
+      "en": "ECG rhythm",
+      "ar": "إيقاع رسم القلب"
+     },
+     "required": false,
+     "options": [
+      {
+       "value": "sinus",
+       "label": {
+        "en": "Sinus rhythm",
+        "ar": "إيقاع جيبي"
+       }
+      },
+      {
+       "value": "af",
+       "label": {
+        "en": "Atrial fibrillation",
+        "ar": "رجفان أذيني"
+       }
+      },
+      {
+       "value": "flutter",
+       "label": {
+        "en": "Atrial flutter",
+        "ar": "رفرفة أذينية"
+       }
+      },
+      {
+       "value": "svt",
+       "label": {
+        "en": "SVT",
+        "ar": "تسرع فوق بطيني"
+       }
+      },
+      {
+       "value": "vt",
+       "label": {
+        "en": "VT",
+        "ar": "تسرع بطيني"
+       }
+      },
+      {
+       "value": "paced",
+       "label": {
+        "en": "Paced",
+        "ar": "منظم صناعي"
+       }
+      },
+      {
+       "value": "other",
+       "label": {
+        "en": "Other",
+        "ar": "أخرى"
+       }
+      }
+     ]
+    },
+    {
+     "key": "ecgFindings",
+     "type": "TEXTAREA",
+     "label": {
+      "en": "ECG findings",
+      "ar": "نتائج رسم القلب"
+     },
+     "required": false
+    },
+    {
+     "key": "lvef",
+     "type": "NUMBER",
+     "label": {
+      "en": "LVEF",
+      "ar": "الكسر القذفي للبطين الأيسر"
+     },
+     "required": false,
+     "min": 5,
+     "max": 85,
+     "step": 1,
+     "unit": "%"
+    },
+    {
+     "key": "echoFindings",
+     "type": "TEXTAREA",
+     "label": {
+      "en": "Echo findings",
+      "ar": "نتائج الإيكو"
+     },
+     "required": false
+    }
+   ]
+  }
+ ],
+ "code": "CARDIOLOGY",
+ "specialtyCode": "CARDIOLOGY",
+ "version": 1
+}

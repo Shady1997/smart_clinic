@@ -1,0 +1,3 @@
+package com.smartclinic.ai;
+
+public enum AiTask { HISTORY_SUMMARY, EXAM_SUGGESTIONS, MEDICATION_SUGGESTIONS, FOLLOWUP_ANSWER }
