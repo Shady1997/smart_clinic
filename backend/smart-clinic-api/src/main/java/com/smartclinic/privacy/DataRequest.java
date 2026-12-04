@@ -14,7 +14,7 @@ import java.time.Instant;
 @Document("data_requests")
 public class DataRequest {
     public enum Type { ACCOUNT_DELETION }
-    public enum Status { PENDING, COMPLETED, REJECTED }
+    public enum Status { PENDING, COMPLETED, REJECTED, CANCELLED }
 
     @Id
     private String id;

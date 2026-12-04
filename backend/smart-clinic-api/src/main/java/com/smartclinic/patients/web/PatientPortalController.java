@@ -22,8 +22,12 @@ public class PatientPortalController {
                                      @Size(max = 20) String emergencyContactPhone) {}
 
     private final PatientSelfService service;
+    private final com.smartclinic.privacy.DeletionGuard deletion;
 
-    public PatientPortalController(PatientSelfService service) { this.service = service; }
+    public PatientPortalController(PatientSelfService service, com.smartclinic.privacy.DeletionGuard deletion) {
+        this.service = service;
+        this.deletion = deletion;
+    }
 
     public record ConsentChange(@jakarta.validation.constraints.NotNull com.smartclinic.patients.consent.ConsentType type,
                                 boolean granted) {}
@@ -35,6 +39,7 @@ public class PatientPortalController {
 
     @PutMapping("/patient-profile")
     public ApiResponse<SelfProfile> save(@Valid @RequestBody SelfProfileRequest r) {
+        deletion.requireNotPending(CurrentUser.require().userId());
         var d = new Demographics();
         d.setFullName(r.fullName().trim());
         d.setPhone(r.phone());
@@ -48,6 +53,7 @@ public class PatientPortalController {
     /** One-time code the patient shows at reception to connect their profile to a clinic. */
     @PostMapping("/patient-profile/share-code")
     public ApiResponse<PatientSelfService.ShareCode> shareCode() {
+        deletion.requireNotPending(CurrentUser.require().userId());
         return ApiResponse.ok(service.issueShareCode(CurrentUser.require().userId()));
     }
 
@@ -58,6 +64,8 @@ public class PatientPortalController {
 
     @PutMapping("/clinic-connections/{clinicId}/consents")
     public ApiResponse<Void> consent(@PathVariable String clinicId, @Valid @RequestBody ConsentChange r) {
+        // Withdrawing consent is always allowed; granting new access is not while deletion is pending.
+        if (r.granted()) deletion.requireNotPending(CurrentUser.require().userId());
         service.setConsent(CurrentUser.require().userId(), clinicId, r.type(), r.granted());
         return ApiResponse.ok(null);
     }

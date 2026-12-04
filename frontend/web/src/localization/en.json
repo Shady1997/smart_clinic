@@ -276,7 +276,8 @@
     "PATIENT_ALREADY_LINKED": "This patient is already registered at this clinic.",
     "POSSIBLE_DUPLICATE_PATIENT": "A patient with similar details already exists. Check before creating a new record.",
     "NATIONAL_ID_INVALID": "The national ID number isn't valid.",
-    "INTERNAL_ERROR": "Something went wrong on our side. Please try again."
+    "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
+    "DELETION_PENDING": "Your account is scheduled for deletion. Cancel the deletion request to make changes."
   },
   "mfa": {
     "title": "Two-step verification",
@@ -1536,6 +1537,9 @@
     "rejectHelp": "Explain why (for example: owns an organization — transfer ownership first). The person sees this note.",
     "note": "Note (kept in the audit log)",
     "agreePrefix": "By creating an account you agree to the",
-    "and": "and"
+    "and": "and",
+    "cancelRequest": "Cancel deletion request",
+    "locked": "Your account is scheduled for deletion, so your profile can't be changed. You can still view and download your data, or cancel the request to keep your account.",
+    "cancelled": "Deletion request cancelled. Your account stays active."
   }
 }

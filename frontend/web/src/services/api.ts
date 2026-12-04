@@ -74,8 +74,11 @@ http.interceptors.response.use(
   },
 );
 
-/** Unwraps the { success, data } envelope. */
+/**
+ * Unwraps the { success, data } envelope. The server omits null fields, so "no data" (e.g. a new patient with no
+ * profile yet) arrives without a `data` key — return null, never undefined (React Query rejects undefined results).
+ */
 export async function api<T>(config: AxiosRequestConfig): Promise<T> {
   const r = await http.request<ApiEnvelope<T>>(config);
-  return r.data.data;
+  return (r.data?.data ?? null) as T;
 }

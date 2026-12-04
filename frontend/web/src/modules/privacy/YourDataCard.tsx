@@ -15,6 +15,7 @@ export function YourDataCard({ patient }: { patient: boolean }) {
   const [reason, setReason] = useState('');
   const requests = useQuery({ queryKey: ['data-requests'], queryFn: privacyApi.myRequests });
   const dl = useMutation({ mutationFn: privacyApi.downloadExport });
+  const cancel = useMutation({ mutationFn: privacyApi.cancelDeletion, onSuccess: () => void qc.invalidateQueries({ queryKey: ['data-requests'] }) });
   const del = useMutation({ mutationFn: () => privacyApi.requestDeletion(reason), onSuccess: () => { setOpen(false); void qc.invalidateQueries({ queryKey: ['data-requests'] }); } });
   const pending = requests.data?.find((r) => r.status === 'PENDING');
   const last = requests.data?.[0];
@@ -23,12 +24,18 @@ export function YourDataCard({ patient }: { patient: boolean }) {
       <CardContent>
         <Typography variant="h4" component="h2" sx={{ mb: 1 }}>{t('privacy.title')}</Typography>
         <Typography color="text.secondary" sx={{ mb: 2 }}>{t('privacy.intro')} <Link component={RouterLink} to="/privacy">{t('privacy.policyLink')}</Link></Typography>
-        <ErrorAlert error={dl.error ?? del.error ?? requests.error} />
+        <ErrorAlert error={dl.error ?? del.error ?? cancel.error ?? requests.error} />
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
           <Button variant="outlined" onClick={() => dl.mutate()} disabled={dl.isPending}>{t('privacy.download')}</Button>
           <Button color="error" onClick={() => setOpen(true)} disabled={!!pending}>{t('privacy.delete')}</Button>
         </Stack>
-        {pending && <Alert severity="info" sx={{ mt: 2 }}>{t('privacy.pending', { date: formatDate(pending.dueBy, i18n.language) })}</Alert>}
+        {pending && (
+          <Alert severity="info" sx={{ mt: 2 }}
+            action={<Button color="inherit" size="small" onClick={() => cancel.mutate()} disabled={cancel.isPending}>{t('privacy.cancelRequest')}</Button>}>
+            {t('privacy.pending', { date: formatDate(pending.dueBy, i18n.language) })}
+          </Alert>
+        )}
+        {!pending && cancel.isSuccess && <Alert severity="success" sx={{ mt: 2 }}>{t('privacy.cancelled')}</Alert>}
         {!pending && last?.status === 'REJECTED' && <Alert severity="warning" sx={{ mt: 2 }}>{t('privacy.rejected', { note: last.adminNote })}</Alert>}
       </CardContent>
       <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>

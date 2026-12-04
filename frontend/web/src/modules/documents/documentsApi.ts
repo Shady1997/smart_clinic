@@ -1,3 +1,4 @@
+import { saveFile } from '@/services/saveFile';
 import { api, http } from '@/services/api';
 import type { DocumentExtraction, DocumentType, MedicalDocument } from '@/types/api';
 
@@ -30,14 +31,7 @@ export const documentsApi = {
   },
   download: async (doc: MedicalDocument) => {
     const r = await http.get<Blob>(`/documents/${doc.id}/content`, { params: { download: true }, responseType: 'blob', timeout: 0 });
-    const url = URL.createObjectURL(r.data);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = doc.originalFileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await saveFile(r.data, doc.originalFileName);
   },
   extraction: (id: string) => api<DocumentExtraction | null>({ url: `/documents/${id}/extraction` }),
   retryExtraction: (id: string) => api<MedicalDocument>({ method: 'POST', url: `/documents/${id}/extraction/retry` }),

@@ -16,6 +16,7 @@ import { MyPrescriptions } from '@/modules/prescriptions/PatientPrescriptions';
 import { MyFollowUps } from '@/modules/followup/PatientFollowUp';
 import { YourDataCard } from '@/modules/privacy/YourDataCard';
 import { NotificationBell } from '@/modules/notifications/NotificationBell';
+import { privacyApi } from '@/modules/privacy/privacyApi';
 
 interface SelfProfile { patientId: string; profile: Demographics; dateOfBirth?: string; gender: Gender }
 interface Form { fullName: string; phone?: string; city?: string; dateOfBirth?: string; gender: Gender; emergencyContactName?: string; emergencyContactPhone?: string }
@@ -27,6 +28,8 @@ export function PatientProfilePage() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const q = useQuery({ queryKey: ['self-profile'], queryFn: () => api<SelfProfile | null>({ url: '/me/patient-profile' }) });
+  const requests = useQuery({ queryKey: ['data-requests'], queryFn: privacyApi.myRequests });
+  const deletionPending = !!requests.data?.some((r) => r.status === 'PENDING');
   const { register, handleSubmit, reset, formState } = useForm<Form>({ defaultValues: { fullName: user?.displayName ?? '', gender: 'UNSPECIFIED' } });
 
   useEffect(() => {
@@ -53,7 +56,9 @@ export function PatientProfilePage() {
       </Box>
       <Alert severity="info" sx={{ mb: 3 }}>{t('patientPortal.intro')}</Alert>
       <Stack component="form" spacing={2} onSubmit={onSubmit}>
+        {deletionPending && <Alert severity="warning">{t('privacy.locked')}</Alert>}
         <ErrorAlert error={error ?? q.error} />
+        <Box component="fieldset" disabled={deletionPending} sx={{ border: 0, p: 0, m: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <TextField label={t('patients.fullName')} {...register('fullName', { required: true })} />
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
           <TextField label={t('patients.phone')} type="tel" inputProps={{ dir: 'ltr' }} {...register('phone')} />
@@ -65,7 +70,8 @@ export function PatientProfilePage() {
           <TextField label={t('patients.emergencyName')} {...register('emergencyContactName')} />
           <TextField label={t('patients.emergencyPhone')} type="tel" inputProps={{ dir: 'ltr' }} {...register('emergencyContactPhone')} />
         </Box>
-        <Box><Button type="submit" variant="contained" disabled={formState.isSubmitting}>{t('common.save')}</Button></Box>
+        <Box><Button type="submit" variant="contained" disabled={formState.isSubmitting || deletionPending}>{t('common.save')}</Button></Box>
+        </Box>
       </Stack>
       <Stack spacing={3} sx={{ mt: 5 }}>
         <MyFollowUps />
@@ -74,7 +80,7 @@ export function PatientProfilePage() {
         <MyPrescriptions />
         <MyPayments />
         <YourDataCard patient />
-        <ShareCodeCard hasProfile={!!q.data} />
+        <ShareCodeCard hasProfile={!!q.data} locked={deletionPending} />
         <ClinicConnections />
       </Stack>
       <Snackbar open={saved} autoHideDuration={3000} onClose={() => setSaved(false)} message={t('patientPortal.saved')} />

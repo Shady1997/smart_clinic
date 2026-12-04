@@ -73,4 +73,27 @@ class DataRightsIT extends IntegrationTestBase {
         mvc.perform(scoped(get("/api/v1/patients/" + patientId + "/history"), clinic))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].title").value("Penicillin"));
     }
+
+    @Test
+    void pendingDeletionLocksChangesButKeepsReadsAndCanBeCancelled() throws Exception {
+        mvc.perform(authed(post("/api/v1/me/deletion-request"), pt).content("{}")).andExpect(status().isOk());
+
+        // Changes are refused while the deletion is pending…
+        mvc.perform(authed(put("/api/v1/me/patient-profile"), pt).content("{\"fullName\":\"Changed Name\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("DELETION_PENDING"));
+        mvc.perform(authed(post("/api/v1/me/patient-profile/share-code"), pt))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("DELETION_PENDING"));
+        // …while reading and downloading still work.
+        mvc.perform(authed(get("/api/v1/me/patient-profile"), pt))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.profile.fullName").value("Rights Patient"));
+        mvc.perform(authed(get("/api/v1/me/data-export"), pt)).andExpect(status().isOk());
+
+        // Cancelling unlocks the account.
+        mvc.perform(authed(post("/api/v1/me/deletion-request/cancel"), pt))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        mvc.perform(authed(put("/api/v1/me/patient-profile"), pt).content("{\"fullName\":\"Changed Name\"}")).andExpect(status().isOk());
+        mvc.perform(authed(post("/api/v1/me/deletion-request/cancel"), pt)).andExpect(status().isNotFound());
+        // A new request can be made after cancelling.
+        mvc.perform(authed(post("/api/v1/me/deletion-request"), pt).content("{}")).andExpect(status().isOk());
+    }
 }

@@ -25,7 +25,7 @@ function useCountdown(until?: string) {
   return left;
 }
 
-export function ShareCodeCard({ hasProfile }: { hasProfile: boolean }) {
+export function ShareCodeCard({ hasProfile, locked = false }: { hasProfile: boolean; locked?: boolean }) {
   const { t } = useTranslation();
   const [code, setCode] = useState<ShareCode | null>(null);
   const issue = useMutation({
@@ -53,7 +53,7 @@ export function ShareCodeCard({ hasProfile }: { hasProfile: boolean }) {
             <Typography variant="body2">{t('connect.consentNote')}</Typography>
           </Stack>
         ) : (
-          <Button variant="contained" disabled={!hasProfile || issue.isPending} onClick={() => issue.mutate()}>
+          <Button variant="contained" disabled={!hasProfile || locked || issue.isPending} onClick={() => issue.mutate()}>
             {code ? t('connect.newCode') : t('connect.showCode')}
           </Button>
         )}

@@ -23,8 +23,12 @@ public class PatientAppointmentController {
     public record BookRequest(@NotBlank String clinicId, @NotBlank String doctorId, @NotNull Instant startAt, @Size(max = 300) String reason) {}
 
     private final PatientBookingService booking;
+    private final com.smartclinic.privacy.DeletionGuard deletion;
 
-    public PatientAppointmentController(PatientBookingService booking) { this.booking = booking; }
+    public PatientAppointmentController(PatientBookingService booking, com.smartclinic.privacy.DeletionGuard deletion) {
+        this.booking = booking;
+        this.deletion = deletion;
+    }
 
     @GetMapping("/clinics/{clinicId}/doctors")
     public ApiResponse<List<ScheduleService.DoctorView>> doctors(@PathVariable String clinicId) {
@@ -46,6 +50,7 @@ public class PatientAppointmentController {
     @PostMapping("/appointments")
     public ApiResponse<PatientBookingService.BookingResult> book(@Valid @RequestBody BookRequest r,
                                                                  @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        deletion.requireNotPending(CurrentUser.require().userId()); // no new bookings for an account being deleted
         return ApiResponse.ok(booking.book(CurrentUser.require().userId(), r.clinicId(), r.doctorId(), r.startAt(), r.reason(), idempotencyKey));
     }
 

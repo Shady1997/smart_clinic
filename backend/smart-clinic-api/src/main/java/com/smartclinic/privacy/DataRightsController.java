@@ -42,6 +42,11 @@ public class DataRightsController {
         return ApiResponse.ok(service.requestDeletion(CurrentUser.require().userId(), r == null ? null : r.reason()));
     }
 
+    @PostMapping("/me/deletion-request/cancel")
+    public ApiResponse<DataRequest> cancelDeletion() {
+        return ApiResponse.ok(service.cancelDeletion(CurrentUser.require().userId()));
+    }
+
     @GetMapping("/me/data-requests")
     public ApiResponse<List<DataRequest>> mine() {
         return ApiResponse.ok(service.myRequests(CurrentUser.require().userId()));

@@ -171,6 +171,17 @@ public class DataRightsService {
         return r;
     }
 
+    /** The person changed their mind before the platform processed the request. */
+    public DataRequest cancelDeletion(String userId) {
+        var r = requests.findFirstByUserIdAndStatus(userId, DataRequest.Status.PENDING)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DATA_REQUEST_NOT_FOUND, "You have no deletion request in progress."));
+        r.setStatus(DataRequest.Status.CANCELLED);
+        r.setProcessedAt(Instant.now());
+        r.setProcessedBy(userId);
+        audit.recordAs(userId, "ACCOUNT_DELETION_CANCELLED", "DataRequest", r.getId(), AuditOutcome.SUCCESS, Map.of());
+        return requests.save(r);
+    }
+
     public List<DataRequest> myRequests(String userId) { return requests.findTop20ByUserIdOrderByCreatedAtDesc(userId); }
 
     public List<DataRequest> pending() { return requests.findTop100ByStatusOrderByCreatedAtAsc(DataRequest.Status.PENDING); }
