@@ -17,6 +17,7 @@ export const arServerMessages: Record<string, string> = {
   'Enter a valid consultation fee.': 'أدخل سعر كشف صحيحًا.',
   'Set a consultation fee to require online payment.': 'حدّد سعر الكشف أولًا لتفعيل الدفع الإلكتروني المسبق.',
   'Refund cut-off must be 0–720 hours.': 'مهلة الاسترداد يجب أن تكون بين 0 و720 ساعة.',
+  'The online booking discount must be between 0 and 50%.': 'خصم الحجز الإلكتروني يجب أن يكون بين 0 و50%.',
 
   // Appointments
   'Only booked appointments can be rescheduled.': 'يمكن تغيير موعد الحجوزات المؤكدة فقط.',
@@ -54,6 +55,7 @@ export const arServerMessages: Record<string, string> = {
   'Staff can record written or verbal withdrawal only.': 'يمكن للفريق تسجيل سحب الموافقة المكتوب أو الشفهي فقط.',
   'The date of birth does not match the national ID.': 'تاريخ الميلاد لا يطابق الرقم القومي.',
   "Visit doesn't belong to this patient.": 'هذه الزيارة لا تخص هذا المريض.',
+  'Agree to share your profile with this clinic to book.': 'وافق على مشاركة ملفك مع هذه العيادة لإتمام الحجز.',
   'This account type cannot self-register.': 'لا يمكن التسجيل الذاتي بهذا النوع من الحسابات.',
   'This person still owns an organization. Ownership must be transferred first.': 'هذا الشخص ما زال مالكًا لمؤسسة. يجب نقل الملكية أولًا.',
 
@@ -106,6 +108,7 @@ export const arServerMessages: Record<string, string> = {
   '{0} is reserved for doctors.': 'الصلاحية {0} مخصصة للأطباء فقط.',
   'Give a reason (at least 5 characters). It\'s kept in the audit log.': 'اذكر السبب (5 أحرف على الأقل). سيُحفظ في سجل التدقيق.',
   'Keep the reason under 500 characters.': 'يجب ألا يزيد السبب عن 500 حرف.',
+  'Some staff members still have this role. Change their roles first.': 'بعض أعضاء الفريق ما زال لديهم هذا الدور. غيّر أدوارهم أولًا.',
   'Only failed jobs can be retried.': 'يمكن إعادة تشغيل المهام الفاشلة فقط.',
   'Only failed jobs can be dismissed.': 'يمكن تجاهل المهام الفاشلة فقط.',
   'This request has already been handled.': 'تمت معالجة هذا الطلب بالفعل.',

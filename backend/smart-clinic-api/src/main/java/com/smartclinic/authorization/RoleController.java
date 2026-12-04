@@ -46,6 +46,13 @@ public class RoleController {
                 r.permissions(), r.clinicOnly()));
     }
 
+    @DeleteMapping("/{id}")
+    @RequiresPermission(Permission.ROLE_MANAGE)
+    public ApiResponse<Void> delete(@PathVariable String id) {
+        roles.delete(TenantContexts.requireClinic(), id);
+        return ApiResponse.ok(null);
+    }
+
     @PutMapping("/{id}")
     @RequiresPermission(Permission.ROLE_MANAGE)
     public ApiResponse<CustomRole> update(@PathVariable String id, @Valid @RequestBody RoleRequest r) {

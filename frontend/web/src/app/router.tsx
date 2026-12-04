@@ -38,6 +38,8 @@ import { PatientChatPage } from '@/modules/chat/PatientChat';
 import { PaymentReturnPage } from '@/modules/payments/PaymentReturnPage';
 import { SandboxCheckoutPage } from '@/modules/payments/SandboxCheckoutPage';
 import { PatientOnly } from './PatientOnly';
+import { RolesPage } from '@/modules/roles/RolesPage';
+import { FindClinicPage } from '@/modules/directory/FindClinicPage';
 import { ClinicsPage } from '@/modules/organization/ClinicsPage';
 
 function RequireAuth() {
@@ -103,6 +105,7 @@ export const router = createBrowserRouter([
         element: <PatientOnly />,
         children: [
           { path: '/me', element: <PatientProfilePage /> },
+          { path: '/me/find-clinic', element: <FindClinicPage /> },
           { path: '/me/security', element: <PatientSecurity /> },
           { path: '/me/chat/:sessionId', element: <PatientChatPage /> },
           { path: '/me/prescriptions/:id', element: <PrescriptionPrintPage patient /> },
@@ -123,6 +126,7 @@ export const router = createBrowserRouter([
           { path: '/appointments', element: <AppointmentsPage /> },
           { path: '/schedule', element: <SchedulePage /> },
           { path: '/staff', element: <StaffPage /> },
+          { path: '/staff/roles', element: <RolesPage /> },
           { path: '/audit', element: <AuditPage /> },
           { path: '/settings', element: <SettingsPage /> },
           { path: '/settings/clinics', element: <ClinicsPage /> },

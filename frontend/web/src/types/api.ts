@@ -30,6 +30,7 @@ export interface Clinic {
   currency: string; specialtyCode?: string;
   address?: { city?: string; area?: string; street?: string };
   contact?: { phone?: string; email?: string };
+  listedInDirectory?: boolean;
 }
 
 export interface Workspace {
@@ -167,16 +168,19 @@ export interface Appointment {
   id: string; clinicId: string; clinicName?: string; patientId: string; patientName?: string; medicalRecordNumber?: string;
   doctorId: string; doctorName?: string; startAt: string; endAt: string; timezone: string; reason?: string;
   status: AppointmentStatus; source: 'STAFF' | 'PATIENT_PORTAL'; checkedInAt?: string; cancelReason?: string; visitId?: string;
+  /** Online bookings keep the price the patient was shown. */
+  feeMinor?: number; onlineDiscountPercent?: number; priceMinor?: number; currency?: string;
 }
 export interface DoctorView {
   userId: string; displayName?: string; hasSchedule: boolean; allowPatientBooking: boolean; slotMinutes: number;
   consultationFeeMinor: number; currency?: string; requirePrepayment: boolean;
+  onlineDiscountPercent: number; onlinePriceMinor: number;
 }
 export interface Slot { start: string; end: string }
 export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 export interface DoctorSchedule {
   doctorId: string; slotMinutes: number; allowPatientBooking: boolean; bookingWindowDays: number; minNoticeMinutes: number;
-  consultationFeeMinor: number; requirePrepayment: boolean; refundCutoffHours: number;
+  consultationFeeMinor: number; requirePrepayment: boolean; refundCutoffHours: number; onlineDiscountPercent: number;
   weekly: { day: Weekday; start: string; end: string }[];
   timeOff: { from: string; to: string; reason?: string }[];
 }
@@ -359,3 +363,18 @@ export interface AdminJobs { byStatus: Record<string, number>; byType: { type: s
   dead: { id: string; type: string; organizationId?: string; attempts: number; lastError?: string; createdAt: string; completedAt?: string }[]; oldestPendingDue?: string }
 export interface AdminSystem { health: Record<string, string>; configuration: Record<string, unknown>;
   drugData: { id: string; source: string; version: string; demo: boolean; records: number; importedAt: string }[] }
+
+// ---- Clinic directory (patients find and book clinics) ----
+export interface DirectoryClinic {
+  id: string; name: string; organizationName?: string; city?: string; area?: string; street?: string; phone?: string;
+  specialtyCode?: string; currency?: string; timezone?: string; bookableDoctors: number;
+  lowestFeeMinor: number; lowestOnlinePriceMinor: number; bestOnlineDiscountPercent: number; connected: boolean;
+}
+export interface DirectoryClinicDetail { clinic: DirectoryClinic; doctors: DoctorView[] }
+
+// ---- Roles and permissions ----
+export interface CustomRole { id: string; name: string; description?: string; clinicId?: string | null; permissions: Permission[] }
+export interface RoleCatalog {
+  systemRoles: { code: string; scope: 'ORGANIZATION' | 'CLINIC'; permissions: Permission[] }[];
+  clinicPermissions: Permission[];
+}

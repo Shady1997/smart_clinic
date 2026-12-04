@@ -49,4 +49,9 @@ public class Appointment extends BaseDocument {
     private String cancelledBy;
     private String cancelReason;
     private String visitId;
+    /** Price snapshot for online bookings: the doctor's fee, the online discount and what the patient pays. */
+    private Long feeMinor;
+    private Integer onlineDiscountPercent;
+    private Long priceMinor;
+    private String currency;
 }

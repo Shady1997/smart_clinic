@@ -21,8 +21,9 @@ public class OrganizationController {
     public record ClinicRequest(@NotBlank @Size(max = 120) String name, @Size(max = 80) String city,
                                 @Size(max = 80) String area, @Size(max = 200) String street,
                                 @Pattern(regexp = "^\\+[1-9]\\d{6,14}$", message = "Use international format") String phone,
-                                @Email String email, String timezone, @Size(max = 40) String specialtyCode) {
-        ClinicInput toInput() { return new ClinicInput(name, city, area, street, phone, email, timezone, specialtyCode); }
+                                @Email String email, String timezone, @Size(max = 40) String specialtyCode,
+                                Boolean listedInDirectory) {
+        ClinicInput toInput() { return new ClinicInput(name, city, area, street, phone, email, timezone, specialtyCode, listedInDirectory); }
     }
     public record CreateOrganizationRequest(@NotBlank @Size(max = 120) String name, @NotNull OrganizationType type,
                                             @NotBlank @Size(min = 2, max = 2) String countryCode,

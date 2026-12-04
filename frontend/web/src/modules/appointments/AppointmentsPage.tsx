@@ -15,6 +15,7 @@ import { Can, useCan } from '@/permissions/Can';
 import type { Appointment, AppointmentStatus } from '@/types/api';
 import { addDays, appointmentsApi, dateIn, timeIn, todayIn } from './appointmentsApi';
 import { BookAppointmentDialog } from './BookAppointmentDialog';
+import { formatMoney } from '@/modules/payments/money';
 
 const STATUS_COLOR: Record<AppointmentStatus, 'default' | 'primary' | 'success' | 'warning' | 'error'> = {
   PENDING_PAYMENT: 'warning', BOOKED: 'primary', CHECKED_IN: 'warning', COMPLETED: 'success', CANCELLED: 'default', NO_SHOW: 'error',
@@ -103,6 +104,12 @@ export function AppointmentsPage() {
               </Typography>
             </Box>
             {a.source === 'PATIENT_PORTAL' && <Chip size="small" variant="outlined" label={t('appointments.online')} />}
+            {a.priceMinor != null && a.currency && (
+              <Chip size="small" color={a.onlineDiscountPercent ? 'success' : 'default'} variant="outlined"
+                label={a.onlineDiscountPercent
+                  ? t('appointments.onlinePrice', { price: formatMoney(a.priceMinor, a.currency, i18n.language), percent: a.onlineDiscountPercent })
+                  : formatMoney(a.priceMinor, a.currency, i18n.language)} />
+            )}
             <Chip size="small" color={STATUS_COLOR[a.status]} variant={a.status === 'BOOKED' ? 'outlined' : 'filled'} label={t(`appointments.status.${a.status}`)} />
             {a.status === 'BOOKED' && canUpdate && (
               <Button size="small" variant="outlined" onClick={() => action.mutate({ kind: 'checkIn', a })}>{t('appointments.checkIn')}</Button>

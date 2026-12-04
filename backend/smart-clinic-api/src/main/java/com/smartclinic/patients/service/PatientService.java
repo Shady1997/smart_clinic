@@ -279,6 +279,55 @@ public class PatientService {
         return view(patient, link);
     }
 
+    /**
+     * The patient connects their own profile to a clinic they found in the directory, by booking there and
+     * agreeing to share the profile (recorded as a CLINIC_CONNECTION consent given in the portal).
+     * Returns the patient id. Already connected → nothing changes.
+     */
+    public String connectSelf(String userId, String clinicId) {
+        var patient = patients.findByPlatformUserId(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_FAILED, "Create your profile first."));
+        var existing = links.findByClinicIdAndPatientId(clinicId, patient.getId());
+        if (existing.isPresent()) {
+            if (ACTIVE.equals(existing.get().getStatus())) return patient.getId();
+            throw new BusinessException(ErrorCode.CLINIC_NOT_FOUND, "Online booking isn't available for you at this clinic. Please contact the clinic.");
+        }
+        var profile = patient.getSelfProfile();
+        if (profile == null || profile.getFullName() == null || profile.getFullName().isBlank()) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Complete your profile before connecting to a clinic.");
+        }
+        var clinic = clinicRepo.findById(clinicId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CLINIC_NOT_FOUND, "Clinic not found."));
+
+        var copy = new Demographics();
+        copy.setFullName(profile.getFullName());
+        copy.setPhone(normalizePhone(profile.getPhone()));
+        copy.setEmail(profile.getEmail());
+        copy.setCity(profile.getCity());
+        copy.setAddressDetails(profile.getAddressDetails());
+        copy.setPreferredLanguage(profile.getPreferredLanguage());
+        copy.setEmergencyContactName(profile.getEmergencyContactName());
+        copy.setEmergencyContactPhone(normalizePhone(profile.getEmergencyContactPhone()));
+
+        var consent = consents.grant(userId, patient.getId(), clinic.getOrganizationId(), clinicId,
+                ConsentType.CLINIC_CONNECTION, ConsentMethod.PATIENT_PORTAL, null, profile.getPreferredLanguage());
+
+        var link = new PatientClinicLink();
+        link.setPatientId(patient.getId());
+        link.setOrganizationId(clinic.getOrganizationId());
+        link.setClinicId(clinicId);
+        link.setMedicalRecordNumber(String.format("MRN-%06d", sequences.next(clinicId, "mrn")));
+        link.setDemographics(copy);
+        link.setSearchName(searchKey(copy.getFullName()));
+        link.setDateOfBirth(patient.getIdentity().getDateOfBirth());
+        link.setLinkSource(RegistrationSource.PATIENT_ONLINE_BOOKING);
+        link.setConsentReference(consent.getId());
+        links.save(link);
+        audit.recordScoped(userId, clinic.getOrganizationId(), clinicId, "PATIENT_CONNECTED_BY_ONLINE_BOOKING", "Patient",
+                patient.getId(), AuditOutcome.SUCCESS, Map.of());
+        return patient.getId();
+    }
+
     /** For modules that act on a patient (consents, visits): verifies the active clinic is linked. */
     public void assertLinked(TenantContext ctx, String patientId) {
         requireLink(ctx, patientId);

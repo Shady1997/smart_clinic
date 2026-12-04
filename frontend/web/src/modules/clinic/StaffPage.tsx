@@ -13,9 +13,10 @@ import { formatDate } from '@/components/format';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { useCan } from '@/permissions/Can';
-import type { InvitationView, MemberView } from '@/types/api';
+import type { CustomRole, InvitationView, MemberView } from '@/types/api';
+import { CLINIC_ROLES, roleName, rolesApi } from '@/modules/roles/rolesApi';
+import { Link as RouterLink } from 'react-router-dom';
 
-const CLINIC_ROLES = ['DOCTOR', 'MEDICAL_ASSISTANT', 'RECEPTIONIST', 'ACCOUNTANT', 'CLINIC_MANAGER'] as const;
 
 export function StaffPage() {
   const { t, i18n } = useTranslation();
@@ -38,16 +39,23 @@ export function StaffPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['invitations', cid] }),
   });
 
-  const roleLabel = (r: string) => (r.startsWith('custom:') ? r : t(`roles.${r}`));
+  const customRoles = useQuery({ queryKey: ['custom-roles'], enabled: !!cid, queryFn: rolesApi.list });
+  const roleLabel = (r: string) => roleName(r, customRoles.data, t);
+  const [editing, setEditing] = useState<MemberView | null>(null);
+  const status = useMutation({
+    mutationFn: (m: MemberView) => rolesApi.setMemberStatus(cid!, m.membershipId, m.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['members', cid] }),
+  });
 
   return (
     <>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', mb: 3 }}>
         <Typography variant="h2" component="h1" sx={{ flex: 1 }}>{t('staff.title')}</Typography>
+        <Button component={RouterLink} to="/staff/roles" variant="outlined">{t('rolesPage.title')}</Button>
         {canInvite && <Button variant="contained" onClick={() => setParams({ invite: '1' })}>{t('staff.invite')}</Button>}
       </Box>
       {!canInvite && <Alert severity="info" sx={{ mb: 2 }}>{t('staff.noPermission')}</Alert>}
-      <ErrorAlert error={members.error} onRetry={() => members.refetch()} />
+      <ErrorAlert error={members.error ?? status.error} onRetry={() => members.refetch()} />
 
       <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2.5, mb: 4 }}>
         <Table size="small">
@@ -57,6 +65,7 @@ export function StaffPage() {
               <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>{t('staff.email')}</TableCell>
               <TableCell>{t('staff.roles')}</TableCell>
               <TableCell>{t('staff.status')}</TableCell>
+              {canInvite && <TableCell />}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -72,6 +81,18 @@ export function StaffPage() {
                   </Stack>
                 </TableCell>
                 <TableCell>{m.status === 'ACTIVE' ? t('staff.active') : t('staff.suspended')}</TableCell>
+                {canInvite && (
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {m.userId !== user?.id && (
+                      <>
+                        <Button size="small" onClick={() => setEditing(m)}>{t('staff.changeRoles')}</Button>
+                        <Button size="small" color={m.status === 'ACTIVE' ? 'error' : 'primary'} disabled={status.isPending} onClick={() => status.mutate(m)}>
+                          {m.status === 'ACTIVE' ? t('staff.suspend') : t('staff.reactivate')}
+                        </Button>
+                      </>
+                    )}
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
@@ -97,7 +118,13 @@ export function StaffPage() {
         </>
       )}
 
+      {editing && cid && (
+        <MemberRolesDialog member={editing} clinicId={cid} customRoles={customRoles.data ?? []}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); setToast(t('staff.rolesSaved')); void qc.invalidateQueries({ queryKey: ['members', cid] }); }} />
+      )}
       <InviteDialog
+        customRoles={customRoles.data ?? []}
         open={params.get('invite') === '1' && canInvite}
         clinicId={cid}
         onClose={() => setParams({})}
@@ -112,7 +139,7 @@ export function StaffPage() {
   );
 }
 
-function InviteDialog({ open, clinicId, onClose, onInvited }: { open: boolean; clinicId?: string; onClose: () => void; onInvited: (email: string) => void }) {
+function InviteDialog({ open, clinicId, customRoles, onClose, onInvited }: { open: boolean; clinicId?: string; customRoles: CustomRole[]; onClose: () => void; onInvited: (email: string) => void }) {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [roles, setRoles] = useState<string[]>(['MEDICAL_ASSISTANT']);
@@ -129,14 +156,7 @@ function InviteDialog({ open, clinicId, onClose, onInvited }: { open: boolean; c
         <Stack spacing={2} sx={{ pt: 1 }}>
           <ErrorAlert error={invite.error} />
           <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('staff.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
-          <Box>
-            <FormLabel>{t('staff.roles')}</FormLabel>
-            <FormGroup>
-              {CLINIC_ROLES.map((r) => (
-                <FormControlLabel key={r} control={<Checkbox size="small" checked={roles.includes(r)} onChange={() => toggle(r)} />} label={t(`roles.${r}`)} />
-              ))}
-            </FormGroup>
-          </Box>
+          <RolePicker roles={roles} toggle={toggle} customRoles={customRoles} />
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -144,6 +164,57 @@ function InviteDialog({ open, clinicId, onClose, onInvited }: { open: boolean; c
         <Button variant="contained" onClick={() => invite.mutate()} disabled={!email || roles.length === 0 || invite.isPending}>
           {t('staff.invite')}
         </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/** Built-in roles plus the clinic's own roles (made on the Roles & permissions page). */
+function RolePicker({ roles, toggle, customRoles }: { roles: string[]; toggle: (r: string) => void; customRoles: CustomRole[] }) {
+  const { t } = useTranslation();
+  return (
+    <Box>
+      <FormLabel>{t('staff.roles')}</FormLabel>
+      <FormGroup>
+        {CLINIC_ROLES.map((r) => (
+          <FormControlLabel key={r} control={<Checkbox size="small" checked={roles.includes(r)} onChange={() => toggle(r)} />} label={t(`roles.${r}`)} />
+        ))}
+      </FormGroup>
+      {customRoles.length > 0 && (
+        <>
+          <FormLabel sx={{ display: 'block', mt: 1 }}>{t('rolesPage.custom')}</FormLabel>
+          <FormGroup>
+            {customRoles.map((r) => (
+              <FormControlLabel key={r.id} control={<Checkbox size="small" checked={roles.includes(`custom:${r.id}`)} onChange={() => toggle(`custom:${r.id}`)} />}
+                label={r.name} />
+            ))}
+          </FormGroup>
+        </>
+      )}
+    </Box>
+  );
+}
+
+function MemberRolesDialog({ member, clinicId, customRoles, onClose, onSaved }: {
+  member: MemberView; clinicId: string; customRoles: CustomRole[]; onClose: () => void; onSaved: () => void;
+}) {
+  const { t } = useTranslation();
+  const [roles, setRoles] = useState<string[]>(member.roles);
+  const toggle = (r: string) => setRoles((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
+  const save = useMutation({ mutationFn: () => rolesApi.setMemberRoles(clinicId, member.membershipId, roles), onSuccess: onSaved });
+  return (
+    <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
+      <DialogTitle>{t('staff.changeRolesFor', { name: member.displayName ?? member.email })}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <ErrorAlert error={save.error} />
+          <RolePicker roles={roles} toggle={toggle} customRoles={customRoles} />
+          <Typography variant="body2" color="text.secondary">{t('staff.rolesHint')}</Typography>
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button variant="contained" disabled={roles.length === 0 || save.isPending} onClick={() => save.mutate()}>{t('common.save')}</Button>
       </DialogActions>
     </Dialog>
   );

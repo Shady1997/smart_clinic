@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
-  Alert, Box, Button, Card, CardContent, FormControlLabel, IconButton, MenuItem, Snackbar, Stack, Switch, TextField, Typography,
+  Alert, Box, Button, Card, CardContent, FormControlLabel, IconButton, InputAdornment, MenuItem, Snackbar, Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import DeleteOutline from '@mui/icons-material/DeleteOutlineOutlined';
@@ -13,7 +13,8 @@ import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { useCan } from '@/permissions/Can';
 import type { DoctorSchedule, Weekday } from '@/types/api';
 import { appointmentsApi } from './appointmentsApi';
-import { toMajor, toMinor } from '@/modules/payments/money';
+import { formatMoney, toMajor, toMinor } from '@/modules/payments/money';
+import { onlinePrice } from './onlinePrice';
 import { blockProblems } from './scheduleRules';
 
 /** Saturday-first order, the common working week in much of MENA. */
@@ -38,10 +39,11 @@ export function SchedulePage() {
   const [fee, setFee] = useState('');
   useEffect(() => {
     if (!q.data) return;
-    setS({ ...q.data, weekly: q.data.weekly ?? [], timeOff: q.data.timeOff ?? [], refundCutoffHours: q.data.refundCutoffHours ?? 24 });
+    setS({ ...q.data, weekly: q.data.weekly ?? [], timeOff: q.data.timeOff ?? [], refundCutoffHours: q.data.refundCutoffHours ?? 24, onlineDiscountPercent: q.data.onlineDiscountPercent ?? 0 });
     setFee(q.data.consultationFeeMinor ? toMajor(q.data.consultationFeeMinor, currency) : '');
   }, [q.data, currency]);
   const feeMinor = fee.trim() === '' ? 0 : toMinor(fee, currency);
+  const discountInvalid = !!s && (!Number.isInteger(s.onlineDiscountPercent ?? 0) || (s.onlineDiscountPercent ?? 0) < 0 || (s.onlineDiscountPercent ?? 0) > 50);
   const save = useMutation({
     mutationFn: () => appointmentsApi.saveSchedule(clinic!.id, doctorId, { ...s!, consultationFeeMinor: feeMinor }),
     onSuccess: () => setToast(true),
@@ -133,6 +135,21 @@ export function SchedulePage() {
               </Box>
               <FormControlLabel label={t('schedule.requirePrepayment')} disabled={!canEdit || !(feeMinor > 0)}
                 control={<Switch checked={s.requirePrepayment && feeMinor > 0} onChange={(e) => setS({ ...s, requirePrepayment: e.target.checked })} />} />
+              <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mt: 2, alignItems: 'start' }}>
+                <TextField type="number" label={t('schedule.onlineDiscount')} value={s.onlineDiscountPercent ?? 0}
+                  disabled={!canEdit || !(feeMinor > 0)} error={discountInvalid}
+                  slotProps={{ htmlInput: { min: 0, max: 50, step: 1, dir: 'ltr' }, input: { endAdornment: <InputAdornment position="end">%</InputAdornment> } }}
+                  helperText={discountInvalid ? t('schedule.onlineDiscountRange') : t('schedule.onlineDiscountHint')}
+                  onChange={(e) => setS({ ...s, onlineDiscountPercent: e.target.value === '' ? 0 : Math.round(Number(e.target.value)) })} />
+                {feeMinor > 0 && (s.onlineDiscountPercent ?? 0) > 0 && !discountInvalid && (
+                  <Alert severity="success" icon={false}>
+                    {t('schedule.onlinePricePreview', {
+                      price: formatMoney(onlinePrice(feeMinor, s.onlineDiscountPercent), currency, i18n.language),
+                      fee: formatMoney(feeMinor, currency, i18n.language),
+                    })}
+                  </Alert>
+                )}
+              </Box>
             </CardContent>
           </Card>
 
@@ -164,7 +181,7 @@ export function SchedulePage() {
             </CardContent>
           </Card>
 
-          {canEdit && <Box><Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || !Number.isFinite(feeMinor) || problems.size > 0}>{t('common.save')}</Button></Box>}
+          {canEdit && <Box><Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || !Number.isFinite(feeMinor) || problems.size > 0 || discountInvalid}>{t('common.save')}</Button></Box>}
           <Typography variant="body2" color="text.secondary">{t('schedule.zoneNote', { zone: clinic?.timezone })}</Typography>
         </Stack>
       )}

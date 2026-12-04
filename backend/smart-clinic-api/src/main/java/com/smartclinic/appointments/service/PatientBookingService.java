@@ -67,6 +67,15 @@ public class PatientBookingService {
         boolean prepay = schedule != null && schedule.isRequirePrepayment() && schedule.getConsultationFeeMinor() > 0;
         Appointment a = appointments.book(userId, clinic.getOrganizationId(), clinicId, p.getId(), doctorId, startAt, reason,
                 Appointment.Source.PATIENT_PORTAL, prepay);
+        long fee = schedule == null ? 0 : schedule.getConsultationFeeMinor();
+        long price = OnlinePricing.price(fee, schedule == null ? 0 : schedule.getOnlineDiscountPercent());
+        if (fee > 0) {   // keep what the patient was promised, even if the doctor changes the fee later
+            a.setFeeMinor(fee);
+            a.setOnlineDiscountPercent(schedule.getOnlineDiscountPercent());
+            a.setPriceMinor(price);
+            a.setCurrency(clinic.getCurrency());
+            a = repo.save(a);
+        }
         if (!prepay) return new BookingResult(a, null, null);
 
         var user = users.findById(userId).orElseThrow();
@@ -76,7 +85,7 @@ public class PatientBookingService {
                     a.getPatientName(), user.getEmail(), user.getPhone(),
                     com.smartclinic.payments.domain.PaymentPurpose.APPOINTMENT_PREPAYMENT, a.getId(),
                     "Consultation — " + java.util.Objects.toString(a.getDoctorName(), "") + " — " + clinic.getName(),
-                    schedule.getConsultationFeeMinor(), clinic.getCurrency(), currencyDigits(clinic.getCurrency()), idempotencyKey));
+                    price, clinic.getCurrency(), currencyDigits(clinic.getCurrency()), idempotencyKey));
             return new BookingResult(a, payment.getId(), payment.getCheckoutUrl());
         } catch (RuntimeException e) {
             appointments.cancel(userId, a, "PAYMENT_NOT_COMPLETED"); // release the hold if checkout couldn't start

@@ -282,9 +282,16 @@ A free cloud server with automatic HTTPS is also possible: [documentation/hostin
    - Each clinic has its own patients, appointments and working hours. Set the hours in each one.
    - A patient can never be booked with you at the same time in two clinics.
    - How many clinics you can have depends on the plan: trial, Solo and Clinic allow up to 3; Medical group allows 10.
-4. **Urgent chat:** go to **Urgent chat → Chat settings** and switch on *Offer urgent chat*. Set the price (empty means free), how long a chat stays open and your usual reply time, then switch on *Taking new chats now*.
-5. **Staff:** go to **Staff → Invite staff member** to add an assistant or receptionist by email. They receive an invitation link.
-6. **Security:** turn on two-step verification under **Security**.
+4. **Online discount and the clinic directory:**
+   - In **Working hours**, set **Online booking discount** (0–50 %, e.g. 10). Patients who book online pay the reduced price, and the page shows a preview (e.g. "270 EGP instead of 300 EGP").
+   - Every clinic appears in the patients' **Find a clinic** directory by default. To hide one, open **Clinics → Edit clinic** and switch off **Show in the patients' clinic directory**.
+5. **Urgent chat:** go to **Urgent chat → Chat settings** and switch on *Offer urgent chat*. Set the price (empty means free), how long a chat stays open and your usual reply time, then switch on *Taking new chats now*.
+6. **Staff and permissions:**
+   - **Invite:** go to **Staff → Invite staff member** to add an assistant or receptionist by email. They receive an invitation link.
+   - **Custom roles:** **Staff → Roles & permissions → New role** builds your own role by ticking permissions, grouped as Patients, Appointments, Medical records, Chat and follow-up, Payments, and Clinic administration. Example: *Senior receptionist* = see patients + book appointments + see payments.
+   - **Assign roles:** on **Staff**, press **Roles** next to a person to give them built-in or custom roles, or **Suspend** them. Changes apply straight away.
+   - **Rules that always apply:** you can only grant permissions you have yourself, and finalizing visits, approving prescriptions and accepting AI suggestions always stay with doctors.
+7. **Security:** turn on two-step verification under **Security**.
 
 ---
 
@@ -297,16 +304,24 @@ A free cloud server with automatic HTTPS is also possible: [documentation/hostin
 4. The receptionist or doctor opens **Patients → Connect with code** and types the code. The patient's profile is now linked to that clinic, and the clinic appears under **My clinics** in the patient's portal.
 5. If the doctor also works in Alexandria, the patient repeats steps 3–4 there. Each clinic only sees what it records itself.
 
-### 8.2 Book an appointment online
+### 8.2 Find a clinic and book (no code needed)
+1. In the patient portal, press **Find a clinic** (the banner at the top of *My health profile*).
+2. Filter by **city**, **area**, **specialty** or clinic name. Optionally switch on *Only clinics that take online bookings*.
+3. Each clinic card shows the address, specialty and starting price. When the doctor gives an online discount, it shows **"10% off online"** with the regular price struck through.
+4. Press **Book an appointment**, then choose the doctor and a free time. The dialog shows the fee, the online price and the saving (e.g. "Save 10% (30 EGP) by booking online").
+5. The first time at a clinic, the patient ticks **"I agree to share my profile with … "**. This connects their profile to that clinic, exactly like showing a code at reception, and the consent is recorded.
+6. Payment and confirmation then work as in 8.4. The clinic appears under **My clinics** from now on. The discounted price is saved on the appointment, so reception charges the same amount at the clinic.
+
+### 8.3 Book from "My clinics"
 1. Under **My clinics**, the patient presses **Book appointment** next to the clinic.
 2. They choose the **doctor**, then a **day**, then one of the free **times**. Only times inside the doctor's working hours are shown, minus already-booked times and the minimum notice. Optionally they add the reason for the visit.
 3. The dialog shows the **consultation fee** and either *pay at the clinic* or *pay online to confirm*.
 4. **No online payment required:** the patient presses **Book**. The appointment is confirmed immediately, the patient gets a notification and email, and the doctor is notified of the online booking.
-5. **Online payment required:** see 8.3.
+5. **Online payment required:** see 8.4.
 6. A reminder arrives `REMINDER_HOURS_BEFORE` hours before the visit. The patient can cancel from **My upcoming appointments**. If they cancel before the doctor's refund cut-off, the payment is refunded automatically; if the clinic cancels, it's always refunded.
 7. At the clinic, staff press **Check in** and then **Start visit**.
 
-### 8.3 Pay online
+### 8.4 Pay online
 1. The patient presses **Pay and book**. The time is **held** for `PAYMENT_CHECKOUT_EXPIRY` (15 minutes), so nobody else can take it.
 2. The patient is taken to the checkout:
    - **Sandbox:** a test page. **Pay (test)** succeeds; **Simulate a declined card** fails.
@@ -315,17 +330,17 @@ A free cloud server with automatic HTTPS is also possible: [documentation/hostin
 4. **Not paid in time, or declined:** the hold is released and the patient can book again. If they closed the page, **Pay now** appears next to the appointment while the hold lasts.
 5. Receipts are listed under **My payments**. The clinic sees all payments under **Payments** and can issue full or partial refunds.
 
-### 8.4 Urgent chat (paid or free)
+### 8.5 Urgent chat (paid or free)
 1. Under **My clinics**, the patient presses **Urgent chat**. The list shows the doctors who offer it, with price, usual reply time and how long the chat stays open. A banner always reminds the patient that chat is **not for emergencies** and shows the country's emergency number.
 2. The patient writes the first question (what's happening, since when, current medicines) and presses **Pay and start chat**, or **Start chat** if it's free.
-3. Payment works as in 8.3. The chat opens **when the payment is confirmed**, and the doctor is notified instantly.
+3. Payment works as in 8.4. The chat opens **when the payment is confirmed**, and the doctor is notified instantly.
 4. The doctor answers from **Urgent chat** in the staff menu. Messages appear live on both sides, and photos or PDFs can be attached; they are virus-scanned and visible only to the two people in the chat.
 5. **Closing:** the doctor closes the chat with a written summary for the patient, or the patient presses **End chat**.
 6. **No reply:** if the doctor doesn't reply before the chat ends, the patient is **refunded automatically**.
 7. **Muting and blocking:** the doctor can mute a chat (messages still arrive, but silently) or block a patient from new chats. Blocking closes the open chat and refunds it.
 8. Past chats and summaries stay under **My urgent consultations**.
 
-### 8.5 After the visit
+### 8.6 After the visit
 - **Prescriptions:** finalized prescriptions appear in the portal and can be printed.
 - **Follow-up:** if the doctor starts one, the patient answers short check-ins and can ask questions. Warning signs (e.g. «ضيق تنفس», chest pain) show emergency instructions immediately and alert the doctor.
 

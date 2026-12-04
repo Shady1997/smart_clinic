@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 @Service
 public class OrganizationService {
     public record ClinicInput(String name, String city, String area, String street, String phone, String email,
-                              String timezone, String specialtyCode) {}
+                              String timezone, String specialtyCode, Boolean listedInDirectory) {}
     public record OrganizationInput(String name, OrganizationType type, String countryCode, String defaultLanguage,
                                     String timezone, ClinicInput firstClinic) {}
     public record Workspace(Organization organization, Set<String> organizationRoles, List<WorkspaceClinic> clinics) {}
@@ -123,6 +123,7 @@ public class OrganizationService {
         c.getContact().setEmail(in.email());
         if (in.timezone() != null) c.setTimezone(in.timezone());
         if (in.specialtyCode() != null) c.setSpecialtyCode(in.specialtyCode());
+        if (in.listedInDirectory() != null) c.setListedInDirectory(in.listedInDirectory());
         c = clinics.save(c);
         audit.record("CLINIC_UPDATED", "Clinic", c.getId(), AuditOutcome.SUCCESS, Map.of());
         return c;
@@ -228,6 +229,7 @@ public class OrganizationService {
         c.getAddress().setStreet(in.street());
         c.getContact().setPhone(in.phone());
         c.getContact().setEmail(in.email());
+        c.setListedInDirectory(in.listedInDirectory() == null || in.listedInDirectory());
         c.setTimezone(in.timezone() == null ? org.getTimezone() : in.timezone());
         c.setCurrency(org.getDefaultCurrency());
         c.setSpecialtyCode(in.specialtyCode());

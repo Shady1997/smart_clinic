@@ -35,6 +35,8 @@ public class DoctorSchedule extends BaseDocument {
     private boolean requirePrepayment;
     /** Patients who cancel at least this many hours ahead are refunded automatically. */
     private int refundCutoffHours = 24;
+    /** Discount (0–50 %) on the consultation fee for appointments the patient books online. 0 = none. */
+    private int onlineDiscountPercent;
 
     @Getter @Setter
     public static class WeeklyBlock {

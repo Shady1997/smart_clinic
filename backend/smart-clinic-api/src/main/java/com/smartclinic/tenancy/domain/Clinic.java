@@ -26,6 +26,10 @@ public class Clinic extends BaseDocument {
     private List<String> languages = List.of("ar", "en");
     private String specialtyCode;
     private OrganizationStatus status = OrganizationStatus.ACTIVE;
+    /** Shown in the patients' clinic directory. Null (older clinics) counts as listed. */
+    private Boolean listedInDirectory;
+
+    public boolean listed() { return !Boolean.FALSE.equals(listedInDirectory); }
 
     @Getter @Setter
     public static class Address {

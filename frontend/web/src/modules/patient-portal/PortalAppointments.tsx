@@ -1,68 +1,119 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography,
+  Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '@/components/ErrorAlert';
-import type { ClinicConnection } from '@/types/api';
+import type { BookingResult, ClinicConnection, DoctorView, Slot } from '@/types/api';
 import { formatMoney } from '@/modules/payments/money';
 import { goToCheckout, paymentsApi } from '@/modules/payments/paymentsApi';
 import { STATUS_COLOR } from '@/modules/payments/PaymentsPage';
 import { appointmentsApi, dateIn, timeIn, todayIn } from '@/modules/appointments/appointmentsApi';
 import { SlotPicker } from '@/modules/appointments/SlotPicker';
 
-/** Clinics don't expose a time zone to patients yet; Cairo is the launch market default (blueprint 18). */
+/** Clinics don't expose a time zone to connected patients yet; Cairo is the launch market default (blueprint 18). */
 const DEFAULT_ZONE = 'Africa/Cairo';
 
-export function PortalBookDialog({ clinic, onClose, onBooked }: { clinic: ClinicConnection; onClose: () => void; onBooked: () => void }) {
+/** Where a booking goes: a clinic the patient is connected to, or one found in the directory. */
+export interface BookingTarget {
+  clinicId: string;
+  clinicName?: string;
+  timezone?: string;
+  /** The patient isn't connected yet: booking shares their profile with the clinic, so ask for consent. */
+  needsConsent: boolean;
+  loadDoctors: () => Promise<DoctorView[]>;
+  loadAvailability: (doctorId: string, from: string, to: string) => Promise<Slot[]>;
+  book: (doctorId: string, startAt: string, reason: string | undefined, consent: boolean, idempotencyKey: string) => Promise<BookingResult>;
+}
+
+/** Fee line: the online price, the regular fee struck through, and the saving. */
+export function DoctorPrice({ d }: { d: DoctorView }) {
   const { t, i18n } = useTranslation();
-  const zone = DEFAULT_ZONE;
-  const doctors = useQuery({ queryKey: ['my-doctors', clinic.clinicId], queryFn: () => appointmentsApi.myDoctors(clinic.clinicId) });
+  if (!d.consultationFeeMinor || !d.currency) return null;
+  const money = (v: number) => formatMoney(v, d.currency!, i18n.language);
+  const discounted = d.onlineDiscountPercent > 0 && d.onlinePriceMinor < d.consultationFeeMinor;
+  return (
+    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Typography component="span">{t('payments.fee')}:</Typography>
+      {discounted && <Typography component="span" color="text.secondary" sx={{ textDecoration: 'line-through' }}>{money(d.consultationFeeMinor)}</Typography>}
+      <Typography component="span" sx={{ fontWeight: 700 }}>{money(discounted ? d.onlinePriceMinor : d.consultationFeeMinor)}</Typography>
+      {discounted && (
+        <Chip size="small" color="success" label={t('directory.saveOnline', { percent: d.onlineDiscountPercent, amount: money(d.consultationFeeMinor - d.onlinePriceMinor) })} />
+      )}
+      <Typography component="span" variant="body2" color="text.secondary">
+        {d.requirePrepayment ? t('payments.payNowToConfirm') : t('payments.payAtClinic')}
+      </Typography>
+    </Box>
+  );
+}
+
+export function BookingDialog({ target, onClose, onBooked }: { target: BookingTarget; onClose: () => void; onBooked: () => void }) {
+  const { t } = useTranslation();
+  const zone = target.timezone || DEFAULT_ZONE;
+  const doctors = useQuery({ queryKey: ['booking-doctors', target.clinicId, target.needsConsent], queryFn: target.loadDoctors });
   const [doctor, setDoctor] = useState('');
   const [date, setDate] = useState(todayIn(zone));
   const [slot, setSlot] = useState<string | undefined>();
   const [reason, setReason] = useState('');
+  const [consent, setConsent] = useState(false);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  useEffect(() => { if (!doctor && doctors.data?.length === 1) setDoctor(doctors.data[0].userId); }, [doctors.data, doctor]);
   const selected = doctors.data?.find((d) => d.userId === doctor);
   const m = useMutation({
-    mutationFn: () => appointmentsApi.myBook(clinic.clinicId, doctor, slot!, reason, idempotencyKey),
+    mutationFn: () => target.book(doctor, slot!, reason || undefined, consent, idempotencyKey),
     onSuccess: (r) => { if (r.checkoutUrl) goToCheckout(r.checkoutUrl); else onBooked(); },
   });
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{t('appointments.bookAt', { clinic: clinic.clinicName })}</DialogTitle>
+      <DialogTitle>{t('appointments.bookAt', { clinic: target.clinicName ?? '' })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <ErrorAlert error={m.error ?? doctors.error} />
           {doctors.isSuccess && doctors.data.length === 0 && <Typography color="text.secondary">{t('appointments.noOnlineBooking')}</Typography>}
           {(doctors.data?.length ?? 0) > 0 && (
             <TextField select label={t('appointments.doctor')} value={doctor} onChange={(e) => { setDoctor(e.target.value); setSlot(undefined); }}>
-              {doctors.data!.map((d) => <MenuItem key={d.userId} value={d.userId}>{d.displayName}</MenuItem>)}
+              {doctors.data!.map((d) => (
+                <MenuItem key={d.userId} value={d.userId}>
+                  {d.displayName}{d.onlineDiscountPercent > 0 ? ` · −${d.onlineDiscountPercent}%` : ''}
+                </MenuItem>
+              ))}
             </TextField>
           )}
+          {selected && <DoctorPrice d={selected} />}
           {doctor && (
-            <SlotPicker queryKey={['my-availability', clinic.clinicId, doctor]} zone={zone} date={date}
+            <SlotPicker queryKey={['booking-availability', target.clinicId, doctor]} zone={zone} date={date}
               onDate={(d) => { setDate(d); setSlot(undefined); }} value={slot} onChange={setSlot} minDate={todayIn(zone)}
-              load={(f, to) => appointmentsApi.myAvailability(clinic.clinicId, doctor, f, to)} />
+              load={(f, to) => target.loadAvailability(doctor, f, to)} />
           )}
           <TextField label={t('appointments.reasonPatient')} value={reason} onChange={(e) => setReason(e.target.value)} />
-          {selected && selected.consultationFeeMinor > 0 && selected.currency && (
-            <Typography color={selected.requirePrepayment ? 'text.primary' : 'text.secondary'}>
-              {t('payments.fee')}: <b>{formatMoney(selected.consultationFeeMinor, selected.currency, i18n.language)}</b>
-              {selected.requirePrepayment ? ` · ${t('payments.payNowToConfirm')}` : ` · ${t('payments.payAtClinic')}`}
-            </Typography>
+          {target.needsConsent && (
+            <FormControlLabel
+              control={<Checkbox checked={consent} onChange={(e) => setConsent(e.target.checked)} />}
+              label={<Typography variant="body2">{t('directory.consent', { clinic: target.clinicName ?? '' })}</Typography>} />
           )}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!doctor || !slot || m.isPending}>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={!doctor || !slot || m.isPending || (target.needsConsent && !consent)}>
           {selected?.requirePrepayment ? t('payments.payAndBook') : t('appointments.confirmBook')}
         </Button>
       </DialogActions>
     </Dialog>
+  );
+}
+
+/** Booking at a clinic the patient is already connected to. */
+export function PortalBookDialog({ clinic, onClose, onBooked }: { clinic: ClinicConnection; onClose: () => void; onBooked: () => void }) {
+  return (
+    <BookingDialog onClose={onClose} onBooked={onBooked} target={{
+      clinicId: clinic.clinicId, clinicName: clinic.clinicName, needsConsent: false,
+      loadDoctors: () => appointmentsApi.myDoctors(clinic.clinicId),
+      loadAvailability: (doctorId, from, to) => appointmentsApi.myAvailability(clinic.clinicId, doctorId, from, to),
+      book: (doctorId, startAt, reason, _consent, key) => appointmentsApi.myBook(clinic.clinicId, doctorId, startAt, reason, key),
+    }} />
   );
 }
 
@@ -92,7 +143,11 @@ export function MyAppointments() {
                 <Typography sx={{ fontWeight: 600 }}>
                   {dateIn(a.startAt, a.timezone, i18n.language)} · <bdi>{timeIn(a.startAt, a.timezone, i18n.language)}</bdi>
                 </Typography>
-                <Typography variant="body2" color="text.secondary">{a.doctorName} · {a.clinicName}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {a.doctorName} · {a.clinicName}
+                  {a.priceMinor != null && a.currency && ` · ${formatMoney(a.priceMinor, a.currency, i18n.language)}`}
+                  {!!a.onlineDiscountPercent && ` (${t('directory.discountApplied', { percent: a.onlineDiscountPercent })})`}
+                </Typography>
               </Box>
               <Chip size="small" variant="outlined" color={a.status === 'PENDING_PAYMENT' ? 'warning' : 'default'} label={t(`appointments.status.${a.status}`)} />
               {a.status === 'PENDING_PAYMENT' && (

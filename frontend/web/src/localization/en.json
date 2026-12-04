@@ -17,7 +17,8 @@
     "unexpected": "Something went wrong. Try again.",
     "yes": "Yes",
     "no": "No",
-    "menu": "Menu"
+    "menu": "Menu",
+    "edit": "Edit"
   },
   "auth": {
     "signIn": "Sign in",
@@ -171,7 +172,13 @@
     "active": "Active",
     "suspended": "Suspended",
     "you": "You",
-    "noPermission": "You can view staff, but only managers and doctors can invite."
+    "noPermission": "You can view staff, but only managers and doctors can invite.",
+    "changeRoles": "Roles",
+    "changeRolesFor": "Roles for {{name}}",
+    "suspend": "Suspend",
+    "reactivate": "Reactivate",
+    "rolesSaved": "Roles updated",
+    "rolesHint": "Changes apply straight away, on their next action in the app."
   },
   "invitation": {
     "title": "Join {{clinic}}",
@@ -699,7 +706,8 @@
     "myUpcoming": "My upcoming appointments",
     "noUpcoming": "No upcoming appointments.",
     "bookAt": "Book at {{clinic}}",
-    "noOnlineBooking": "This clinic doesn't offer online booking yet. Please call the clinic."
+    "noOnlineBooking": "This clinic doesn't offer online booking yet. Please call the clinic.",
+    "onlinePrice": "{{price}} · −{{percent}}% online"
   },
   "schedule": {
     "title": "Working hours",
@@ -740,7 +748,11 @@
       "incomplete": "Enter both a start and an end time.",
       "endBeforeStart": "The end time must be after the start time (use 12:00 AM for midnight).",
       "overlap": "These hours overlap with another period on the same day."
-    }
+    },
+    "onlineDiscount": "Online booking discount",
+    "onlineDiscountHint": "Patients who book online pay less. 0 = no discount (maximum 50%).",
+    "onlineDiscountRange": "Enter a whole number from 0 to 50.",
+    "onlinePricePreview": "Patients who book online pay {{price}} instead of {{fee}}."
   },
   "notifications": {
     "title": "Notifications",
@@ -1571,6 +1583,216 @@
     "name": "Clinic name",
     "nameHint": "For example: Dr. Ahmed Clinic – Alexandria",
     "street": "Street and building",
-    "scheduleHint": "After adding a clinic, open it and set your working hours there. Patients can never be booked with you at the same time in two clinics."
+    "scheduleHint": "After adding a clinic, open it and set your working hours there. Patients can never be booked with you at the same time in two clinics.",
+    "listed": "Show in the patients' clinic directory",
+    "listedHint": "Patients can find this clinic by city and specialty and book online with your doctors.",
+    "notListed": "Hidden from directory"
+  },
+  "directory": {
+    "title": "Find a clinic",
+    "intro": "Search clinics by city, area and specialty, see prices and book a free time online.",
+    "city": "City",
+    "allCities": "All cities",
+    "area": "Area (e.g. Nasr City)",
+    "specialty": "Specialty",
+    "allSpecialties": "All specialties",
+    "search": "Clinic name",
+    "bookableOnly": "Only clinics that take online bookings",
+    "none": "No clinics match these filters. Try another city or specialty.",
+    "count": "{{count}} clinics found",
+    "yourClinic": "Your clinic",
+    "offChip": "{{percent}}% off online",
+    "from": "From",
+    "onlineBenefit": "when you book online",
+    "book": "Book an appointment",
+    "noOnline": "Online booking not available — please call the clinic",
+    "seeAppointments": "My appointments",
+    "ctaTitle": "Book with a clinic near you",
+    "ctaBody": "Find clinics by city and specialty — some doctors give a discount when you book online.",
+    "saveOnline": "Save {{percent}}% ({{amount}}) by booking online",
+    "consent": "I agree to share my profile (name, mobile, date of birth and emergency contact) with {{clinic}} so they can register me for this appointment.",
+    "discountApplied": "{{percent}}% online discount"
+  },
+  "rolesPage": {
+    "title": "Roles & permissions",
+    "intro": "Decide exactly what each staff member may do. Make a role from the permissions below, then give it to people on the Staff page.",
+    "create": "New role",
+    "edit": "Edit role",
+    "custom": "Your roles",
+    "noCustom": "No roles of your own yet. Built-in roles are listed below.",
+    "builtIn": "Built-in roles",
+    "thisClinic": "This clinic only",
+    "allClinics": "All clinics",
+    "delete": "Delete",
+    "saved": "Role saved",
+    "deleted": "Role deleted",
+    "readOnly": "Only a doctor or clinic manager can change roles.",
+    "permissionCount": "{{count}} permissions",
+    "doctorOnly": "Finalizing visits, approving prescriptions and accepting AI suggestions always stay with doctors and cannot be given to other roles.",
+    "name": "Role name",
+    "nameHint": "For example: Senior receptionist",
+    "description": "Description (optional)",
+    "clinicOnly": "Only in this clinic (otherwise in all clinics of the practice)",
+    "notYours": "You can only give permissions you have yourself.",
+    "removedRole": "Removed role"
+  },
+  "permissionGroups": {
+    "patients": "Patients",
+    "appointments": "Appointments",
+    "clinical": "Medical records",
+    "communication": "Chat and follow-up",
+    "payments": "Payments",
+    "admin": "Clinic administration",
+    "other": "Other"
+  },
+  "permissions": {
+    "ORG_SETTINGS_UPDATE": {
+      "label": "Organization settings",
+      "hint": "Change the practice name and security/AI settings."
+    },
+    "CLINIC_CREATE": {
+      "label": "Add clinics",
+      "hint": "Open new clinic locations."
+    },
+    "ORG_MEMBER_MANAGE": {
+      "label": "Manage organization members",
+      "hint": "Add and remove people across all clinics."
+    },
+    "SUBSCRIPTION_MANAGE": {
+      "label": "Billing and plan",
+      "hint": "Choose the plan and pay invoices."
+    },
+    "AUDIT_VIEW": {
+      "label": "Activity log",
+      "hint": "See who did what and when."
+    },
+    "CLINIC_SETTINGS_UPDATE": {
+      "label": "Clinic settings",
+      "hint": "Edit the clinic's details and every doctor's working hours and prices."
+    },
+    "CLINIC_MEMBER_MANAGE": {
+      "label": "Manage all staff",
+      "hint": "Invite anyone, change any role, suspend staff."
+    },
+    "ASSISTANT_MANAGE": {
+      "label": "Manage assistants",
+      "hint": "Invite staff and give them permissions they hold themselves."
+    },
+    "ROLE_MANAGE": {
+      "label": "Manage roles",
+      "hint": "Create and edit roles on this page."
+    },
+    "PATIENT_VIEW": {
+      "label": "See patients",
+      "hint": "Search and open patient files."
+    },
+    "PATIENT_CREATE": {
+      "label": "Register patients",
+      "hint": "Add new patients and connect them by code."
+    },
+    "PATIENT_UPDATE": {
+      "label": "Edit patient details",
+      "hint": "Change names, phones and contact details."
+    },
+    "PATIENT_EXPORT": {
+      "label": "Export patient records",
+      "hint": "Download a patient's full record."
+    },
+    "MEDICAL_HISTORY_VIEW": {
+      "label": "See medical history",
+      "hint": "Allergies, conditions, visits and results."
+    },
+    "MEDICAL_HISTORY_CREATE": {
+      "label": "Add to medical history",
+      "hint": "Record allergies, conditions, vitals and visit notes."
+    },
+    "MEDICAL_HISTORY_UPDATE": {
+      "label": "Edit medical history",
+      "hint": "Correct or resolve history entries."
+    },
+    "VISIT_FINALIZE": {
+      "label": "Finalize visits",
+      "hint": "Sign off a visit (doctors only)."
+    },
+    "DOCUMENT_UPLOAD": {
+      "label": "Upload documents",
+      "hint": "Add scans, lab reports and photos."
+    },
+    "DOCUMENT_VIEW": {
+      "label": "View documents",
+      "hint": "Open documents inside the app."
+    },
+    "DOCUMENT_DOWNLOAD": {
+      "label": "Download documents",
+      "hint": "Save documents to the device."
+    },
+    "PRESCRIPTION_CREATE": {
+      "label": "Draft prescriptions",
+      "hint": "Prepare prescriptions for the doctor to approve."
+    },
+    "PRESCRIPTION_EDIT": {
+      "label": "Edit draft prescriptions",
+      "hint": "Change prescriptions before approval."
+    },
+    "PRESCRIPTION_APPROVE": {
+      "label": "Approve prescriptions",
+      "hint": "Finalize prescriptions (doctors only)."
+    },
+    "AI_ANALYSIS_REQUEST": {
+      "label": "Ask the AI assistant",
+      "hint": "Request summaries and suggestions."
+    },
+    "AI_ANALYSIS_VIEW": {
+      "label": "See AI suggestions",
+      "hint": "Read earlier AI summaries and suggestions."
+    },
+    "AI_RECOMMENDATION_APPROVE": {
+      "label": "Accept AI suggestions",
+      "hint": "Add suggestions to the record (doctors only)."
+    },
+    "FOLLOWUP_VIEW": {
+      "label": "See follow-ups",
+      "hint": "View follow-up plans and alerts."
+    },
+    "FOLLOWUP_MANAGE": {
+      "label": "Manage follow-ups",
+      "hint": "Start, answer and end follow-ups."
+    },
+    "APPOINTMENT_VIEW": {
+      "label": "See appointments",
+      "hint": "View the daily schedule."
+    },
+    "APPOINTMENT_CREATE": {
+      "label": "Book appointments",
+      "hint": "Book patients into free times."
+    },
+    "APPOINTMENT_UPDATE": {
+      "label": "Change appointments",
+      "hint": "Reschedule, cancel, check in, mark no-show."
+    },
+    "CHAT_VIEW": {
+      "label": "See urgent chats",
+      "hint": "Read chats with patients."
+    },
+    "CHAT_REPLY": {
+      "label": "Reply in chats",
+      "hint": "Send messages and attachments to patients."
+    },
+    "CHAT_MUTE": {
+      "label": "Mute chats",
+      "hint": "Silence notifications for a chat."
+    },
+    "CHAT_BLOCK": {
+      "label": "Block patients from chat",
+      "hint": "Stop a patient requesting new chats."
+    },
+    "PAYMENT_VIEW": {
+      "label": "See payments",
+      "hint": "View payments and receipts."
+    },
+    "PAYMENT_REFUND": {
+      "label": "Refund payments",
+      "hint": "Return money to patients."
+    }
   }
 }

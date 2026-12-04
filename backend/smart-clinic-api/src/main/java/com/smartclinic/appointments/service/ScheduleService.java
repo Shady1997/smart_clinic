@@ -26,7 +26,8 @@ import java.util.stream.Collectors;
 @Service
 public class ScheduleService {
     public record DoctorView(String userId, String displayName, boolean hasSchedule, boolean allowPatientBooking, int slotMinutes,
-                             long consultationFeeMinor, String currency, boolean requirePrepayment) {}
+                             long consultationFeeMinor, String currency, boolean requirePrepayment,
+                             int onlineDiscountPercent, long onlinePriceMinor) {}
     public record Slot(Instant start, Instant end) {}
 
     static final int MAX_RANGE_DAYS = 31;
@@ -63,7 +64,9 @@ public class ScheduleService {
             boolean has = s != null && !s.getWeekly().isEmpty();
             return new DoctorView(m.getUserId(), names.get(m.getUserId()), has, has && s.isAllowPatientBooking(),
                     s == null ? 0 : s.getSlotMinutes(), s == null ? 0 : s.getConsultationFeeMinor(), currency,
-                    s != null && s.isRequirePrepayment() && s.getConsultationFeeMinor() > 0);
+                    s != null && s.isRequirePrepayment() && s.getConsultationFeeMinor() > 0,
+                    s == null || s.getConsultationFeeMinor() <= 0 ? 0 : s.getOnlineDiscountPercent(),
+                    s == null ? 0 : OnlinePricing.price(s.getConsultationFeeMinor(), s.getOnlineDiscountPercent()));
         }).sorted(Comparator.comparing(d -> Objects.toString(d.displayName(), ""))).toList();
     }
 
@@ -98,6 +101,7 @@ public class ScheduleService {
         s.setConsultationFeeMinor(in.getConsultationFeeMinor());
         s.setRequirePrepayment(in.isRequirePrepayment());
         s.setRefundCutoffHours(in.getRefundCutoffHours());
+        s.setOnlineDiscountPercent(in.getOnlineDiscountPercent());
         s = schedules.save(s);
         audit.record("SCHEDULE_UPDATED", "DoctorSchedule", s.getId(), AuditOutcome.SUCCESS, Map.of("doctorId", doctorId));
         return s;
@@ -167,6 +171,9 @@ public class ScheduleService {
         if (s.getConsultationFeeMinor() < 0 || s.getConsultationFeeMinor() > 100_000_000L) bad("Enter a valid consultation fee.");
         if (s.isRequirePrepayment() && s.getConsultationFeeMinor() <= 0) bad("Set a consultation fee to require online payment.");
         if (s.getRefundCutoffHours() < 0 || s.getRefundCutoffHours() > 720) bad("Refund cut-off must be 0–720 hours.");
+        if (s.getOnlineDiscountPercent() < 0 || s.getOnlineDiscountPercent() > OnlinePricing.MAX_DISCOUNT_PERCENT) {
+            bad("The online booking discount must be between 0 and 50%.");
+        }
         if (s.getWeekly() == null) s.setWeekly(new ArrayList<>());
         if (s.getWeekly().size() > 42) bad("Too many working blocks.");
         for (var b : s.getWeekly()) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography,
+  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import AddBusinessOutlined from '@mui/icons-material/AddBusinessOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,15 +13,15 @@ import type { Clinic } from '@/types/api';
 import { useWorkspace } from './WorkspaceContext';
 import { SPECIALTIES } from './OnboardingPage';
 
-interface ClinicForm { name: string; city: string; area: string; street: string; phone: string; specialtyCode: string }
-const empty: ClinicForm = { name: '', city: '', area: '', street: '', phone: '', specialtyCode: 'GENERAL_PRACTICE' };
+interface ClinicForm { name: string; city: string; area: string; street: string; phone: string; specialtyCode: string; listedInDirectory: boolean }
+const empty: ClinicForm = { name: '', city: '', area: '', street: '', phone: '', specialtyCode: 'GENERAL_PRACTICE', listedInDirectory: true };
 const toForm = (c: Clinic): ClinicForm => ({
   name: c.name, city: c.address?.city ?? '', area: c.address?.area ?? '', street: c.address?.street ?? '',
-  phone: c.contact?.phone ?? '', specialtyCode: c.specialtyCode ?? 'GENERAL_PRACTICE',
+  phone: c.contact?.phone ?? '', specialtyCode: c.specialtyCode ?? 'GENERAL_PRACTICE', listedInDirectory: c.listedInDirectory !== false,
 });
 const toBody = (f: ClinicForm) => ({
   name: f.name.trim(), city: f.city.trim() || undefined, area: f.area.trim() || undefined, street: f.street.trim() || undefined,
-  phone: f.phone.trim() || undefined, specialtyCode: f.specialtyCode,
+  phone: f.phone.trim() || undefined, specialtyCode: f.specialtyCode, listedInDirectory: f.listedInDirectory,
 });
 
 /** All clinics of the organization (e.g. Cairo and Alexandria): add a new one, edit the current one, switch between them. */
@@ -76,6 +76,7 @@ export function ClinicsPage() {
                 <Box sx={{ flex: 1, minWidth: 200 }}>
                   <Typography sx={{ fontWeight: 600 }}>
                     {c.name} {current && <Chip size="small" color="primary" label={t('clinics.current')} sx={{ mx: 1 }} />}
+                    {c.listedInDirectory === false && <Chip size="small" variant="outlined" label={t('clinics.notListed')} sx={{ mx: 1 }} />}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     {[c.address?.city, c.address?.area].filter(Boolean).join(' · ') || t('clinics.noAddress')}
@@ -115,6 +116,11 @@ export function ClinicsPage() {
               <TextField select label={t('onboarding.specialty')} value={dialog.form.specialtyCode} onChange={(e) => set({ specialtyCode: e.target.value })}>
                 {SPECIALTIES.map((s) => <MenuItem key={s} value={s}>{t(`specialties.${s}`)}</MenuItem>)}
               </TextField>
+              <Box>
+                <FormControlLabel label={t('clinics.listed')}
+                  control={<Switch checked={dialog.form.listedInDirectory} onChange={(e) => set({ listedInDirectory: e.target.checked })} />} />
+                <Typography variant="body2" color="text.secondary">{t('clinics.listedHint')}</Typography>
+              </Box>
             </Stack>
           </DialogContent>
         )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, MenuItem, Snackbar, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, MenuItem, Snackbar, Stack, TextField, Typography } from '@mui/material';
 import { useForm } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +54,17 @@ export function PatientProfilePage() {
         <Button component={RouterLink} to="/me/security">{t('nav.security')}</Button>
         <Button onClick={() => void logout()}>{t('common.signOut')}</Button>
       </Box>
+      <Card sx={{ mb: 3, bgcolor: 'primary.main', color: 'primary.contrastText' }}>
+        <CardContent sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Box sx={{ flex: 1, minWidth: 220 }}>
+            <Typography variant="h4" component="h2">{t('directory.ctaTitle')}</Typography>
+            <Typography variant="body2" sx={{ opacity: 0.9 }}>{t('directory.ctaBody')}</Typography>
+          </Box>
+          <Button component={RouterLink} to="/me/find-clinic" variant="contained" color="inherit" sx={{ color: 'primary.main' }}>
+            {t('directory.title')}
+          </Button>
+        </CardContent>
+      </Card>
       <Alert severity="info" sx={{ mb: 3 }}>{t('patientPortal.intro')}</Alert>
       <Stack component="form" spacing={2} onSubmit={onSubmit}>
         {deletionPending && <Alert severity="warning">{t('privacy.locked')}</Alert>}
