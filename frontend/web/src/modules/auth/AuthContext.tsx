@@ -10,6 +10,8 @@ type Status = 'loading' | 'anonymous' | 'authenticated';
 interface AuthValue {
   status: Status;
   user: Me | null;
+  /** True after the person pressed "Sign out" — the next sign-in must not return to the previous person's page. */
+  signedOut: boolean;
   /** Resolves to an MFA challenge token when two-step verification is required, otherwise null. */
   login: (email: string, password: string) => Promise<string | null>;
   verifyMfa: (mfaToken: string, code: string) => Promise<void>;
@@ -24,11 +26,13 @@ const AuthContext = createContext<AuthValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<Me | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
   const qc = useQueryClient();
 
   const loadMe = useCallback(async () => {
     const me = await api<Me>({ url: '/auth/me' });
     setUser(me);
+    setSignedOut(false);
     setStatus('authenticated');
   }, []);
 
@@ -87,13 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api({ method: 'POST', url: '/auth/logout' });
     } finally {
       workspaceStore.set(null);
+      setSignedOut(true);
       clear();
     }
   }, [clear]);
 
   const value = useMemo(
-    () => ({ status, user, login, verifyMfa, replaceAccessToken, logout, reload: loadMe }),
-    [status, user, login, verifyMfa, replaceAccessToken, logout, loadMe],
+    () => ({ status, user, signedOut, login, verifyMfa, replaceAccessToken, logout, reload: loadMe }),
+    [status, user, signedOut, login, verifyMfa, replaceAccessToken, logout, loadMe],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

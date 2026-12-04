@@ -37,12 +37,14 @@ import { TemplateEditorPage } from '@/modules/specialty/TemplateEditorPage';
 import { PatientChatPage } from '@/modules/chat/PatientChat';
 import { PaymentReturnPage } from '@/modules/payments/PaymentReturnPage';
 import { SandboxCheckoutPage } from '@/modules/payments/SandboxCheckoutPage';
+import { PatientOnly } from './PatientOnly';
 
 function RequireAuth() {
-  const { status } = useAuth();
+  const { status, signedOut } = useAuth();
   const location = useLocation();
   if (status === 'loading') return <FullPageSpinner />;
-  if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  // Remember the page only when the session expired or a link was opened — not after a deliberate sign-out.
+  if (status === 'anonymous') return <Navigate to="/login" replace state={signedOut ? undefined : { from: location.pathname + location.search }} />;
   return <Outlet />;
 }
 
@@ -96,15 +98,20 @@ export const router = createBrowserRouter([
           { path: 'data-requests', element: <AdminDataRequestsPage /> },
         ],
       },
-      { path: '/me', element: <PatientProfilePage /> },
-      { path: '/me/security', element: <PatientSecurity /> },
+      {
+        element: <PatientOnly />,
+        children: [
+          { path: '/me', element: <PatientProfilePage /> },
+          { path: '/me/security', element: <PatientSecurity /> },
+          { path: '/me/chat/:sessionId', element: <PatientChatPage /> },
+          { path: '/me/prescriptions/:id', element: <PrescriptionPrintPage patient /> },
+          { path: '/me/follow-ups/:id', element: <PatientFollowUpPage /> },
+          { path: '/me/notifications', element: <Box sx={{ maxWidth: 860, mx: 'auto', px: 2, py: 4 }}><NotificationsPage patient /></Box> },
+        ],
+      },
       { path: '/payments/return', element: <PaymentReturnPage /> },
-      { path: '/me/chat/:sessionId', element: <PatientChatPage /> },
-      { path: '/me/prescriptions/:id', element: <PrescriptionPrintPage patient /> },
-      { path: '/me/follow-ups/:id', element: <PatientFollowUpPage /> },
       { path: '/prescriptions/:id/print', element: <PrescriptionPrintPage /> },
       { path: '/pay/sandbox/:paymentId', element: <SandboxCheckoutPage /> },
-      { path: '/me/notifications', element: <Box sx={{ maxWidth: 860, mx: 'auto', px: 2, py: 4 }}><NotificationsPage patient /></Box> },
       {
         element: <StaffWorkspace />,
         children: [
