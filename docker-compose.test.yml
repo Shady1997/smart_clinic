@@ -17,8 +17,23 @@ services:
       TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
       # Docker Engine 29+ requires API >= 1.44 (Testcontainers 1.20.x would otherwise use 1.32).
       DOCKER_API_VERSION: "1.44"
+      # Slow connections: give image downloads time (seconds) instead of failing all integration tests.
+      TESTCONTAINERS_PULL_TIMEOUT: "900"
+      TESTCONTAINERS_PULL_PAUSE_TIMEOUT: "300"
+    # Docker downloads the database images before Maven starts (no time limit), so the tests don't have to.
+    depends_on:
+      prepull-mongo: { condition: service_completed_successfully }
+      prepull-redis: { condition: service_completed_successfully }
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  # Download-only helpers: they exit immediately; their purpose is to have the images on this machine.
+  prepull-mongo:
+    image: mongo:7.0
+    entrypoint: ["true"]
+  prepull-redis:
+    image: redis:7.4-alpine
+    entrypoint: ["true"]
 
   frontend-tests:
     image: node:22-alpine
