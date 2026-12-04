@@ -15,7 +15,7 @@ import { useAuth } from '@/modules/auth/AuthContext';
 import { useWorkspace } from './WorkspaceContext';
 import type { CountryProfile, Workspace } from '@/types/api';
 
-const SPECIALTIES = ['GENERAL_PRACTICE', 'CARDIOLOGY', 'DERMATOLOGY', 'PEDIATRICS', 'ORTHOPEDICS', 'NEUROLOGY'] as const;
+export const SPECIALTIES = ['GENERAL_PRACTICE', 'CARDIOLOGY', 'DERMATOLOGY', 'PEDIATRICS', 'ORTHOPEDICS', 'NEUROLOGY'] as const;
 
 const schema = z.object({
   type: z.enum(['INDIVIDUAL', 'MEDICAL_GROUP']),

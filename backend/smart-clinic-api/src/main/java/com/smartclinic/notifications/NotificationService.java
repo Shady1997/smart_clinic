@@ -26,17 +26,20 @@ import java.util.Set;
 @Service
 public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
-    private static final Duration RETENTION = Duration.ofDays(90);
 
     private final NotificationRepository notifications;
     private final NotificationPreferenceRepository preferences;
     private final JobQueue jobs;
     private final MongoTemplate mongo;
     private final com.smartclinic.realtime.RealtimePublisher realtime;
+    private final com.smartclinic.config.AppProperties.Notifications cfg;
 
     public NotificationService(NotificationRepository notifications, NotificationPreferenceRepository preferences,
-                               JobQueue jobs, MongoTemplate mongo, com.smartclinic.realtime.RealtimePublisher realtime) {
+                               JobQueue jobs, MongoTemplate mongo, com.smartclinic.realtime.RealtimePublisher realtime,
+                               com.smartclinic.config.AppProperties props) {
         this.realtime = realtime;
+        this.cfg = props.notifications() != null ? props.notifications()
+                : new com.smartclinic.config.AppProperties.Notifications(24, true, null, 90);
         this.notifications = notifications;
         this.preferences = preferences;
         this.jobs = jobs;
@@ -56,8 +59,8 @@ public class NotificationService {
             n.setParams(params);
             n.setLink(link);
             n.setCreatedAt(Instant.now());
-            n.setExpireAt(Instant.now().plus(RETENTION));
-            boolean email = type.emailTemplate() != null && preference(recipientUserId).getEmailCategories().contains(type.category());
+            n.setExpireAt(Instant.now().plus(Duration.ofDays(cfg.retention())));
+            boolean email = cfg.emailOn() && type.emailTemplate() != null && preference(recipientUserId).getEmailCategories().contains(type.category());
             n.setEmailStatus(email ? Notification.EmailStatus.PENDING : Notification.EmailStatus.NOT_SENT);
             n = notifications.insert(n);
             if (email) jobs.enqueue(NotificationEmailJob.TYPE, organizationId, clinicId, Map.of("notificationId", n.getId()));
@@ -97,6 +100,9 @@ public class NotificationService {
         return preferences.findById(userId).orElseGet(() -> {
             var p = new NotificationPreference();
             p.setUserId(userId);
+            if (cfg.defaultEmailCategories() != null && !cfg.defaultEmailCategories().isEmpty()) {
+                p.setEmailCategories(java.util.EnumSet.copyOf(cfg.defaultEmailCategories()));
+            }
             return p;
         });
     }

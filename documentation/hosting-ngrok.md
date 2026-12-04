@@ -45,7 +45,7 @@ It asks for three things:
 - the domain;
 - **your email**, which becomes the super-admin after you sign up with it.
 
-It then writes `.env.ngrok` with fresh random secrets. **Save a copy of `.env.ngrok`** (password manager or USB). Its
+It then writes `.env` with fresh random secrets. **Save a copy of `.env`** (password manager or USB). Its
 `FIELD_ENCRYPTION_KEY` is needed to read the encrypted data.
 
 ## 4. Start
@@ -78,7 +78,7 @@ bash deploy/ngrok/tunnel.sh status    # health of every container
 bash deploy/ngrok/tunnel.sh logs api  # follow backend logs (also: ngrok, web, mongo …)
 bash deploy/ngrok/tunnel.sh down      # stop (data kept)
 bash deploy/ngrok/tunnel.sh up        # start again (fast after the first build)
-bash deploy/ngrok/tunnel.sh backup    # database + documents + .env.ngrok → ~/backups
+bash deploy/ngrok/tunnel.sh backup    # database + documents + .env → ~/backups
 ```
 
 **Back to the local test stack:**
@@ -97,13 +97,13 @@ Windows from sleeping (Settings → Power → Sleep: *Never*) while you need the
 | Symptom | Fix |
 |---|---|
 | `ERR_NGROK_8012` / "failed to complete tunnel connection" | The web container isn't up yet. Run `tunnel.sh status`, then `tunnel.sh logs web`. |
-| `ERR_NGROK_4018` / authentication failed | The authtoken is wrong. Edit `.env.ngrok`, then `tunnel.sh down && tunnel.sh up`. |
+| `ERR_NGROK_4018` / authentication failed | The authtoken is wrong. Edit `.env`, then `tunnel.sh down && tunnel.sh up`. |
 | `ERR_NGROK_334` / endpoint already online | The same domain is running somewhere else (another PC or terminal). Stop it there. |
-| ngrok logs say the domain is not reserved / not found | Copy the domain exactly as shown in the dashboard's **Domains** page into `.env.ngrok`. |
+| ngrok logs say the domain is not reserved / not found | Copy the domain exactly as shown in the dashboard's **Domains** page into `.env`. |
 | Tunnel stops with a "limit exceeded" error | You used up the free plan's monthly traffic. Wait for the monthly reset or upgrade on ngrok. |
 | `api` unhealthy | `tunnel.sh logs api`. A missing secret means `setup` wasn't run. |
 | Logged out on every refresh | You opened an `http://` address. Always use the `https://` ngrok address. |
-| Page loads but the API calls fail | Check that `APP_DOMAIN` in `.env.ngrok` exactly matches the address in the browser. |
+| Page loads but the API calls fail | Check that `APP_DOMAIN` in `.env` exactly matches the address in the browser. |
 
 The free plan includes one static domain and a monthly traffic allowance, which is fine for demos. Check ngrok's
 pricing page for the current limits.

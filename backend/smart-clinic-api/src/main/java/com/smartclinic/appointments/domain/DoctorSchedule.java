@@ -41,6 +41,10 @@ public class DoctorSchedule extends BaseDocument {
         private DayOfWeek day;
         private LocalTime start;
         private LocalTime end;
+
+        /** Minutes since midnight; an end of 00:00 means "until midnight" (clinics working until 12 AM). */
+        public int startMinute() { return start.toSecondOfDay() / 60; }
+        public int endMinute() { return end.equals(LocalTime.MIDNIGHT) ? 24 * 60 : end.toSecondOfDay() / 60; }
     }
 
     @Getter @Setter

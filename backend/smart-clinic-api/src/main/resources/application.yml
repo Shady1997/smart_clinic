@@ -102,12 +102,15 @@ app:
       base-url: ${AI_INTERNAL_BASE_URL:http://localhost:11434}
       api-key: ${AI_INTERNAL_API_KEY:}
       model: ${AI_INTERNAL_MODEL:}
-    # External provider (Anthropic Claude). Used only with organization permission + patient consent, de-identified.
+    # External provider: Anthropic Claude ("anthropic") or OpenAI ("openai").
+    # Used only with organization permission + patient consent, and always with de-identified context.
     external:
       enabled: ${AI_EXTERNAL_ENABLED:false}
-      api-key: ${ANTHROPIC_API_KEY:}
-      model: ${AI_EXTERNAL_MODEL:claude-sonnet-4-6}
-      base-url: ${AI_EXTERNAL_BASE_URL:https://api.anthropic.com}
+      provider: ${AI_EXTERNAL_PROVIDER:anthropic}
+      api-key: ${AI_EXTERNAL_API_KEY:${ANTHROPIC_API_KEY:}}
+      # Blank = the provider's default (claude-sonnet-4-6 / gpt-4o-mini; https://api.anthropic.com / https://api.openai.com).
+      model: ${AI_EXTERNAL_MODEL:}
+      base-url: ${AI_EXTERNAL_BASE_URL:}
     # Rule-based stand-in for development and tests. Not an AI model; outputs are labelled as demo.
     demo-enabled: ${AI_DEMO_ENABLED:false}
     timeout: ${AI_TIMEOUT:PT60S}
@@ -137,7 +140,14 @@ app:
       # Comma-separated integration ids (card, wallet, ...), from the Paymob dashboard.
       integration-ids: ${PAYMOB_INTEGRATION_IDS:}
   notifications:
+    # Appointment reminder this many hours before the visit (in-app + email).
     reminder-hours-before: ${REMINDER_HOURS_BEFORE:24}
+    # Master switch for notification emails. Account emails (verification, password reset, invitations) are always sent.
+    email-enabled: ${NOTIFY_EMAIL_ENABLED:true}
+    # Emailed categories for people who haven't set their own: APPOINTMENTS,CLINICAL,ACCOUNT,BILLING,CHAT,FOLLOWUP (blank = all but ACCOUNT).
+    default-email-categories: ${NOTIFY_DEFAULT_EMAIL_CATEGORIES:}
+    # Days before in-app notifications are deleted.
+    retention-days: ${NOTIFY_RETENTION_DAYS:90}
   jobs:
     # Background worker for document scanning/OCR, reminders, etc. Disable on API-only replicas.
     worker-enabled: ${JOBS_WORKER_ENABLED:true}

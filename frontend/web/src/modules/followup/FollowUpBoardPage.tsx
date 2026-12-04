@@ -12,6 +12,7 @@ import { useCan } from '@/permissions/Can';
 import type { FollowUpEscalation, FollowUpView } from '@/types/api';
 import { followUpApi } from './followUpApi';
 import { Conversation } from './Conversation';
+import { useRememberedToggle } from '@/services/useRememberedToggle';
 
 export function FollowUpBoardPage() {
   const { t, i18n } = useTranslation();
@@ -20,7 +21,7 @@ export function FollowUpBoardPage() {
   const { clinic } = useWorkspace();
   const [params, setParams] = useSearchParams();
   const selected = params.get('plan');
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useRememberedToggle('followups.showFinished');
   const q = useQuery({ queryKey: ['followup', 'board', clinic?.id, finished], queryFn: () => followUpApi.list(finished), enabled: !!clinic, refetchInterval: 60_000 });
   return (
     <>

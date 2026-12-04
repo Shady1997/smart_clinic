@@ -1,6 +1,8 @@
 # Public HTTPS address for the app running on your own PC/VM, through an ngrok tunnel (free, no port forwarding).
-# Use the helper instead of typing this:   bash deploy/ngrok/tunnel.sh setup | up | url | logs | down
-#   (= docker compose --env-file .env.ngrok -f docker-compose.yml -f docker-compose.tunnel.yml ...)
+# Settings come from the same single file as everything else: .env (NGROK_AUTHTOKEN, APP_DOMAIN, secrets, email, AI…).
+# Linux/macOS:  bash deploy/ngrok/tunnel.sh setup | up | url | logs | down
+# Windows:      .\deploy\ngrok\tunnel.ps1 setup | up | url | logs | down
+#   (= docker compose -f docker-compose.yml -f docker-compose.tunnel.yml ...)
 # Runs as a SEPARATE stack ("smart-clinic-public") with its own database volumes and its own secrets,
 # so your local test data (dev profile, dev keys) is untouched. Stop the local stack first: docker compose down
 # Demo data only — never real patients.
@@ -11,15 +13,15 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: demo
       MANAGEMENT_PORT: "8081"
-      JWT_SECRET: ${JWT_SECRET:?run bash deploy/ngrok/tunnel.sh setup}
-      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?run bash deploy/ngrok/tunnel.sh setup}
-      IDENTITY_HMAC_KEY: ${IDENTITY_HMAC_KEY:?run bash deploy/ngrok/tunnel.sh setup}
-      PAYMENT_SANDBOX_SECRET: ${PAYMENT_SANDBOX_SECRET:?run bash deploy/ngrok/tunnel.sh setup}
-      WEB_BASE_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env.ngrok}
+      JWT_SECRET: ${JWT_SECRET:?run the tunnel setup (tunnel.sh/tunnel.ps1 setup) or scripts/configure first}
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?run the tunnel setup (tunnel.sh/tunnel.ps1 setup) or scripts/configure first}
+      IDENTITY_HMAC_KEY: ${IDENTITY_HMAC_KEY:?run the tunnel setup (tunnel.sh/tunnel.ps1 setup) or scripts/configure first}
+      PAYMENT_SANDBOX_SECRET: ${PAYMENT_SANDBOX_SECRET:?run the tunnel setup (tunnel.sh/tunnel.ps1 setup) or scripts/configure first}
+      WEB_BASE_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env}
       ALLOWED_ORIGINS: https://${APP_DOMAIN}
       REFRESH_COOKIE_SECURE: "true"
       TRUST_FORWARDED_FOR: "true"
-      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:?set PLATFORM_ADMIN_EMAILS in .env.ngrok}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:?set PLATFORM_ADMIN_EMAILS in .env}
       PLATFORM_ADMIN_REQUIRE_MFA: ${PLATFORM_ADMIN_REQUIRE_MFA:-true}
       REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
     ports: !reset []
@@ -33,7 +35,7 @@ services:
     restart: unless-stopped
     command: ["http", "web:80", "--url=https://${APP_DOMAIN}", "--log=stdout"]
     environment:
-      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?set NGROK_AUTHTOKEN in .env.ngrok}
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?set NGROK_AUTHTOKEN in .env}
     depends_on:
       web: { condition: service_started }
       api: { condition: service_healthy }

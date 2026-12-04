@@ -14,6 +14,7 @@ import { useCan } from '@/permissions/Can';
 import type { DoctorSchedule, Weekday } from '@/types/api';
 import { appointmentsApi } from './appointmentsApi';
 import { toMajor, toMinor } from '@/modules/payments/money';
+import { blockProblems } from './scheduleRules';
 
 /** Saturday-first order, the common working week in much of MENA. */
 const DAYS: Weekday[] = ['SATURDAY', 'SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'];
@@ -46,6 +47,7 @@ export function SchedulePage() {
     onSuccess: () => setToast(true),
   });
   const canEdit = isManager || doctorId === user?.id;
+  const problems = s ? blockProblems(s.weekly) : new Map();
 
   const hhmm = (v: string) => v?.slice(0, 5);
   const setBlock = (i: number, patch: Partial<DoctorSchedule['weekly'][number]>) =>
@@ -69,7 +71,8 @@ export function SchedulePage() {
         <Stack spacing={2}>
           <Card>
             <CardContent>
-              <Typography variant="h4" component="h2" sx={{ mb: 2 }}>{t('schedule.weekly')}</Typography>
+              <Typography variant="h4" component="h2" sx={{ mb: 1 }}>{t('schedule.weekly')}</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t('schedule.midnightHint')}</Typography>
               <Stack spacing={1.5}>
                 {DAYS.map((day) => {
                   const blocks = s.weekly.map((b, i) => ({ b, i })).filter(({ b }) => b.day === day);
@@ -79,16 +82,17 @@ export function SchedulePage() {
                       <Stack spacing={1}>
                         {blocks.length === 0 && <Typography color="text.secondary" sx={{ pt: 1 }}>{t('schedule.dayOff')}</Typography>}
                         {blocks.map(({ b, i }) => (
-                          <Box key={i} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                          <Box key={i} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
                             <TextField type="time" fullWidth={false} label={t('schedule.from')} value={hhmm(b.start)} disabled={!canEdit}
-                              onChange={(e) => setBlock(i, { start: e.target.value })} inputProps={{ step: 300 }} sx={{ width: 140 }} />
+                              error={problems.has(i)} onChange={(e) => setBlock(i, { start: e.target.value })} inputProps={{ step: 300 }} sx={{ width: 140 }} />
                             <TextField type="time" fullWidth={false} label={t('schedule.to')} value={hhmm(b.end)} disabled={!canEdit}
-                              onChange={(e) => setBlock(i, { end: e.target.value })} inputProps={{ step: 300 }} sx={{ width: 140 }} />
+                              error={problems.has(i)} onChange={(e) => setBlock(i, { end: e.target.value })} inputProps={{ step: 300 }} sx={{ width: 140 }} />
                             {canEdit && (
                               <IconButton aria-label={t('visits.remove')} onClick={() => setS({ ...s, weekly: s.weekly.filter((_, j) => j !== i) })}>
                                 <DeleteOutline />
                               </IconButton>
                             )}
+                            {problems.has(i) && <Typography variant="body2" color="error" sx={{ flexBasis: '100%' }}>{t(`schedule.problem.${problems.get(i)}`)}</Typography>}
                           </Box>
                         ))}
                         {canEdit && (
@@ -160,7 +164,7 @@ export function SchedulePage() {
             </CardContent>
           </Card>
 
-          {canEdit && <Box><Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || !Number.isFinite(feeMinor)}>{t('common.save')}</Button></Box>}
+          {canEdit && <Box><Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || !Number.isFinite(feeMinor) || problems.size > 0}>{t('common.save')}</Button></Box>}
           <Typography variant="body2" color="text.secondary">{t('schedule.zoneNote', { zone: clinic?.timezone })}</Typography>
         </Stack>
       )}

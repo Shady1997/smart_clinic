@@ -14,6 +14,10 @@ services:
       STORAGE_TYPE: s3
       SCANNER_TYPE: clamav
     ports: !reset []          # reached only through Caddy
+    depends_on: !override     # no Mailpit in production (a real SMTP provider is configured in .env)
+      mongo-init: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      clamav: { condition: service_started }
     healthcheck:
       # Health moves to the management port in production.
       test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]

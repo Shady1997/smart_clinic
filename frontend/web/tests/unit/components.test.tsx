@@ -122,13 +122,25 @@ describe('follow-up conversation', () => {
 });
 
 describe('error messages', () => {
-  it('translate known codes and fall back to the server text', async () => {
+  it('translate known codes; in English show the server explanation', async () => {
+    await i18n.changeLanguage('en');
     const t = i18n.t.bind(i18n) as (k: string) => string;
     expect(errorMessage(new ApiError('PATIENT_NOT_FOUND', 'x', 404), t)).toBe('Patient record not found.');
-    expect(errorMessage(new ApiError('VALIDATION_FAILED', 'Choose 1–10 check-in days', 400), t)).toBe('Choose 1–10 check-in days');
+    expect(errorMessage(new ApiError('SCHEDULE_INVALID', 'A block must end after it starts.', 400), t)).toBe('A block must end after it starts.');
     expect(errorMessage(new Error('boom'), t)).toBe(i18n.t('common.unexpected'));
+  });
+
+  it('in Arabic never show English server text', async () => {
     await i18n.changeLanguage('ar');
-    expect(errorMessage(new ApiError('PATIENT_NOT_FOUND', 'x', 404), i18n.t.bind(i18n) as (k: string) => string)).toBe('سجل المريض غير موجود.');
+    const t = i18n.t.bind(i18n) as (k: string) => string;
+    expect(errorMessage(new ApiError('PATIENT_NOT_FOUND', 'x', 404), t)).toBe('سجل المريض غير موجود.');
+    expect(errorMessage(new ApiError('SCHEDULE_INVALID', 'A block must end after it starts.', 400), t)).toMatch(/^يجب أن ينتهي وقت الفترة بعد بدايتها/);
+    expect(errorMessage(new ApiError('SCHEDULE_INVALID', 'Working blocks on SUNDAY overlap.', 400), t)).toContain('يوم الأحد');
+    // An explanation the app has no wording for yet → the general Arabic message for that code.
+    expect(errorMessage(new ApiError('VALIDATION_FAILED', 'Brand new server sentence.', 400), t)).toBe(i18n.t('errors.VALIDATION_FAILED'));
+    // An unknown code → general Arabic message, not the English text.
+    expect(errorMessage(new ApiError('SOMETHING_NEW', 'English only', 400), t)).toBe(i18n.t('common.unexpected'));
+    await i18n.changeLanguage('en');
   });
 });
 

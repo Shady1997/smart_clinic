@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.AiTask;
 import com.smartclinic.ai.context.PatientContext;
 import com.smartclinic.config.AppProperties;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -18,7 +18,7 @@ import java.util.Map;
 
 /** External provider: Anthropic Messages API. Receives only de-identified context (enforced by AiRouter). */
 @Component
-@ConditionalOnProperty(name = "app.ai.external.enabled", havingValue = "true")
+@ConditionalOnExpression("${app.ai.external.enabled:false} and !'${app.ai.external.provider:anthropic}'.equalsIgnoreCase('openai')")
 public class AnthropicProvider implements AiModelProvider {
     private final AppProperties.Ai.External cfg;
     private final Duration timeout;
@@ -32,15 +32,15 @@ public class AnthropicProvider implements AiModelProvider {
     }
 
     @Override public Location location() { return Location.EXTERNAL; }
-    @Override public String modelName() { return cfg.model(); }
+    @Override public String modelName() { return cfg.effectiveModel(); }
 
     @Override
     public Completion complete(PromptSpec prompt, AiTask task, PatientContext context) {
         try {
             String body = mapper.writeValueAsString(Map.of(
-                    "model", cfg.model(), "max_tokens", 2000, "temperature", 0.2, "system", prompt.system(),
+                    "model", cfg.effectiveModel(), "max_tokens", 2000, "temperature", 0.2, "system", prompt.system(),
                     "messages", List.of(Map.of("role", "user", "content", prompt.user()))));
-            HttpRequest req = HttpRequest.newBuilder(URI.create(cfg.baseUrl() + "/v1/messages"))
+            HttpRequest req = HttpRequest.newBuilder(URI.create(cfg.effectiveBaseUrl() + "/v1/messages"))
                     .header("x-api-key", cfg.apiKey()).header("anthropic-version", "2023-06-01")
                     .header("content-type", "application/json").timeout(timeout)
                     .POST(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -49,7 +49,7 @@ public class AnthropicProvider implements AiModelProvider {
             JsonNode n = mapper.readTree(res.body());
             StringBuilder text = new StringBuilder();
             n.path("content").forEach(c -> { if ("text".equals(c.path("type").asText())) text.append(c.path("text").asText()); });
-            return new Completion(text.toString(), n.path("model").asText(cfg.model()),
+            return new Completion(text.toString(), n.path("model").asText(cfg.effectiveModel()),
                     n.path("usage").path("input_tokens").asInt(), n.path("usage").path("output_tokens").asInt());
         } catch (ProviderUnavailableException e) {
             throw e;

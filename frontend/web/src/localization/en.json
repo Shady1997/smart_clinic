@@ -16,7 +16,8 @@
     "required": "Required",
     "unexpected": "Something went wrong. Try again.",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "menu": "Menu"
   },
   "auth": {
     "signIn": "Sign in",
@@ -50,7 +51,7 @@
     "intro": "Your organization holds billing and staff. Each clinic keeps its own patients and records.",
     "orgType": "Practice type",
     "INDIVIDUAL": "Independent practice",
-    "INDIVIDUAL_hint": "One clinic, run by you",
+    "INDIVIDUAL_hint": "You are the only doctor — in one clinic or several locations",
     "MEDICAL_GROUP": "Medical group",
     "MEDICAL_GROUP_hint": "Several clinics and doctors",
     "orgName": "Organization name",
@@ -92,7 +93,8 @@
     "chat": "Urgent chat",
     "templates": "Specialty templates",
     "followUps": "Follow-ups",
-    "billing": "Billing"
+    "billing": "Billing",
+    "clinics": "Clinics"
   },
   "context": {
     "organization": "Organization",
@@ -277,7 +279,11 @@
     "POSSIBLE_DUPLICATE_PATIENT": "A patient with similar details already exists. Check before creating a new record.",
     "NATIONAL_ID_INVALID": "The national ID number isn't valid.",
     "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
-    "DELETION_PENDING": "Your account is scheduled for deletion. Cancel the deletion request to make changes."
+    "DELETION_PENDING": "Your account is scheduled for deletion. Cancel the deletion request to make changes.",
+    "VALIDATION_FAILED": "Some details are missing or invalid. Check them and try again.",
+    "SCHEDULE_INVALID": "These working hours aren't valid. Check the times and try again.",
+    "APPOINTMENT_STATE": "This can't be done with the appointment in its current state. Reload and try again.",
+    "PAYMENT_STATE": "This can't be done with the payment in its current state. Reload and try again."
   },
   "mfa": {
     "title": "Two-step verification",
@@ -728,7 +734,13 @@
     "fee": "Consultation fee ({{currency}})",
     "feeHint": "Shown to patients when they book online. Leave empty for none.",
     "requirePrepayment": "Patients must pay online to confirm an online booking",
-    "refundCutoff": "Automatic refund if the patient cancels at least (hours before)"
+    "refundCutoff": "Automatic refund if the patient cancels at least (hours before)",
+    "midnightHint": "To work until midnight, choose 12:00 AM as the end time. For hours after midnight, add them to the next day.",
+    "problem": {
+      "incomplete": "Enter both a start and an end time.",
+      "endBeforeStart": "The end time must be after the start time (use 12:00 AM for midnight).",
+      "overlap": "These hours overlap with another period on the same day."
+    }
   },
   "notifications": {
     "title": "Notifications",
@@ -1432,7 +1444,11 @@
       "ADMIN_ORG_SUSPENDED": "Suspended",
       "ADMIN_ORG_REACTIVATED": "Reactivated",
       "ADMIN_TRIAL_EXTENDED": "Trial extended",
-      "ADMIN_PLAN_GRANTED": "Plan granted"
+      "ADMIN_PLAN_GRANTED": "Plan granted",
+      "ADMIN_JOB_RETRIED": "Background job retried",
+      "ADMIN_JOB_DISMISSED": "Background job dismissed",
+      "ADMIN_DATA_REQUEST_REJECTED": "Data request rejected",
+      "ADMIN_ACCOUNT_DELETED": "Account deleted"
     },
     "actionTitle": {
       "suspend": "Suspend organization",
@@ -1541,5 +1557,20 @@
     "cancelRequest": "Cancel deletion request",
     "locked": "Your account is scheduled for deletion, so your profile can't be changed. You can still view and download your data, or cancel the request to keep your account.",
     "cancelled": "Deletion request cancelled. Your account stays active."
+  },
+  "clinics": {
+    "title": "Clinics",
+    "intro": "Each clinic keeps its own patients, appointments and working hours. Switch between clinics here or from your name at the top.",
+    "add": "Add clinic",
+    "edit": "Edit clinic",
+    "switch": "Open this clinic",
+    "current": "Current",
+    "openNow": "Open it now",
+    "created": "\"{{name}}\" was added.",
+    "noAddress": "No address yet",
+    "name": "Clinic name",
+    "nameHint": "For example: Dr. Ahmed Clinic – Alexandria",
+    "street": "Street and building",
+    "scheduleHint": "After adding a clinic, open it and set your working hours there. Patients can never be booked with you at the same time in two clinics."
   }
 }

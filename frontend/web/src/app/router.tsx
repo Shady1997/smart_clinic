@@ -38,6 +38,7 @@ import { PatientChatPage } from '@/modules/chat/PatientChat';
 import { PaymentReturnPage } from '@/modules/payments/PaymentReturnPage';
 import { SandboxCheckoutPage } from '@/modules/payments/SandboxCheckoutPage';
 import { PatientOnly } from './PatientOnly';
+import { ClinicsPage } from '@/modules/organization/ClinicsPage';
 
 function RequireAuth() {
   const { status, signedOut } = useAuth();
@@ -124,6 +125,7 @@ export const router = createBrowserRouter([
           { path: '/staff', element: <StaffPage /> },
           { path: '/audit', element: <AuditPage /> },
           { path: '/settings', element: <SettingsPage /> },
+          { path: '/settings/clinics', element: <ClinicsPage /> },
           { path: '/security', element: <SecurityPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/payments', element: <PaymentsPage /> },

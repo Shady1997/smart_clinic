@@ -1,6 +1,7 @@
 # Local development stack. Not a production topology (see blueprint section 14).
 # Databases, cache and virus scanner are reachable only by the other containers (no host ports).
 # Published: web 3000, API 8080, mail viewer 8025. For running the apps outside Docker, add docker-compose.local-dev.yml.
+# Settings: .env in this folder (copy of .env.example; scripts/configure.sh or .\scripts\configure.ps1 creates it).
 # Start everything:  docker compose up -d --build      → open http://localhost:3000
 name: smart-clinic
 
@@ -55,23 +56,69 @@ services:
       # refused with "virus scanner unavailable" (fail closed); everything else works immediately.
       clamav: { condition: service_started }
       mailpit: { condition: service_started }
+    # Everything you can configure lives in ONE file: .env in the project root (template: .env.example).
+    # The values after ":-" are only used when .env doesn't set them.
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      # ── wiring between containers (not meant to be changed) ──
       MONGODB_URI: mongodb://mongo:27017/smart_clinic_db?replicaSet=rs0
       REDIS_HOST: redis
-      # Set these in .env when opening the app from another machine, e.g. http://192.168.1.50:3000
-      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
-      # Documents are stored on the documents-data volume locally. Production uses an encrypted S3 bucket (docker-compose.prod.yml).
+      CLAMAV_HOST: clamav
       STORAGE_TYPE: local
       STORAGE_LOCAL_ROOT: /app/data/documents
-      SCANNER_TYPE: clamav
-      CLAMAV_HOST: clamav
-      MAIL_TRANSPORT: smtp
-      SMTP_HOST: mailpit
-      SMTP_PORT: "1025"
-      SMTP_AUTH: "false"
-      SMTP_STARTTLS: "false"
+      # ── address and accounts ──
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-admin@smartclinic.local}
+      PLATFORM_ADMIN_REQUIRE_MFA: ${PLATFORM_ADMIN_REQUIRE_MFA:-false}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
+      # ── email (default: Mailpit at http://localhost:8025) ──
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-smtp}
+      MAIL_FROM: ${MAIL_FROM:-Smart Clinic <no-reply@smartclinic.local>}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      # ── AI ──
+      AI_DEMO_ENABLED: ${AI_DEMO_ENABLED:-true}
+      AI_INTERNAL_ENABLED: ${AI_INTERNAL_ENABLED:-false}
+      AI_INTERNAL_BASE_URL: ${AI_INTERNAL_BASE_URL:-http://ollama:11434}
+      AI_INTERNAL_MODEL: ${AI_INTERNAL_MODEL:-}
+      AI_INTERNAL_API_KEY: ${AI_INTERNAL_API_KEY:-}
+      AI_EXTERNAL_ENABLED: ${AI_EXTERNAL_ENABLED:-false}
+      AI_EXTERNAL_PROVIDER: ${AI_EXTERNAL_PROVIDER:-anthropic}
+      AI_EXTERNAL_API_KEY: ${AI_EXTERNAL_API_KEY:-}
+      AI_EXTERNAL_MODEL: ${AI_EXTERNAL_MODEL:-}
+      AI_EXTERNAL_BASE_URL: ${AI_EXTERNAL_BASE_URL:-}
+      AI_TIMEOUT: ${AI_TIMEOUT:-PT60S}
+      AI_REQUESTS_PER_HOUR: ${AI_REQUESTS_PER_HOUR:-60}
+      # ── payments ──
+      PAYMENT_SANDBOX_ENABLED: ${PAYMENT_SANDBOX_ENABLED:-true}
+      PAYMENT_CHECKOUT_EXPIRY: ${PAYMENT_CHECKOUT_EXPIRY:-PT15M}
+      PAYMOB_ENABLED: ${PAYMOB_ENABLED:-false}
+      PAYMOB_API_BASE: ${PAYMOB_API_BASE:-https://accept.paymob.com}
+      PAYMOB_SECRET_KEY: ${PAYMOB_SECRET_KEY:-}
+      PAYMOB_PUBLIC_KEY: ${PAYMOB_PUBLIC_KEY:-}
+      PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-}
+      PAYMOB_INTEGRATION_IDS: ${PAYMOB_INTEGRATION_IDS:-}
+      STRIPE_ENABLED: ${STRIPE_ENABLED:-false}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # ── notifications ──
+      REMINDER_HOURS_BEFORE: ${REMINDER_HOURS_BEFORE:-24}
+      NOTIFY_EMAIL_ENABLED: ${NOTIFY_EMAIL_ENABLED:-true}
+      NOTIFY_DEFAULT_EMAIL_CATEGORIES: ${NOTIFY_DEFAULT_EMAIL_CATEGORIES:-}
+      NOTIFY_RETENTION_DAYS: ${NOTIFY_RETENTION_DAYS:-90}
+      # ── documents, drugs, limits ──
+      SCANNER_TYPE: ${SCANNER_TYPE:-clamav}
+      MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-50MB}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-ara+eng}
+      MEDICATIONS_SEED_DEMO: ${MEDICATIONS_SEED_DEMO:-true}
+      RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-30}
+    # Lets the API reach programs on your own PC (e.g. Ollama installed outside Docker) as host.docker.internal.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["8080:8080"]
     volumes: [documents-data:/app/data]
     healthcheck:
@@ -91,7 +138,16 @@ services:
     ports: ["3000:80"]
     restart: unless-stopped
 
+  # Optional local AI server. Enable with COMPOSE_PROFILES=ollama in .env, then download a model once:
+  #   docker compose exec ollama ollama pull llama3.1:8b
+  ollama:
+    image: ollama/ollama:0.5.7
+    profiles: ["ollama"]
+    volumes: [ollama-models:/root/.ollama]
+    restart: unless-stopped
+
 volumes:
+  ollama-models:
   mongo-data:
   documents-data:
   clamav-db:

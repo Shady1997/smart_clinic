@@ -6,14 +6,14 @@ app:
     field-encryption-key: ZGV2LW9ubHktYWVzLWtleS0zMi1ieXRlcy1sb25nISE=
     identity-hmac-key: dev-only-identity-hmac-key-change-me
   auth:
-    require-email-verification: false
+    require-email-verification: ${REQUIRE_EMAIL_VERIFICATION:false}
   mail:
     transport: ${MAIL_TRANSPORT:log}
   payments:
     sandbox:
       enabled: ${PAYMENT_SANDBOX_ENABLED:true}
   medications:
-    seed-demo: true
+    seed-demo: ${MEDICATIONS_SEED_DEMO:true}
   ai:
     demo-enabled: ${AI_DEMO_ENABLED:true}
   platform:

@@ -19,14 +19,7 @@ services:
       PLATFORM_ADMIN_REQUIRE_MFA: ${PLATFORM_ADMIN_REQUIRE_MFA:-true}
       REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
       PAYMENT_SANDBOX_SECRET: ${PAYMENT_SANDBOX_SECRET:?run deploy/oracle/make-env.sh first}
-      # Mail: captured by Mailpit (open it through an SSH tunnel) unless you fill in a real SMTP provider in .env.
-      MAIL_FROM: ${MAIL_FROM:-Smart Clinic <no-reply@smartclinic.local>}
-      SMTP_HOST: ${SMTP_HOST:-mailpit}
-      SMTP_PORT: ${SMTP_PORT:-1025}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_AUTH: ${SMTP_AUTH:-false}
-      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      # Email, AI, payments and notifications: same settings as every setup, from .env.
     ports: !reset []
     healthcheck:
       # Health lives on the management port in this profile.

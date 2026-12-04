@@ -11,6 +11,7 @@ import { formatDate } from '@/components/format';
 import { Can } from '@/permissions/Can';
 import type { HistoryCategory, HistoryEntry } from '@/types/api';
 import { clinicalApi, type HistoryInput } from './clinicalApi';
+import { useRememberedToggle } from '@/services/useRememberedToggle';
 
 const CATEGORIES: HistoryCategory[] = ['ALLERGY', 'CHRONIC_CONDITION', 'CURRENT_MEDICATION', 'PAST_SURGERY', 'FAMILY_HISTORY', 'SOCIAL_HISTORY', 'IMMUNIZATION'];
 const SEVERITIES = ['MILD', 'MODERATE', 'SEVERE', 'LIFE_THREATENING'] as const;
@@ -22,7 +23,7 @@ export function HistoryPanel({ patientId, clinicId }: { patientId: string; clini
   const q = useQuery({ queryKey: key, queryFn: () => clinicalApi.history(patientId), enabled: !!clinicId });
   const [editing, setEditing] = useState<{ entry?: HistoryEntry; category: HistoryCategory } | null>(null);
   const [menu, setMenu] = useState<{ el: HTMLElement; entry: HistoryEntry } | null>(null);
-  const [showErrors, setShowErrors] = useState(false);
+  const [showErrors, setShowErrors] = useRememberedToggle('history.showErrors');
 
   const status = useMutation({
     mutationFn: (v: { id: string; status: HistoryEntry['status'] }) => clinicalApi.historyStatus(patientId, v.id, v.status),

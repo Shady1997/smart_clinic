@@ -30,14 +30,33 @@ public record AppProperties(Security security, Auth auth, Web web, Storage stora
 
     public record Ai(Internal internal, External external, boolean demoEnabled, Duration timeout, int requestsPerHour) {
         public record Internal(boolean enabled, String baseUrl, String apiKey, String model) {}
-        public record External(boolean enabled, String apiKey, String model, String baseUrl) {}
+        /** provider: "anthropic" (Claude) or "openai". baseUrl/model may be blank → the provider's default. */
+        public record External(boolean enabled, String provider, String apiKey, String model, String baseUrl) {
+            public boolean isOpenAi() { return "openai".equalsIgnoreCase(provider); }
+            public String effectiveBaseUrl() {
+                if (baseUrl != null && !baseUrl.isBlank()) return baseUrl.replaceAll("/$", "");
+                return isOpenAi() ? "https://api.openai.com" : "https://api.anthropic.com";
+            }
+            public String effectiveModel() {
+                if (model != null && !model.isBlank()) return model;
+                return isOpenAi() ? "gpt-4o-mini" : "claude-sonnet-4-6";
+            }
+        }
     }
 
     public record Medications(boolean seedDemo, int currentMedicationDays) {}
 
     public record Mail(String transport, String from) {}
 
-    public record Notifications(int reminderHoursBefore) {}
+    /**
+     * emailEnabled: master switch for notification emails (account emails — verification, password reset, invitations — always go out).
+     * defaultEmailCategories: categories emailed to people who haven't chosen their own (empty = built-in default).
+     */
+    public record Notifications(int reminderHoursBefore, Boolean emailEnabled, java.util.List<com.smartclinic.notifications.NotificationType.Category> defaultEmailCategories,
+                                Integer retentionDays) {
+        public boolean emailOn() { return emailEnabled == null || emailEnabled; }
+        public int retention() { return retentionDays == null || retentionDays < 1 ? 90 : retentionDays; }
+    }
 
     public record Jobs(boolean workerEnabled, Duration pollInterval) {}
 

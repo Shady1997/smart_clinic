@@ -13,6 +13,7 @@ import type { DocumentType, MedicalDocument } from '@/types/api';
 import { documentsApi } from './documentsApi';
 import { DocumentViewerDialog } from './DocumentViewerDialog';
 import { UploadDocumentDialog } from './UploadDocumentDialog';
+import { useRememberedToggle } from '@/services/useRememberedToggle';
 
 export const documentsKey = (clinicId?: string, patientId?: string, includeRemoved = false) =>
   ['documents', clinicId, patientId, includeRemoved];
@@ -37,7 +38,7 @@ interface Props {
 export function DocumentsPanel({ patientId, clinicId, visitId, orderId, defaultType, compact }: Props) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [showRemoved, setShowRemoved] = useState(false);
+  const [showRemoved, setShowRemoved] = useRememberedToggle('documents.showRemoved');
   const q = usePatientDocuments(patientId, clinicId, showRemoved);
   const [uploading, setUploading] = useState(false);
   const [viewing, setViewing] = useState<MedicalDocument | null>(null);

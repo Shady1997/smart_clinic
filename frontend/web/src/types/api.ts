@@ -29,6 +29,7 @@ export interface Clinic {
   id: string; organizationId: string; name: string; code: string; countryCode: string; timezone: string;
   currency: string; specialtyCode?: string;
   address?: { city?: string; area?: string; street?: string };
+  contact?: { phone?: string; email?: string };
 }
 
 export interface Workspace {

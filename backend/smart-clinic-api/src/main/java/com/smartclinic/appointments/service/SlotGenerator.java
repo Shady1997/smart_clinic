@@ -31,8 +31,8 @@ public final class SlotGenerator {
             var blocks = schedule.getWeekly().stream().filter(b -> b.getDay() == day.getDayOfWeek())
                     .sorted(Comparator.comparing(DoctorSchedule.WeeklyBlock::getStart)).toList();
             for (var b : blocks) {
-                int startMin = b.getStart().toSecondOfDay() / 60;
-                int endMin = b.getEnd().toSecondOfDay() / 60;
+                int startMin = b.startMinute();
+                int endMin = b.endMinute();
                 for (int m = startMin; m + slot <= endMin; m += slot) {
                     LocalTime t = LocalTime.of(m / 60, m % 60);
                     ZonedDateTime zdt = ZonedDateTime.of(day, t, zone);

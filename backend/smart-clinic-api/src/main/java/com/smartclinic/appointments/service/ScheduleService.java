@@ -171,13 +171,13 @@ public class ScheduleService {
         if (s.getWeekly().size() > 42) bad("Too many working blocks.");
         for (var b : s.getWeekly()) {
             if (b.getDay() == null || b.getStart() == null || b.getEnd() == null) bad("Every block needs a day, start and end.");
-            if (!b.getEnd().isAfter(b.getStart())) bad("A block must end after it starts.");
+            if (b.endMinute() <= b.startMinute()) bad("A block must end after it starts.");
         }
         for (DayOfWeek day : DayOfWeek.values()) {
             var blocks = s.getWeekly().stream().filter(b -> b.getDay() == day)
                     .sorted(Comparator.comparing(DoctorSchedule.WeeklyBlock::getStart)).toList();
             for (int i = 1; i < blocks.size(); i++) {
-                if (blocks.get(i).getStart().isBefore(blocks.get(i - 1).getEnd())) bad("Working blocks on " + day + " overlap.");
+                if (blocks.get(i).startMinute() < blocks.get(i - 1).endMinute()) bad("Working blocks on " + day + " overlap.");
             }
         }
         if (s.getTimeOff() != null) {

@@ -101,10 +101,7 @@ public class OrganizationService {
     public Clinic createClinic(TenantContext ctx, ClinicInput in) {
         var org = orgs.findById(ctx.organizationId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORGANIZATION_NOT_FOUND, "Organization not found."));
-        if (org.getType() == OrganizationType.INDIVIDUAL && clinics.countByOrganizationId(org.getId()) >= 1) {
-            throw new BusinessException(ErrorCode.INDIVIDUAL_ORG_SINGLE_CLINIC,
-                    "Independent practices have one clinic. Upgrade to a medical group to add more.");
-        }
+        // Independent doctors may run several locations (e.g. Cairo and Alexandria); the plan sets how many.
         entitlementsProvider.getObject().requireBelow(org.getId(), com.smartclinic.billing.Entitlements.Limit.CLINICS,
                 clinics.countByOrganizationId(org.getId()));
         var clinic = saveClinic(org, in);

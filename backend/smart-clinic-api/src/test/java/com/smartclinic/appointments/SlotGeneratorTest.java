@@ -43,6 +43,15 @@ class SlotGeneratorTest {
     }
 
     @Test
+    void blockEndingAtMidnightRunsUntil12Am() {
+        var monday = LocalDate.of(2026, 12, 7);
+        var w = SlotGenerator.candidates(schedule(60, DayOfWeek.MONDAY, "18:00", "00:00"), monday, monday, CAIRO, null, null);
+        assertThat(localStarts(w)).containsExactly(LocalTime.of(18, 0), LocalTime.of(19, 0), LocalTime.of(20, 0),
+                LocalTime.of(21, 0), LocalTime.of(22, 0), LocalTime.of(23, 0));
+        assertThat(w.get(5).end().atZone(CAIRO).toLocalDateTime()).isEqualTo(LocalDateTime.of(2026, 12, 8, 0, 0));
+    }
+
+    @Test
     void onlyMatchingWeekdaysTimeOffAndBookingWindowApply() {
         var s = schedule(60, DayOfWeek.MONDAY, "09:00", "11:00");
         var off = new DoctorSchedule.TimeOff();

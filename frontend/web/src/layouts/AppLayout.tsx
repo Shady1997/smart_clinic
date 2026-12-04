@@ -17,6 +17,7 @@ import PeopleAltOutlined from '@mui/icons-material/PeopleAltOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import StoreOutlined from '@mui/icons-material/StoreOutlined';
 import ShieldOutlined from '@mui/icons-material/ShieldOutlined';
 import { Alert } from '@mui/material';
 import { ApiError } from '@/services/api';
@@ -51,6 +52,7 @@ export function AppLayout() {
     { to: '/patients', label: t('nav.patients'), icon: <PeopleAltOutlined />, perm: 'PATIENT_VIEW' },
     { to: '/staff', label: t('nav.staff'), icon: <BadgeOutlined /> },
     { to: '/payments', label: t('nav.payments'), icon: <PaymentsOutlined />, perm: 'PAYMENT_VIEW' },
+    { to: '/settings/clinics', label: t('nav.clinics'), icon: <StoreOutlined /> },
     { to: '/settings/templates', label: t('nav.templates'), icon: <DynamicFormOutlined />, perm: 'ORG_SETTINGS_UPDATE' },
     { to: '/settings/billing', label: t('nav.billing'), icon: <CreditCardOutlined />, perm: 'SUBSCRIPTION_MANAGE' },
     { to: '/audit', label: t('nav.audit'), icon: <HistoryOutlined />, perm: 'AUDIT_VIEW' },
@@ -131,7 +133,7 @@ function ContextBand({ onMenu, showMenu }: { onMenu: () => void; showMenu: boole
       }}
     >
       {showMenu && (
-        <IconButton color="inherit" onClick={onMenu} aria-label="menu"><MenuIcon /></IconButton>
+        <IconButton color="inherit" onClick={onMenu} aria-label={t('common.menu')}><MenuIcon /></IconButton>
       )}
       <Typography sx={{ fontWeight: 700, whiteSpace: 'nowrap', display: { xs: 'none', sm: 'block' } }}>{t('app.name')}</Typography>
       <Divider orientation="vertical" flexItem sx={{ borderColor: 'rgba(255,255,255,0.18)', display: { xs: 'none', sm: 'block' } }} />
