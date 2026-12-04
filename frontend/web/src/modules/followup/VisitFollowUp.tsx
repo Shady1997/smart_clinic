@@ -61,8 +61,8 @@ function StartDialog({ visitId, defaultInstructions, onClose }: { visitId: strin
       <DialogContent>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           <ErrorAlert error={m.error} />
-          <TextField label={t('followup.instructions')} helperText={t('followup.instructionsHint')} value={instructions}
-            onChange={(e) => setInstructions(e.target.value)} multiline minRows={5} inputProps={{ dir: 'auto', maxLength: 5000 }} />
+          <TextField slotProps={{ htmlInput: { dir: 'auto', maxLength: 5000 } }} label={t('followup.instructions')} helperText={t('followup.instructionsHint')} value={instructions}
+            onChange={(e) => setInstructions(e.target.value)} multiline minRows={5} />
           <Box>
             <Typography sx={{ fontWeight: 600, mb: 1 }}>{t('followup.checkInDays')}</Typography>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>

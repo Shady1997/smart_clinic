@@ -1,7 +1,8 @@
 package com.smartclinic.followup;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartclinic.common.Json;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.AiTask;
 import com.smartclinic.ai.context.Deidentifier;
 import com.smartclinic.ai.context.PatientContext;
@@ -78,10 +79,10 @@ public class FollowUpAnswerer {
         try {
             JsonNode n = mapper.readTree(t.substring(a, b + 1));
             boolean covered = n.path("covered").asBoolean(false);
-            String text = n.path("answer").asText("").strip();
+            String text = Json.text(n.path("answer"), "").strip();
             LinkedHashSet<String> cites = new LinkedHashSet<>();
             n.path("citations").forEach(c -> {
-                String r = c.asText("");
+                String r = Json.text(c, "");
                 if (r.matches("I\\d{1,2}") && Integer.parseInt(r.substring(1)) <= instructionCount) cites.add(r);
             });
             if (!covered || text.isEmpty() || cites.isEmpty() || text.length() > 1200) return new Answer(false, null, List.of(), routing);

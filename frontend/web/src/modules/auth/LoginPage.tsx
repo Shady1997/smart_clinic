@@ -9,7 +9,7 @@ import { AuthLayout } from '@/layouts/AuthLayout';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { useAuth } from './AuthContext';
 
-const schema = z.object({ email: z.string().email(), password: z.string().min(1) });
+const schema = z.object({ email: z.email(), password: z.string().min(1) });
 type Form = z.infer<typeof schema>;
 
 export function LoginPage() {
@@ -57,13 +57,13 @@ export function LoginPage() {
         <Stack component="form" spacing={2.5} onSubmit={onVerify} noValidate>
           <Typography color="text.secondary">{useRecovery ? t('mfa.recoveryPrompt') : t('mfa.loginPrompt')}</Typography>
           <ErrorAlert error={error} />
-          <TextField
+          <TextField slotProps={{ htmlInput: { dir: 'ltr', inputMode: useRecovery ? 'text' : 'numeric', style: { letterSpacing: '0.3em', fontSize: '1.25rem' } } }}
             label={useRecovery ? t('mfa.recoveryCode') : t('mfa.code')}
             value={code}
             onChange={(e) => setCode(useRecovery ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 6))}
             autoFocus
             autoComplete="one-time-code"
-            inputProps={{ dir: 'ltr', inputMode: useRecovery ? 'text' : 'numeric', style: { letterSpacing: '0.3em', fontSize: '1.25rem' } }}
+           
           />
           <Button type="submit" variant="contained" size="large" disabled={busy || (!useRecovery && code.length !== 6) || !code}>
             {t('mfa.verify')}
@@ -85,7 +85,7 @@ export function LoginPage() {
     <AuthLayout title={t('auth.signInTitle')}>
       <Stack component="form" spacing={2.5} onSubmit={onSubmit} noValidate>
         <ErrorAlert error={error} />
-        <TextField label={t('auth.email')} type="email" autoComplete="username" inputProps={{ dir: 'ltr' }}
+        <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('auth.email')} type="email" autoComplete="username"
           error={!!formState.errors.email} helperText={formState.errors.email && t('auth.invalidEmail')}
           {...register('email')} />
         <TextField label={t('auth.password')} type="password" autoComplete="current-password"

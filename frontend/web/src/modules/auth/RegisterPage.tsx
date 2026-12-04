@@ -14,7 +14,7 @@ import { useAuth } from './AuthContext';
 
 const schema = z.object({
   displayName: z.string().trim().min(2).max(120),
-  email: z.string().email(),
+  email: z.email(),
   phone: z.string().regex(/^\+[1-9]\d{6,14}$/).optional().or(z.literal('')),
   password: z.string().min(10).max(128),
   userType: z.enum(['DOCTOR', 'ORGANIZATION_OWNER', 'PATIENT']),
@@ -72,9 +72,9 @@ export function RegisterPage() {
           )} />
         </FormControl>
         <TextField label={t('auth.displayName')} autoComplete="name" error={!!err.displayName} {...register('displayName')} />
-        <TextField label={t('auth.email')} type="email" autoComplete="email" inputProps={{ dir: 'ltr' }}
+        <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('auth.email')} type="email" autoComplete="email"
           error={!!err.email} helperText={err.email && t('auth.invalidEmail')} {...register('email')} />
-        <TextField label={`${t('auth.phone')} (${t('common.optional')})`} type="tel" autoComplete="tel" inputProps={{ dir: 'ltr' }}
+        <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={`${t('auth.phone')} (${t('common.optional')})`} type="tel" autoComplete="tel"
           error={!!err.phone} helperText={err.phone ? t('auth.invalidPhone') : t('auth.phoneHint')} {...register('phone')} />
         <TextField label={t('auth.password')} type="password" autoComplete="new-password"
           error={!!err.password} helperText={t('auth.passwordHint')} {...register('password')} />

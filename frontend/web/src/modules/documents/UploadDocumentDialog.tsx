@@ -73,7 +73,7 @@ export function UploadDocumentDialog({ patientId, visitId, orderId, defaultType 
             {DOCUMENT_TYPES.map((x) => <MenuItem key={x} value={x}>{t(`documents.type.${x}`)}</MenuItem>)}
           </TextField>
           <TextField label={t('documents.title')} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <TextField type="date" label={t('documents.takenOn')} value={takenOn} onChange={(e) => setTakenOn(e.target.value)} InputLabelProps={{ shrink: true }} />
+          <TextField slotProps={{ inputLabel: { shrink: true } }} type="date" label={t('documents.takenOn')} value={takenOn} onChange={(e) => setTakenOn(e.target.value)} />
           <TextField label={t('documents.description')} value={description} onChange={(e) => setDescription(e.target.value)} multiline minRows={2} />
           {m.isPending && <LinearProgress variant={progress > 0 && progress < 100 ? 'determinate' : 'indeterminate'} value={progress} />}
         </Stack>

@@ -141,7 +141,7 @@ function HistoryDialog({ patientId, category, entry, onClose, onSaved }: {
             </>
           )}
           <TextField label={t('clinical.details')} value={form.details} onChange={set('details')} multiline minRows={2} />
-          <TextField label={t('clinical.onset')} type="date" value={form.onsetDate} onChange={set('onsetDate')} InputLabelProps={{ shrink: true }} />
+          <TextField slotProps={{ inputLabel: { shrink: true } }} label={t('clinical.onset')} type="date" value={form.onsetDate} onChange={set('onsetDate')} />
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>

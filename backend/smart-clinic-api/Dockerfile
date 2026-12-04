@@ -1,4 +1,4 @@
-FROM maven:3.9.9-eclipse-temurin-21 AS build
+FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
 COPY pom.xml .
 RUN --mount=type=cache,target=/root/.m2 mvn -q -B dependency:go-offline
@@ -6,7 +6,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -q -B package -DskipTests
 
 # Ubuntu-based JRE so Tesseract OCR (Arabic + English) and fonts for PDF rendering are available.
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng fontconfig fonts-dejavu-core curl \
  && rm -rf /var/lib/apt/lists/* \

@@ -1,7 +1,8 @@
 package com.smartclinic.ai.provider;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartclinic.common.Json;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.AiTask;
 import com.smartclinic.ai.context.PatientContext;
 import com.smartclinic.config.AppProperties;
@@ -48,8 +49,8 @@ public class AnthropicProvider implements AiModelProvider {
             if (res.statusCode() / 100 != 2) throw new ProviderUnavailableException("Anthropic returned " + res.statusCode(), null);
             JsonNode n = mapper.readTree(res.body());
             StringBuilder text = new StringBuilder();
-            n.path("content").forEach(c -> { if ("text".equals(c.path("type").asText())) text.append(c.path("text").asText()); });
-            return new Completion(text.toString(), n.path("model").asText(cfg.effectiveModel()),
+            n.path("content").forEach(c -> { if ("text".equals(Json.text(c.path("type")))) text.append(Json.text(c.path("text"))); });
+            return new Completion(text.toString(), Json.text(n.path("model"), cfg.effectiveModel()),
                     n.path("usage").path("input_tokens").asInt(), n.path("usage").path("output_tokens").asInt());
         } catch (ProviderUnavailableException e) {
             throw e;

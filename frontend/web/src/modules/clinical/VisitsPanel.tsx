@@ -88,8 +88,8 @@ function StartVisitDialog({ patientId, onClose, onStarted }: { patientId: string
             {TYPES.map((x) => <MenuItem key={x} value={x}>{t(`visits.type.${x}`)}</MenuItem>)}
           </TextField>
           <TextField label={t('visits.complaint')} value={complaint} onChange={(e) => setComplaint(e.target.value)} autoFocus />
-          <TextField select label={t('templates.choose')} value={template} onChange={(e) => setTemplate(e.target.value)}
-            SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+          <TextField slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }} select label={t('templates.choose')} value={template} onChange={(e) => setTemplate(e.target.value)}
+           >
             <MenuItem value="">{t('templates.clinicDefault')}</MenuItem>
             {(templates.data ?? []).map((x) => <MenuItem key={x.id} value={x.code}>{lt(x.name, i18n.language)}{x.custom ? ` · ${t('templates.custom')}` : ''}</MenuItem>)}
           </TextField>

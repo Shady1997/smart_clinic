@@ -1,7 +1,8 @@
 package com.smartclinic.payments.gateway;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartclinic.common.Json;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.config.AppProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -59,15 +60,15 @@ public class SandboxGateway implements PaymentGateway {
         }
         try {
             JsonNode n = mapper.readTree(rawBody);
-            String type = n.path("type").asText();
+            String type = Json.text(n.path("type"));
             EventStatus status = switch (type) {
                 case "payment.paid" -> EventStatus.PAID;
                 case "payment.failed" -> EventStatus.FAILED;
                 case "payment.refunded" -> EventStatus.REFUNDED;
                 default -> EventStatus.IGNORED;
             };
-            return new WebhookEvent(n.path("id").asText(), type, n.path("reference").asText(), n.path("transactionId").asText(),
-                    status, n.path("amountMinor").asLong(), n.path("currency").asText(), n.path("paymentId").asText());
+            return new WebhookEvent(Json.text(n.path("id")), type, Json.text(n.path("reference")), Json.text(n.path("transactionId")),
+                    status, n.path("amountMinor").asLong(), Json.text(n.path("currency")), Json.text(n.path("paymentId")));
         } catch (Exception e) {
             throw new InvalidWebhookException("Malformed sandbox event");
         }

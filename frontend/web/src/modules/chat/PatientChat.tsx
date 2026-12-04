@@ -54,8 +54,8 @@ export function StartChatDialog({ clinic, onClose }: { clinic: ClinicConnection;
               </ListItemButton>
             ))}
           </List>
-          <TextField label={t('chat.firstMessage')} helperText={t('chat.firstMessageHint')} value={message} onChange={(e) => setMessage(e.target.value)}
-            multiline minRows={3} inputProps={{ dir: 'auto', maxLength: 4000 }} />
+          <TextField slotProps={{ htmlInput: { dir: 'auto', maxLength: 4000 } }} label={t('chat.firstMessage')} helperText={t('chat.firstMessageHint')} value={message} onChange={(e) => setMessage(e.target.value)}
+            multiline minRows={3} />
           {selected && selected.priceMinor > 0 && <Alert severity="info">{t('chat.refundPromise')}</Alert>}
         </Stack>
       </DialogContent>

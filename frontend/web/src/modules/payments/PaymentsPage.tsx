@@ -100,8 +100,8 @@ function RefundDialog({ p, onClose, onDone }: { p: PaymentTransaction; onClose: 
             {p.patientName} · {t('payments.remaining', { amount: formatMoney(remaining, p.currency, i18n.language, p.currencyDigits) })}
           </Typography>
           <ErrorAlert error={m.error} />
-          <TextField label={t('payments.refundAmount', { currency: p.currency })} value={amount} onChange={(e) => setAmount(e.target.value)}
-            inputProps={{ inputMode: 'decimal', dir: 'ltr' }} error={!valid} />
+          <TextField slotProps={{ htmlInput: { inputMode: 'decimal', dir: 'ltr' } }} label={t('payments.refundAmount', { currency: p.currency })} value={amount} onChange={(e) => setAmount(e.target.value)}
+            error={!valid} />
           <TextField label={t('payments.refundReason')} value={reason} onChange={(e) => setReason(e.target.value)} />
           <Typography variant="body2" color="text.secondary">{t('payments.refundNote')}</Typography>
         </Stack>

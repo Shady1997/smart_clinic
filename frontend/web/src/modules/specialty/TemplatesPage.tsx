@@ -67,8 +67,8 @@ function CreateDialog({ cloneFromId, sourceName, onClose, onCreated }: { cloneFr
         <Stack spacing={2} sx={{ pt: 1 }}>
           <ErrorAlert error={m.error} />
           <TextField label={t('templates.nameEn')} value={en} onChange={(e) => setEn(e.target.value)} autoFocus />
-          <TextField label={t('templates.nameAr')} value={ar} onChange={(e) => setAr(e.target.value)} inputProps={{ dir: 'rtl' }} />
-          <TextField label={t('templates.code')} value={code} helperText={t('templates.codeHint')} inputProps={{ dir: 'ltr' }}
+          <TextField slotProps={{ htmlInput: { dir: 'rtl' } }} label={t('templates.nameAr')} value={ar} onChange={(e) => setAr(e.target.value)} />
+          <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('templates.code')} value={code} helperText={t('templates.codeHint')}
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'))} />
         </Stack>
       </DialogContent>

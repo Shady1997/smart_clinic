@@ -72,7 +72,7 @@ function SetupPanel({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
     return (
       <Card>
         <CardContent>
-          <Stack spacing={2} alignItems="flex-start">
+          <Stack sx={{ alignItems: "flex-start" }} spacing={2}>
             <Chip label={t('mfa.off')} size="small" />
             <Typography>{t('mfa.offBody')}</Typography>
             <ErrorAlert error={start.error} />
@@ -100,8 +100,8 @@ function SetupPanel({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
           <Typography variant="h4" component="h2">{t('mfa.step2')}</Typography>
           <ErrorAlert error={enable.error} />
           <Box component="form" onSubmit={(e) => { e.preventDefault(); enable.mutate(); }} sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-            <TextField label={t('mfa.code')} value={code} onChange={(e) => setCode(digitsOnly(e.target.value))}
-              inputProps={codeInput} sx={{ maxWidth: 200 }} autoFocus />
+            <TextField slotProps={{ htmlInput: codeInput }} label={t('mfa.code')} value={code} onChange={(e) => setCode(digitsOnly(e.target.value))}
+              sx={{ maxWidth: 200 }} autoFocus />
             <Button type="submit" variant="contained" disabled={code.length !== 6 || enable.isPending}>{t('mfa.confirm')}</Button>
           </Box>
         </Stack>
@@ -154,12 +154,12 @@ function EnabledPanel({ remaining, onRegenerated, onDisabled }: { remaining: num
   return (
     <Card>
       <CardContent>
-        <Stack spacing={2} alignItems="flex-start">
+        <Stack sx={{ alignItems: "flex-start" }} spacing={2}>
           <Chip label={t('mfa.on')} color="success" size="small" />
           <Typography>{t('mfa.onBody', { count: remaining })}</Typography>
           {remaining <= 3 && <Alert severity="warning">{t('mfa.lowRecovery')}</Alert>}
           {mode === 'idle' && (
-            <Stack direction="row" spacing={1.5} flexWrap="wrap">
+            <Stack sx={{ flexWrap: "wrap" }} direction="row" spacing={1.5}>
               <Button variant="outlined" onClick={() => setMode('regenerate')}>{t('mfa.newRecovery')}</Button>
               <Button color="error" onClick={() => setMode('disable')}>{t('mfa.turnOff')}</Button>
             </Stack>
@@ -172,8 +172,8 @@ function EnabledPanel({ remaining, onRegenerated, onDisabled }: { remaining: num
                 <TextField label={t('auth.password')} type="password" autoComplete="current-password"
                   value={password} onChange={(e) => setPassword(e.target.value)} />
               )}
-              <TextField label={t('mfa.codeOrRecovery')} value={code} onChange={(e) => setCode(e.target.value.trim())}
-                inputProps={{ dir: 'ltr', autoComplete: 'one-time-code' }} />
+              <TextField slotProps={{ htmlInput: { dir: 'ltr', autoComplete: 'one-time-code' } }} label={t('mfa.codeOrRecovery')} value={code} onChange={(e) => setCode(e.target.value.trim())}
+                />
               <Stack direction="row" spacing={1.5}>
                 <Button type="submit" variant="contained" color={mode === 'disable' ? 'error' : 'primary'}
                   disabled={!code || (mode === 'disable' && !password)}>

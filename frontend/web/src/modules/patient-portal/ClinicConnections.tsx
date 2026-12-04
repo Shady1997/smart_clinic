@@ -42,7 +42,7 @@ export function ShareCodeCard({ hasProfile, locked = false }: { hasProfile: bool
         <Typography color="text.secondary" sx={{ mb: 2 }}>{t('connect.portalBody')}</Typography>
         <ErrorAlert error={issue.error} />
         {active ? (
-          <Stack spacing={1} alignItems="flex-start">
+          <Stack sx={{ alignItems: "flex-start" }} spacing={1}>
             <Typography dir="ltr" aria-live="polite"
               sx={{ fontFamily: 'monospace', fontSize: '2.2rem', fontWeight: 600, letterSpacing: '0.18em' }}>
               {code.code}

@@ -8,6 +8,36 @@
 
 ---
 
+## Status (2026-12-04): every package moved to its latest version in one go
+
+The team ran "Option B", the all-at-once upgrade. Resulting versions:
+- **Frontend:** React 19.3, MUI 9.6, React Router 7.18, TypeScript 7.0, Vite 8.4, Vitest 5.1, zod 4.6, i18next 27 and react-i18next 18, axios 1.22, jsdom 31, Node 24.
+- **Backend:** Spring Boot **4.2.0** (Spring Framework 7.1, Security 7.2, Jackson 3.1, JUnit 6.1), Java **25**, Testcontainers **2.0.5**, springdoc 3.x, logstash encoder 9.0, PDFBox 3.0.8, AWS SDK 2.59.
+
+Code changes made for this:
+
+| Area | Change |
+|---|---|
+| TypeScript 7 | `baseUrl` removed from `tsconfig.json`; `paths` now relative (`./src/*`) |
+| Vite 8 / Vitest 5 | Test settings moved to `vitest.config.ts`; `import.meta.dirname` instead of `__dirname` |
+| MUI 9 | `inputProps`/`InputProps`/`InputLabelProps`/`SelectProps` → `slotProps.htmlInput/input/inputLabel/select` (75 places); `PaperProps` and `primaryTypographyProps` → `slotProps`; Stack `alignItems`/`flexWrap`/`gap` props → `sx`; icons `DeleteOutline` → `DeleteOutlineOutlined` and `CheckCircleOutline` → `CheckCircleOutlineOutlined`; Autocomplete `renderInput` merges `params.slotProps` |
+| React 19 | `JSX` type imported from `react` |
+| i18next 27 | Safety-alert helper typed with `TFunction` |
+| zod 4 | `z.string().email()` → `z.email()` |
+| jsdom 31 | Tests define `window.matchMedia` themselves |
+| Spring Boot 4 | `spring-boot-starter-web` → `spring-boot-starter-webmvc`; test starters `spring-boot-starter-webmvc-test` and `spring-boot-starter-security-test`; `@AutoConfigureMockMvc` now in `org.springframework.boot.webmvc.test.autoconfigure`; Mongo connection setting also given as `spring.mongodb.uri` |
+| Jackson 3 | `com.fasterxml.jackson.databind` → `tools.jackson.databind` (annotations unchanged); reading text from JSON trees goes through `common/Json.text()` so missing fields still give the default (payment webhooks, AI responses); lenient plan parsing uses an `ObjectReader`; the `write-dates-as-timestamps` setting was removed (Jackson 3 writes ISO dates by default) |
+| Spring Security 7 | Permissions-Policy header written with `StaticHeadersWriter` |
+| Actuator (Boot 4 moved the health classes) | The admin System page pings MongoDB and Redis directly |
+| Testcontainers 2 | Artifacts `testcontainers-junit-jupiter` and `testcontainers-mongodb`; `org.testcontainers.mongodb.MongoDBContainer` |
+| Images | `maven:3.9-eclipse-temurin-25`, `eclipse-temurin:25-jre`, `node:24-alpine` |
+
+**Verified in this environment:**
+- Frontend: type check, 48 tests and production build all pass.
+- Frontend: the built app was opened in a real browser in English and Arabic (RTL) with no runtime errors.
+
+**Not yet verified:** the backend could not be compiled here, because Maven Central is not reachable. Run `docker compose -f docker-compose.test.yml run --rm backend-tests` and fix whatever it reports. The rest of this document is the original phased plan; the phases are now done at once, but the smoke test in section 4 still applies.
+
 ## 0. Why the last test run failed (fixed, not a code problem)
 
 | Result | Meaning |

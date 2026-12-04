@@ -74,8 +74,8 @@ export function AppointmentsPage() {
         <TextField type="date" fullWidth={false} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} sx={{ width: 180 }} />
         <IconButton aria-label={t('appointments.nextDay')} onClick={() => setDate(addDays(date, 1))}><ChevronRight sx={flip} /></IconButton>
         <Button onClick={() => setDate(todayIn(zone))}>{t('appointments.today')}</Button>
-        <TextField select fullWidth={false} label={t('appointments.doctor')} value={doctorId} onChange={(e) => setDoctorId(e.target.value)}
-          SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }} sx={{ minWidth: 220 }}>
+        <TextField slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }} select fullWidth={false} label={t('appointments.doctor')} value={doctorId} onChange={(e) => setDoctorId(e.target.value)}
+          sx={{ minWidth: 220 }}>
           <MenuItem value="">{t('appointments.allDoctors')}</MenuItem>
           {(doctors.data ?? []).map((d) => <MenuItem key={d.userId} value={d.userId}>{d.displayName}</MenuItem>)}
         </TextField>

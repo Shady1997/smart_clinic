@@ -1,10 +1,11 @@
+import type { TFunction } from 'i18next';
 import { Alert, AlertTitle, Box, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import type { RxAlert } from '@/types/api';
 
 const SEVERITY = { BLOCKING: 'error', WARNING: 'warning', INFO: 'info' } as const;
 
-export function alertText(a: RxAlert, t: (k: string, o?: Record<string, unknown>) => string) {
+export function alertText(a: RxAlert, t: TFunction) {
   return t(`safety.${a.type}`, { ...a.params, severityText: a.params.severity ? t(`safety.severity.${a.params.severity}`) : '' });
 }
 

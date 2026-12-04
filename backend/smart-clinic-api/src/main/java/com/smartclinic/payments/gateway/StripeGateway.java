@@ -1,7 +1,8 @@
 package com.smartclinic.payments.gateway;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartclinic.common.Json;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.config.AppProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -68,7 +69,7 @@ public class StripeGateway implements PaymentGateway {
         form.put("expires_at", String.valueOf(Instant.now().plusSeconds(Math.max(r.expiresInSeconds(), 1800) + 60).getEpochSecond()));
         if (r.customerEmail() != null) form.put("customer_email", r.customerEmail());
         JsonNode s = post("checkout/sessions", form, r.paymentId());
-        return new Checkout(s.path("id").asText(), s.path("url").asText());
+        return new Checkout(Json.text(s.path("id")), Json.text(s.path("url")));
     }
 
     @Override
@@ -77,20 +78,20 @@ public class StripeGateway implements PaymentGateway {
         try {
             JsonNode e = mapper.readTree(rawBody);
             JsonNode o = e.path("data").path("object");
-            String type = e.path("type").asText();
+            String type = Json.text(e.path("type"));
             return switch (type) {
                 case "checkout.session.completed", "checkout.session.async_payment_succeeded" ->
-                        new WebhookEvent(e.path("id").asText(), type, o.path("id").asText(), o.path("payment_intent").asText(null),
-                                "paid".equals(o.path("payment_status").asText()) ? EventStatus.PAID : EventStatus.PENDING,
-                                o.path("amount_total").asLong(), o.path("currency").asText("").toUpperCase(Locale.ROOT),
-                                o.path("metadata").path("paymentId").asText(null));
+                        new WebhookEvent(Json.text(e.path("id")), type, Json.text(o.path("id")), Json.text(o.path("payment_intent"), null),
+                                "paid".equals(Json.text(o.path("payment_status"))) ? EventStatus.PAID : EventStatus.PENDING,
+                                o.path("amount_total").asLong(), Json.text(o.path("currency"), "").toUpperCase(Locale.ROOT),
+                                Json.text(o.path("metadata").path("paymentId"), null));
                 case "checkout.session.async_payment_failed" ->
-                        new WebhookEvent(e.path("id").asText(), type, o.path("id").asText(), null, EventStatus.FAILED, null, null,
-                                o.path("metadata").path("paymentId").asText(null));
+                        new WebhookEvent(Json.text(e.path("id")), type, Json.text(o.path("id")), null, EventStatus.FAILED, null, null,
+                                Json.text(o.path("metadata").path("paymentId"), null));
                 case "checkout.session.expired" ->
-                        new WebhookEvent(e.path("id").asText(), type, o.path("id").asText(), null, EventStatus.EXPIRED, null, null,
-                                o.path("metadata").path("paymentId").asText(null));
-                default -> new WebhookEvent(e.path("id").asText(), type, null, null, EventStatus.IGNORED, null, null, null);
+                        new WebhookEvent(Json.text(e.path("id")), type, Json.text(o.path("id")), null, EventStatus.EXPIRED, null, null,
+                                Json.text(o.path("metadata").path("paymentId"), null));
+                default -> new WebhookEvent(Json.text(e.path("id")), type, null, null, EventStatus.IGNORED, null, null, null);
             };
         } catch (InvalidWebhookException ex) {
             throw ex;
@@ -110,7 +111,7 @@ public class StripeGateway implements PaymentGateway {
         try {
             JsonNode r = post("refunds", Map.of("payment_intent", providerTransactionId, "amount", String.valueOf(amountMinor)),
                     "refund-" + providerTransactionId + "-" + amountMinor);
-            return new RefundResult(true, r.path("id").asText(), null);
+            return new RefundResult(true, Json.text(r.path("id")), null);
         } catch (ProviderException e) {
             return new RefundResult(false, null, e.getMessage());
         }
@@ -124,11 +125,11 @@ public class StripeGateway implements PaymentGateway {
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) return Optional.empty();
             JsonNode o = mapper.readTree(res.body());
-            EventStatus st = "paid".equals(o.path("payment_status").asText()) ? EventStatus.PAID
-                    : "expired".equals(o.path("status").asText()) ? EventStatus.EXPIRED : EventStatus.PENDING;
+            EventStatus st = "paid".equals(Json.text(o.path("payment_status"))) ? EventStatus.PAID
+                    : "expired".equals(Json.text(o.path("status"))) ? EventStatus.EXPIRED : EventStatus.PENDING;
             return Optional.of(new WebhookEvent("poll:" + providerReference + ":" + st, "poll", providerReference,
-                    o.path("payment_intent").asText(null), st, o.path("amount_total").asLong(),
-                    o.path("currency").asText("").toUpperCase(Locale.ROOT), o.path("metadata").path("paymentId").asText(null)));
+                    Json.text(o.path("payment_intent"), null), st, o.path("amount_total").asLong(),
+                    Json.text(o.path("currency"), "").toUpperCase(Locale.ROOT), Json.text(o.path("metadata").path("paymentId"), null)));
         } catch (Exception e) {
             return Optional.empty();
         }

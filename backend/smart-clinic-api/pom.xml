@@ -6,7 +6,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.3.5</version>
+    <version>4.2.0</version>
     <relativePath/>
   </parent>
   <groupId>com.smartclinic</groupId>
@@ -15,18 +15,18 @@
   <name>smart-clinic-api</name>
 
   <properties>
-    <java.version>21</java.version>
-    <!-- Overrides Spring Boot's managed 1.18.34, which crashes javac on JDK 23+
-         ("ExceptionInInitializerError ... TypeTag :: UNKNOWN"). 1.18.42 supports JDK 21-25. -->
+    <java.version>25</java.version>
+    <!-- Versions below are refreshed with:  mvn versions:update-properties (see documentation/upgrade-plan.md). -->
     <lombok.version>1.18.42</lombok.version>
-    <jjwt.version>0.12.6</jjwt.version>
-    <springdoc.version>2.6.0</springdoc.version>
-    <testcontainers.version>1.20.3</testcontainers.version>
-    <aws.sdk.version>2.28.0</aws.sdk.version>
+    <jjwt.version>0.13.0</jjwt.version>
+    <!-- springdoc 3.x is the line for Spring Boot 4. -->
+    <springdoc.version>3.0.0</springdoc.version>
+    <testcontainers.version>2.0.5</testcontainers.version>
+    <aws.sdk.version>2.59.16</aws.sdk.version>
   </properties>
 
   <dependencies>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-mongodb</artifactId></dependency>
@@ -36,7 +36,7 @@
     <!-- Metrics for Prometheus (served on the internal management port in production). -->
     <dependency><groupId>io.micrometer</groupId><artifactId>micrometer-registry-prometheus</artifactId></dependency>
     <!-- JSON log lines in production (no patient data is logged; see documentation/operations.md). -->
-    <dependency><groupId>net.logstash.logback</groupId><artifactId>logstash-logback-encoder</artifactId><version>8.0</version></dependency>
+    <dependency><groupId>net.logstash.logback</groupId><artifactId>logstash-logback-encoder</artifactId><version>9.0</version></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-websocket</artifactId></dependency>
     <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>${springdoc.version}</version></dependency>
 
@@ -45,17 +45,20 @@
     <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
 
     <!-- PDF text-layer extraction and page rendering for OCR of scanned PDFs. -->
-    <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.3</version></dependency>
+    <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.8</version></dependency>
 
     <!-- S3-compatible object storage (AWS S3, MinIO, Cloudflare R2, ...) for medical documents. -->
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>s3</artifactId></dependency>
 
     <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><optional>true</optional></dependency>
 
+    <!-- Spring Boot 4 splits test support per module: core + MockMvc + security. -->
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>org.testcontainers</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
-    <dependency><groupId>org.testcontainers</groupId><artifactId>mongodb</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security-test</artifactId><scope>test</scope></dependency>
+    <!-- Testcontainers 2.x renamed its modules with a "testcontainers-" prefix. -->
+    <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-junit-jupiter</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-mongodb</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-testcontainers</artifactId><scope>test</scope></dependency>
   </dependencies>
 

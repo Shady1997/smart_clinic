@@ -1,7 +1,8 @@
 package com.smartclinic.payments.gateway;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartclinic.common.Json;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.config.AppProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -79,7 +80,7 @@ public class PaymobGateway implements PaymentGateway {
             if (res.statusCode() / 100 != 2) throw new ProviderException("Paymob returned " + res.statusCode(), null);
             JsonNode n = mapper.readTree(res.body());
             String url = cfg.apiBase() + "/unifiedcheckout/?publicKey=" + URLEncoder.encode(cfg.publicKey(), StandardCharsets.UTF_8)
-                    + "&clientSecret=" + URLEncoder.encode(n.path("client_secret").asText(), StandardCharsets.UTF_8);
+                    + "&clientSecret=" + URLEncoder.encode(Json.text(n.path("client_secret")), StandardCharsets.UTF_8);
             // Webhooks reference the order; we look payments up by our own special_reference (merchant order id).
             return new Checkout(r.paymentId(), url);
         } catch (ProviderException e) {
@@ -105,9 +106,9 @@ public class PaymobGateway implements PaymentGateway {
         boolean pending = obj.path("pending").asBoolean();
         boolean refunded = obj.path("is_refunded").asBoolean();
         EventStatus status = refunded ? EventStatus.REFUNDED : success ? EventStatus.PAID : pending ? EventStatus.PENDING : EventStatus.FAILED;
-        String merchantRef = obj.path("order").path("merchant_order_id").asText(null);
-        return new WebhookEvent("txn:" + obj.path("id").asText() + ":" + status, "TRANSACTION", merchantRef, obj.path("id").asText(),
-                status, obj.path("amount_cents").asLong(), obj.path("currency").asText(), merchantRef);
+        String merchantRef = Json.text(obj.path("order").path("merchant_order_id"), null);
+        return new WebhookEvent("txn:" + Json.text(obj.path("id")) + ":" + status, "TRANSACTION", merchantRef, Json.text(obj.path("id")),
+                status, obj.path("amount_cents").asLong(), Json.text(obj.path("currency")), merchantRef);
     }
 
     static String concatenated(JsonNode obj) {
@@ -115,7 +116,7 @@ public class PaymobGateway implements PaymentGateway {
         for (String f : HMAC_FIELDS) {
             JsonNode n = obj;
             for (String part : f.split("\\.")) n = n.path(part);
-            b.append(n.isMissingNode() || n.isNull() ? "" : n.asText());
+            b.append(n.isMissingNode() || n.isNull() ? "" : Json.text(n));
         }
         return b.toString();
     }
@@ -132,7 +133,7 @@ public class PaymobGateway implements PaymentGateway {
                     .POST(HttpRequest.BodyPublishers.ofString(body)).build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() / 100 != 2) return new RefundResult(false, null, "Paymob returned " + res.statusCode());
-            return new RefundResult(true, mapper.readTree(res.body()).path("id").asText(), null);
+            return new RefundResult(true, Json.text(mapper.readTree(res.body()).path("id")), null);
         } catch (Exception e) {
             return new RefundResult(false, null, "Paymob is not reachable");
         }

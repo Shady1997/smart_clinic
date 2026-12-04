@@ -1,6 +1,6 @@
 package com.smartclinic.billing;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** The shipped plans.json is consistent (prices for both cycles, yearly discount, limits grow with rank). */
 class PlanCatalogTest {
-    final PlanCatalog catalog = new PlanCatalog(new ObjectMapper());
+    final PlanCatalog catalog = new PlanCatalog(tools.jackson.databind.json.JsonMapper.builder().build());
 
     PlanCatalogTest() throws Exception {}
 

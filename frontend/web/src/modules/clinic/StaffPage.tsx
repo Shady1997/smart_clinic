@@ -67,7 +67,7 @@ export function StaffPage() {
                 </TableCell>
                 <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}><bdi dir="ltr">{m.email}</bdi></TableCell>
                 <TableCell>
-                  <Stack direction="row" gap={0.5} flexWrap="wrap">
+                  <Stack sx={{ flexWrap: "wrap", gap: 0.5 }} direction="row">
                     {m.roles.map((r) => <Chip key={r} size="small" label={roleLabel(r)} variant="outlined" />)}
                   </Stack>
                 </TableCell>
@@ -128,7 +128,7 @@ function InviteDialog({ open, clinicId, onClose, onInvited }: { open: boolean; c
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <ErrorAlert error={invite.error} />
-          <TextField label={t('staff.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} inputProps={{ dir: 'ltr' }} autoFocus />
+          <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('staff.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           <Box>
             <FormLabel>{t('staff.roles')}</FormLabel>
             <FormGroup>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlineOutlined';
 import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import type { PaymentTransaction } from '@/types/api';
@@ -50,7 +50,7 @@ export function PaymentReturnPage() {
       <ErrorAlert error={error} />
       {!p && !error && <CircularProgress />}
       {p && (
-        <Stack spacing={2} alignItems="center">
+        <Stack sx={{ alignItems: "center" }} spacing={2}>
           {p.status === 'PAID' && <CheckCircleOutline color="success" sx={{ fontSize: 64 }} />}
           <Typography variant="h2" component="h1">
             {p.status === 'PAID' ? t('payments.paidTitle') : FINAL.includes(p.status) ? t('payments.notPaidTitle') : t('payments.checkingTitle')}

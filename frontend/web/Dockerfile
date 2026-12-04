@@ -1,5 +1,5 @@
 # Build context is the repository root (see docker-compose.yml) so the shared nginx config is reachable.
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY frontend/web/package.json frontend/web/package-lock.json ./
 RUN npm ci

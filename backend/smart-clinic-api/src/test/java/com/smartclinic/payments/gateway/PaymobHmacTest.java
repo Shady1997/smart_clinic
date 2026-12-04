@@ -1,6 +1,6 @@
 package com.smartclinic.payments.gateway;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.config.AppProperties;
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PaymobHmacTest {
     static final String SECRET = "paymob_hmac_test";
     final PaymobGateway gateway = new PaymobGateway(
-            new AppProperties.Payments.Paymob(true, "https://accept.paymob.com", "sk", "pk", SECRET, "123"), new ObjectMapper());
+            new AppProperties.Payments.Paymob(true, "https://accept.paymob.com", "sk", "pk", SECRET, "123"), tools.jackson.databind.json.JsonMapper.builder().build());
 
     static final String CALLBACK = """
             {"type":"TRANSACTION","obj":{"id":192036465,"pending":false,"amount_cents":30000,"success":true,"is_auth":false,
@@ -47,9 +47,9 @@ class PaymobHmacTest {
                 .isInstanceOf(PaymentGateway.InvalidWebhookException.class);
     }
 
-    private com.fasterxml.jackson.databind.JsonNode readObj() {
+    private tools.jackson.databind.JsonNode readObj() {
         try {
-            return new ObjectMapper().readTree(CALLBACK).path("obj");
+            return tools.jackson.databind.json.JsonMapper.builder().build().readTree(CALLBACK).path("obj");
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

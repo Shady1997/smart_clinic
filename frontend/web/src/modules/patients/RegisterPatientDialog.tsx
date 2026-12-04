@@ -18,7 +18,7 @@ const schema = z.object({
   fullName: z.string().trim().min(2).max(120),
   nationalId: z.string().max(32).optional(),
   phone,
-  email: z.string().email().optional().or(z.literal('')),
+  email: z.email().optional().or(z.literal('')),
   dateOfBirth: z.string().optional(),
   gender: z.enum(['MALE', 'FEMALE', 'UNSPECIFIED']).optional(),
   city: z.string().max(80).optional(),
@@ -87,13 +87,13 @@ export function RegisterPatientDialog({ open, onClose, onCreated, onOpenExisting
             </Alert>
           )}
           <TextField label={t('patients.fullName')} autoFocus error={!!err.fullName} {...register('fullName')} />
-          <TextField label={`${t('patients.nationalId')} (${t('common.optional')})`} helperText={t('patients.nationalIdHint')}
-            inputProps={{ dir: 'ltr', inputMode: 'numeric', autoComplete: 'off' }} {...register('nationalId')} />
+          <TextField slotProps={{ htmlInput: { dir: 'ltr', inputMode: 'numeric', autoComplete: 'off' } }} label={`${t('patients.nationalId')} (${t('common.optional')})`} helperText={t('patients.nationalIdHint')}
+            {...register('nationalId')} />
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-            <TextField label={t('patients.phone')} type="tel" inputProps={{ dir: 'ltr' }} error={!!err.phone}
+            <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('patients.phone')} type="tel" error={!!err.phone}
               helperText={err.phone && t('auth.invalidPhone')} {...register('phone')} />
-            <TextField label={t('patients.email')} type="email" inputProps={{ dir: 'ltr' }} error={!!err.email} {...register('email')} />
-            <TextField label={t('patients.dob')} type="date" InputLabelProps={{ shrink: true }} {...register('dateOfBirth')} />
+            <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('patients.email')} type="email" error={!!err.email} {...register('email')} />
+            <TextField slotProps={{ inputLabel: { shrink: true } }} label={t('patients.dob')} type="date" {...register('dateOfBirth')} />
             <TextField select label={t('patients.gender')} defaultValue="UNSPECIFIED" {...register('gender')}>
               {(['UNSPECIFIED', 'FEMALE', 'MALE'] as const).map((g) => (
                 <MenuItem key={g} value={g}>{t(`patients.genderValue.${g}`)}</MenuItem>
@@ -102,7 +102,7 @@ export function RegisterPatientDialog({ open, onClose, onCreated, onOpenExisting
             <TextField label={t('patients.city')} {...register('city')} />
             <TextField label={t('patients.address')} {...register('addressDetails')} />
             <TextField label={t('patients.emergencyName')} {...register('emergencyContactName')} />
-            <TextField label={t('patients.emergencyPhone')} type="tel" inputProps={{ dir: 'ltr' }}
+            <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('patients.emergencyPhone')} type="tel"
               error={!!err.emergencyContactPhone} {...register('emergencyContactPhone')} />
           </Box>
         </Stack>

@@ -5,7 +5,7 @@ import com.smartclinic.audit.AuditService;
 import com.smartclinic.authorization.TenantContext;
 import com.smartclinic.common.error.BusinessException;
 import com.smartclinic.common.error.ErrorCode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;

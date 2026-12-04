@@ -54,12 +54,12 @@ export function PatientsPage() {
         </Can>
       </Box>
 
-      <TextField
+      <TextField slotProps={{ htmlInput: { 'aria-label': t('common.search') }, input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t('patients.searchPlaceholder')}
-        inputProps={{ 'aria-label': t('common.search') }}
-        InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
+       
+       
         sx={{ maxWidth: 480, mb: 2 }}
       />
 

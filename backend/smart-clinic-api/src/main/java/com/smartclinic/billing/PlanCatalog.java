@@ -1,6 +1,6 @@
 package com.smartclinic.billing;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
@@ -32,7 +32,7 @@ public class PlanCatalog {
     public PlanCatalog(ObjectMapper mapper) throws IOException {
         File f;
         try (var in = new ClassPathResource("billing/plans.json").getInputStream()) {
-            f = mapper.copy().configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).readValue(in, File.class);
+            f = mapper.readerFor(File.class).without(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(in);
         }
         f.plans().forEach(p -> plans.put(p.code(), p));
         this.vat = f.vatRates() == null ? Map.of() : f.vatRates();

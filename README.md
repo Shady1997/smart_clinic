@@ -374,7 +374,7 @@ A list of what each test covers is in [documentation/features-and-tests.md](docu
 | [documentation/security.md](documentation/security.md), [documentation/operations.md](documentation/operations.md) | Security model, backups, monitoring |
 | `documentation/adr/` | Architecture decisions |
 
-**Developing without Docker (hot reload):** this needs JDK 21, Maven 3.9+ and Node 22.
+**Developing without Docker (hot reload):** this needs JDK 25, Maven 3.9+ and Node 24 (LTS).
 1. Start only the infrastructure: `docker compose -f docker-compose.yml -f docker-compose.local-dev.yml up -d mongo mongo-init redis mailpit`.
 2. Start the backend: `cd backend/smart-clinic-api && mvn spring-boot:run -Dspring-boot.run.profiles=dev` (API on port 8080).
 3. Start the frontend: `cd frontend/web && npm install && npm run dev` (open http://localhost:5173).

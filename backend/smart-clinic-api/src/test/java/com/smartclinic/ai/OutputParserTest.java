@@ -1,6 +1,6 @@
 package com.smartclinic.ai;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.context.PatientContext;
 import com.smartclinic.ai.context.PatientContext.Source;
 import com.smartclinic.ai.context.PatientContext.SourceType;
@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OutputParserTest {
-    final ObjectMapper mapper = new ObjectMapper();
+    final ObjectMapper mapper = tools.jackson.databind.json.JsonMapper.builder().build();
     final PatientContext ctx = new PatientContext("45 years", "female", "en", false, null, List.of(
             new Source("C", SourceType.CURRENT_VISIT, "v1", "current visit", "fever"),
             new Source("S1", SourceType.ALLERGY, "h1", "Allergy: penicillin", "Allergy: penicillin")));

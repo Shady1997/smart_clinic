@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { useState } from 'react';
 import { Link as RouterLink, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -75,7 +76,7 @@ export function AppLayout() {
           }}
         >
           <ListItemIcon sx={{ minWidth: 38 }}>{i.icon}</ListItemIcon>
-          <ListItemText primary={i.label} primaryTypographyProps={{ fontWeight: 500 }} />
+          <ListItemText slotProps={{ primary: { sx: { fontWeight: 500 } } }} primary={i.label} />
         </ListItemButton>
       ))}
     </List>
@@ -90,7 +91,7 @@ export function AppLayout() {
             {nav}
           </Box>
         ) : (
-          <Drawer open={open} onClose={() => setOpen(false)} PaperProps={{ sx: { width: SIDEBAR } }}>{nav}</Drawer>
+          <Drawer open={open} onClose={() => setOpen(false)} slotProps={{ paper: { sx: { width: SIDEBAR } } }}>{nav}</Drawer>
         )}
         <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 5 }, py: { xs: 3, md: 4 } }}>
           <Box sx={{ maxWidth: 1180 }}>

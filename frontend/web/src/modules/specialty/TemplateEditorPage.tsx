@@ -7,7 +7,7 @@ import {
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
-import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import DeleteOutline from '@mui/icons-material/DeleteOutlineOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/services/api';
@@ -92,7 +92,7 @@ export function TemplateEditorPage() {
             <CardContent>
               <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
                 <TextField label={t('templates.nameEn')} value={tpl.name.en ?? ''} disabled={!editable} onChange={(e) => setTpl({ ...tpl, name: { ...tpl.name, en: e.target.value } })} />
-                <TextField label={t('templates.nameAr')} value={tpl.name.ar ?? ''} disabled={!editable} inputProps={{ dir: 'rtl' }} onChange={(e) => setTpl({ ...tpl, name: { ...tpl.name, ar: e.target.value } })} />
+                <TextField slotProps={{ htmlInput: { dir: 'rtl' } }} label={t('templates.nameAr')} value={tpl.name.ar ?? ''} disabled={!editable} onChange={(e) => setTpl({ ...tpl, name: { ...tpl.name, ar: e.target.value } })} />
                 <TextField label={t('templates.aiGuidance')} helperText={t('templates.aiGuidanceHint')} value={tpl.aiGuidance ?? ''} disabled={!editable}
                   multiline minRows={2} sx={{ gridColumn: { md: 'span 2' } }} onChange={(e) => setTpl({ ...tpl, aiGuidance: e.target.value })} />
               </Box>
@@ -104,7 +104,7 @@ export function TemplateEditorPage() {
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 2, flexWrap: 'wrap', '& > .MuiTextField-root': { flex: '1 1 220px' } }}>
                   <TextField size="small" fullWidth={false} label={t('templates.sectionEn')} value={s.title.en ?? ''} disabled={!editable}
                     onChange={(e) => setSection(si, { ...s, title: { ...s.title, en: e.target.value }, key: s.key || camel(e.target.value) })} />
-                  <TextField size="small" fullWidth={false} label={t('templates.sectionAr')} value={s.title.ar ?? ''} disabled={!editable} inputProps={{ dir: 'rtl' }}
+                  <TextField slotProps={{ htmlInput: { dir: 'rtl' } }} size="small" fullWidth={false} label={t('templates.sectionAr')} value={s.title.ar ?? ''} disabled={!editable}
                     onChange={(e) => setSection(si, { ...s, title: { ...s.title, ar: e.target.value } })} />
                   {editable && <>
                     <IconButton aria-label={t('templates.moveUp')} onClick={() => setTpl({ ...tpl, sections: move(tpl.sections, si, -1) })}><ArrowUpward /></IconButton>
@@ -146,14 +146,14 @@ function FieldEditor({ f, editable, onChange, onMove, onRemove }: {
         <TextField size="small" label={t('templates.labelEn')} value={f.label.en ?? ''} disabled={!editable}
           onChange={(e) => onChange({ ...f, label: { ...f.label, en: e.target.value }, key: f.key || '' })}
           onBlur={() => { if (!f.key && f.label.en) onChange({ ...f, key: camel(f.label.en) }); }} />
-        <TextField size="small" label={t('templates.labelAr')} value={f.label.ar ?? ''} disabled={!editable} inputProps={{ dir: 'rtl' }}
+        <TextField slotProps={{ htmlInput: { dir: 'rtl' } }} size="small" label={t('templates.labelAr')} value={f.label.ar ?? ''} disabled={!editable}
           onChange={(e) => onChange({ ...f, label: { ...f.label, ar: e.target.value } })} />
         <TextField size="small" select label={t('templates.type')} value={f.type} disabled={!editable}
           onChange={(e) => onChange({ ...f, type: e.target.value as TemplateField['type'], ...(e.target.value === 'SCALE' && f.min == null ? { min: 0, max: 10 } : {}) })}>
           {FIELD_TYPES.map((x) => <MenuItem key={x} value={x}>{t(`templates.types.${x}`)}</MenuItem>)}
         </TextField>
         <Tooltip title={t('templates.keyHint')}>
-          <TextField size="small" label={t('templates.key')} value={f.key} disabled={!editable} inputProps={{ dir: 'ltr' }}
+          <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} size="small" label={t('templates.key')} value={f.key} disabled={!editable}
             onChange={(e) => onChange({ ...f, key: e.target.value.replace(/[^a-zA-Z0-9_]/g, '') })} />
         </Tooltip>
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
@@ -170,7 +170,7 @@ function FieldEditor({ f, editable, onChange, onMove, onRemove }: {
         <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
           <TextField size="small" type="number" label={t('templates.min')} value={f.min ?? ''} disabled={!editable} onChange={(e) => onChange({ ...f, min: num(e.target.value) })} sx={{ width: 110 }} />
           <TextField size="small" type="number" label={t('templates.max')} value={f.max ?? ''} disabled={!editable} onChange={(e) => onChange({ ...f, max: num(e.target.value) })} sx={{ width: 110 }} />
-          {f.type === 'NUMBER' && <TextField size="small" label={t('templates.unit')} value={f.unit ?? ''} disabled={!editable} inputProps={{ dir: 'ltr' }}
+          {f.type === 'NUMBER' && <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} size="small" label={t('templates.unit')} value={f.unit ?? ''} disabled={!editable}
             onChange={(e) => onChange({ ...f, unit: e.target.value || undefined })} sx={{ width: 110 }} />}
         </Box>
       )}
@@ -180,9 +180,9 @@ function FieldEditor({ f, editable, onChange, onMove, onRemove }: {
             <Box key={oi} sx={{ display: 'flex', gap: 1 }}>
               <TextField size="small" label={t('templates.optionEn')} value={o.label.en ?? ''} disabled={!editable}
                 onChange={(e) => onChange({ ...f, options: f.options.map((x, j) => (j === oi ? { value: x.value || camel(e.target.value), label: { ...x.label, en: e.target.value } } : x)) })} />
-              <TextField size="small" label={t('templates.optionAr')} value={o.label.ar ?? ''} disabled={!editable} inputProps={{ dir: 'rtl' }}
+              <TextField slotProps={{ htmlInput: { dir: 'rtl' } }} size="small" label={t('templates.optionAr')} value={o.label.ar ?? ''} disabled={!editable}
                 onChange={(e) => onChange({ ...f, options: f.options.map((x, j) => (j === oi ? { ...x, label: { ...x.label, ar: e.target.value } } : x)) })} />
-              <TextField size="small" label={t('templates.optionValue')} value={o.value} disabled={!editable} inputProps={{ dir: 'ltr' }} sx={{ width: 140 }}
+              <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} size="small" label={t('templates.optionValue')} value={o.value} disabled={!editable} sx={{ width: 140 }}
                 onChange={(e) => onChange({ ...f, options: f.options.map((x, j) => (j === oi ? { ...x, value: e.target.value } : x)) })} />
               {editable && <IconButton size="small" aria-label={t('visits.remove')} onClick={() => onChange({ ...f, options: f.options.filter((_, j) => j !== oi) })}><DeleteOutline fontSize="small" /></IconButton>}
             </Box>

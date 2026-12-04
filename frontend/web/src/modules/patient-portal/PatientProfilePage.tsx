@@ -61,14 +61,14 @@ export function PatientProfilePage() {
         <Box component="fieldset" disabled={deletionPending} sx={{ border: 0, p: 0, m: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <TextField label={t('patients.fullName')} {...register('fullName', { required: true })} />
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-          <TextField label={t('patients.phone')} type="tel" inputProps={{ dir: 'ltr' }} {...register('phone')} />
+          <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('patients.phone')} type="tel" {...register('phone')} />
           <TextField label={t('patients.city')} {...register('city')} />
-          <TextField label={t('patients.dob')} type="date" InputLabelProps={{ shrink: true }} {...register('dateOfBirth')} />
+          <TextField slotProps={{ inputLabel: { shrink: true } }} label={t('patients.dob')} type="date" {...register('dateOfBirth')} />
           <TextField select label={t('patients.gender')} defaultValue="UNSPECIFIED" {...register('gender')}>
             {(['UNSPECIFIED', 'FEMALE', 'MALE'] as const).map((g) => <MenuItem key={g} value={g}>{t(`patients.genderValue.${g}`)}</MenuItem>)}
           </TextField>
           <TextField label={t('patients.emergencyName')} {...register('emergencyContactName')} />
-          <TextField label={t('patients.emergencyPhone')} type="tel" inputProps={{ dir: 'ltr' }} {...register('emergencyContactPhone')} />
+          <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('patients.emergencyPhone')} type="tel" {...register('emergencyContactPhone')} />
         </Box>
         <Box><Button type="submit" variant="contained" disabled={formState.isSubmitting || deletionPending}>{t('common.save')}</Button></Box>
         </Box>

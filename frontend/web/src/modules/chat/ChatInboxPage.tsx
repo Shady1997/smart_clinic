@@ -116,8 +116,8 @@ function DoctorHeader({ session: s, onBack, onChanged }: { session: ChatSession;
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <ErrorAlert error={close.error} />
-            <TextField label={t('chat.summaryLabel')} helperText={t('chat.summaryHint')} value={summary} onChange={(e) => setSummary(e.target.value)}
-              multiline minRows={3} inputProps={{ dir: 'auto' }} />
+            <TextField slotProps={{ htmlInput: { dir: 'auto' } }} label={t('chat.summaryLabel')} helperText={t('chat.summaryHint')} value={summary} onChange={(e) => setSummary(e.target.value)}
+              multiline minRows={3} />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -165,12 +165,12 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
             <FormControlLabel label={t('chat.offer')} control={<Switch checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />} />
             <FormControlLabel label={t('chat.acceptingNow')} disabled={!s.enabled}
               control={<Switch checked={s.acceptingNow} onChange={(e) => setS({ ...s, acceptingNow: e.target.checked })} />} />
-            <TextField label={t('chat.price', { currency })} value={price} onChange={(e) => setPrice(e.target.value)}
-              error={!Number.isFinite(priceMinor)} inputProps={{ inputMode: 'decimal', dir: 'ltr' }} helperText={t('chat.priceHint')} />
+            <TextField slotProps={{ htmlInput: { inputMode: 'decimal', dir: 'ltr' } }} label={t('chat.price', { currency })} value={price} onChange={(e) => setPrice(e.target.value)}
+              error={!Number.isFinite(priceMinor)} helperText={t('chat.priceHint')} />
             <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: '1fr 1fr' }}>
-              <TextField type="number" label={t('chat.duration')} value={s.maxDurationHours} inputProps={{ min: 1, max: 168 }}
+              <TextField slotProps={{ htmlInput: { min: 1, max: 168 } }} type="number" label={t('chat.duration')} value={s.maxDurationHours}
                 onChange={(e) => setS({ ...s, maxDurationHours: Number(e.target.value) })} />
-              <TextField type="number" label={t('chat.replyTime')} value={s.expectedReplyMinutes} inputProps={{ min: 5, max: 2880 }}
+              <TextField slotProps={{ htmlInput: { min: 5, max: 2880 } }} type="number" label={t('chat.replyTime')} value={s.expectedReplyMinutes}
                 onChange={(e) => setS({ ...s, expectedReplyMinutes: Number(e.target.value) })} />
             </Box>
             <Typography variant="body2" color="text.secondary">{t('chat.refundRule')}</Typography>

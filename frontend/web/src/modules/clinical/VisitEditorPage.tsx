@@ -5,7 +5,7 @@ import {
   DialogContent, DialogContentText, DialogTitle, IconButton, InputAdornment, MenuItem, Snackbar, Stack, TextField, Typography,
 } from '@mui/material';
 import ArrowBack from '@mui/icons-material/ArrowBack';
-import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import DeleteOutline from '@mui/icons-material/DeleteOutlineOutlined';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -181,9 +181,9 @@ export function VisitEditorPage() {
         <Section title={t('visits.sectionVitals')}>
           <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, 1fr)' } }}>
             {VITALS.map((f) => editing ? (
-              <TextField key={f.key} type="number" label={t(`visits.vital.${f.key}`)} value={content.vitals[f.key] ?? ''}
-                inputProps={{ min: f.min, max: f.max, step: f.step ?? 1, dir: 'ltr' }}
-                InputProps={{ endAdornment: <InputAdornment position="end"><bdi dir="ltr">{f.unit}</bdi></InputAdornment> }}
+              <TextField slotProps={{ htmlInput: { min: f.min, max: f.max, step: f.step ?? 1, dir: 'ltr' }, input: { endAdornment: <InputAdornment position="end"><bdi dir="ltr">{f.unit}</bdi></InputAdornment> } }} key={f.key} type="number" label={t(`visits.vital.${f.key}`)} value={content.vitals[f.key] ?? ''}
+               
+               
                 onChange={(e) => set('vitals', { ...content.vitals, [f.key]: e.target.value === '' ? undefined : Number(e.target.value) })} />
             ) : (
               <Box key={f.key}>
@@ -223,7 +223,7 @@ export function VisitEditorPage() {
           {editing ? (
             <Stack spacing={2}>
               <TextField multiline minRows={3} label={t('visits.plan')} value={content.plan ?? ''} onChange={(e) => set('plan', e.target.value)} />
-              <TextField type="date" label={t('visits.followUp')} value={content.followUpDate ?? ''} InputLabelProps={{ shrink: true }}
+              <TextField slotProps={{ inputLabel: { shrink: true } }} type="date" label={t('visits.followUp')} value={content.followUpDate ?? ''}
                 onChange={(e) => set('followUpDate', e.target.value || undefined)} sx={{ maxWidth: 240 }} />
             </Stack>
           ) : (
@@ -402,7 +402,7 @@ function DiagnosesEditor({ value, editing, onChange }: { value: Diagnosis[]; edi
     <Stack spacing={1.5}>
       {value.map((d, i) => (
         <Box key={i} sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr', md: '0.8fr 2.4fr 1fr 1.2fr auto' }, alignItems: 'center' }}>
-          <TextField label={t('visits.icd')} value={d.code ?? ''} inputProps={{ dir: 'ltr', style: { textTransform: 'uppercase' } }}
+          <TextField slotProps={{ htmlInput: { dir: 'ltr', style: { textTransform: 'uppercase' } } }} label={t('visits.icd')} value={d.code ?? ''}
             onChange={(e) => upd(i, { code: e.target.value.toUpperCase() })} placeholder="J06.9" />
           <TextField label={t('visits.diagnosisDescription')} value={d.description} onChange={(e) => upd(i, { description: e.target.value })} />
           <TextField select label={t('visits.kindLabel')} value={d.kind} onChange={(e) => upd(i, { kind: e.target.value as Diagnosis['kind'] })}>

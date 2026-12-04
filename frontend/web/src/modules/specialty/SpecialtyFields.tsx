@@ -78,15 +78,15 @@ function EditField({ f, value, lang, error, onChange, requiredHint }: {
   const sx = wide ? { gridColumn: { md: 'span 2' } } : undefined;
   switch (f.type) {
     case 'TEXT': case 'TEXTAREA':
-      return <TextField sx={sx} label={label} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} error={!!error} helperText={help}
-        multiline={f.type === 'TEXTAREA'} minRows={f.type === 'TEXTAREA' ? 2 : undefined} inputProps={{ dir: 'auto' }} />;
+      return <TextField slotProps={{ htmlInput: { dir: 'auto' } }} sx={sx} label={label} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} error={!!error} helperText={help}
+        multiline={f.type === 'TEXTAREA'} minRows={f.type === 'TEXTAREA' ? 2 : undefined} />;
     case 'NUMBER':
-      return <TextField sx={sx} type="number" label={label} value={value ?? ''} error={!!error} helperText={help}
+      return <TextField slotProps={{ htmlInput: { min: f.min, max: f.max, step: f.step ?? 'any', dir: 'ltr' }, input: f.unit ? { endAdornment: <InputAdornment position="end">{f.unit}</InputAdornment> } : undefined }} sx={sx} type="number" label={label} value={value ?? ''} error={!!error} helperText={help}
         onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
-        inputProps={{ min: f.min, max: f.max, step: f.step ?? 'any', dir: 'ltr' }}
-        InputProps={f.unit ? { endAdornment: <InputAdornment position="end">{f.unit}</InputAdornment> } : undefined} />;
+       
+        />;
     case 'DATE':
-      return <TextField sx={sx} type="date" label={label} value={(value as string) ?? ''} InputLabelProps={{ shrink: true }} error={!!error} helperText={help}
+      return <TextField slotProps={{ inputLabel: { shrink: true } }} sx={sx} type="date" label={label} value={(value as string) ?? ''} error={!!error} helperText={help}
         onChange={(e) => onChange(e.target.value || undefined)} />;
     case 'SELECT':
       return (

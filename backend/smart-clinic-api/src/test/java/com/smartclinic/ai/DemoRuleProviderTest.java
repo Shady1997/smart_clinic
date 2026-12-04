@@ -1,6 +1,6 @@
 package com.smartclinic.ai;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.context.PatientContext;
 import com.smartclinic.ai.context.PatientContext.Source;
 import com.smartclinic.ai.context.PatientContext.SourceType;
@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** The demo assistant's output passes the same parser and citation checks as a real model's. */
 class DemoRuleProviderTest {
-    final ObjectMapper mapper = new ObjectMapper();
+    final ObjectMapper mapper = tools.jackson.databind.json.JsonMapper.builder().build();
     final DemoRuleProvider demo = new DemoRuleProvider(mapper, null);
 
     PatientContext ctx(String current, String language, Source... extra) {

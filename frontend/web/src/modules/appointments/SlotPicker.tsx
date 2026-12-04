@@ -23,7 +23,7 @@ export function SlotPicker({ queryKey, load, zone, date, onDate, value, onChange
         <IconButton aria-label={t('appointments.prevDay')} onClick={() => onDate(addDays(date, -1))} disabled={!!minDate && date <= minDate}>
           <ChevronLeft sx={flip} />
         </IconButton>
-        <TextField type="date" fullWidth={false} value={date} onChange={(e) => e.target.value && onDate(e.target.value)} inputProps={{ min: minDate }} sx={{ maxWidth: 200 }} />
+        <TextField slotProps={{ htmlInput: { min: minDate } }} type="date" fullWidth={false} value={date} onChange={(e) => e.target.value && onDate(e.target.value)} sx={{ maxWidth: 200 }} />
         <IconButton aria-label={t('appointments.nextDay')} onClick={() => onDate(addDays(date, 1))}><ChevronRight sx={flip} /></IconButton>
         <Typography color="text.secondary">{dateIn(`${date}T12:00:00Z`, 'UTC', i18n.language)}</Typography>
       </Box>

@@ -1,6 +1,6 @@
 package com.smartclinic.ai;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.provider.AiModelProvider;
 import com.smartclinic.ai.provider.OpenAiExternalProvider;
 import com.smartclinic.ai.provider.PromptSpec;
@@ -54,7 +54,7 @@ class ExternalProviderConfigTest {
             String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
             var ai = new AppProperties.Ai(null, external("openai", "", base), false, Duration.ofSeconds(10), 60);
             var props = new AppProperties(null, null, null, null, null, null, null, null, null, null, null, ai, null, null, null);
-            var provider = new OpenAiExternalProvider(props, new ObjectMapper());
+            var provider = new OpenAiExternalProvider(props, tools.jackson.databind.json.JsonMapper.builder().build());
 
             var result = provider.complete(new PromptSpec("t", 1, "system text", "user text"), AiTask.HISTORY_SUMMARY, null);
 

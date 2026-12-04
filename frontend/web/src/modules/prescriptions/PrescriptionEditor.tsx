@@ -4,7 +4,7 @@ import {
   Autocomplete, Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
   IconButton, Menu, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
-import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import DeleteOutline from '@mui/icons-material/DeleteOutlineOutlined';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -97,18 +97,18 @@ function DraftEditor({ rx, onChanged }: { rx: Prescription; onChanged: () => voi
                 <IconButton aria-label={t('visits.remove')} onClick={() => setRows(rows.filter((_, j) => j !== i))}><DeleteOutline /></IconButton>
               </Box>
               <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 1fr 1.3fr 1fr' } }}>
-                <TextField label={t('rx.dose')} placeholder={t('rx.dosePh')} value={r.dose} inputProps={{ dir: 'auto' }} onChange={(e) => set(i, { dose: e.target.value })} required />
+                <TextField slotProps={{ htmlInput: { dir: 'auto' } }} label={t('rx.dose')} placeholder={t('rx.dosePh')} value={r.dose} onChange={(e) => set(i, { dose: e.target.value })} required />
                 <Autocomplete freeSolo options={ROUTES} value={r.route ?? ''}
                   onInputChange={(_, v) => set(i, { route: fromLabel(v, ROUTES, (o) => t(`rx.route.${o}`, { defaultValue: o })) })}
                   getOptionLabel={(o) => t(`rx.route.${o}`, { defaultValue: o })}
-                  renderInput={(p) => <TextField {...p} label={t('rx.routeLabel')} required inputProps={{ ...p.inputProps, dir: 'auto' }} />} />
+                  renderInput={(p) => <TextField {...p} slotProps={{ ...p.slotProps, htmlInput: { ...p.slotProps.htmlInput, dir: 'auto' } }} label={t('rx.routeLabel')} required />} />
                 <Autocomplete freeSolo options={FREQUENCIES} value={r.frequency ?? ''}
                   onInputChange={(_, v) => set(i, { frequency: fromLabel(v, FREQUENCIES, (o) => t(`rx.freq.${o}`, { defaultValue: o })) })}
                   getOptionLabel={(o) => t(`rx.freq.${o}`, { defaultValue: o })}
-                  renderInput={(p) => <TextField {...p} label={t('rx.frequency')} required inputProps={{ ...p.inputProps, dir: 'auto' }} />} />
-                <TextField label={t('rx.duration')} placeholder={t('rx.durationPh')} value={r.duration} inputProps={{ dir: 'auto' }} onChange={(e) => set(i, { duration: e.target.value })} required />
-                <TextField label={t('rx.quantity')} value={r.quantity} inputProps={{ dir: 'auto' }} onChange={(e) => set(i, { quantity: e.target.value })} />
-                <TextField label={t('rx.instructions')} placeholder={t('rx.instructionsPh')} value={r.instructions} inputProps={{ dir: 'auto' }}
+                  renderInput={(p) => <TextField {...p} slotProps={{ ...p.slotProps, htmlInput: { ...p.slotProps.htmlInput, dir: 'auto' } }} label={t('rx.frequency')} required />} />
+                <TextField slotProps={{ htmlInput: { dir: 'auto' } }} label={t('rx.duration')} placeholder={t('rx.durationPh')} value={r.duration} onChange={(e) => set(i, { duration: e.target.value })} required />
+                <TextField slotProps={{ htmlInput: { dir: 'auto' } }} label={t('rx.quantity')} value={r.quantity} onChange={(e) => set(i, { quantity: e.target.value })} />
+                <TextField slotProps={{ htmlInput: { dir: 'auto' } }} label={t('rx.instructions')} placeholder={t('rx.instructionsPh')} value={r.instructions}
                   onChange={(e) => set(i, { instructions: e.target.value })} sx={{ gridColumn: { md: 'span 2' } }} />
                 <FormControlLabel label={t('rx.asNeeded')} control={<Checkbox checked={r.asNeeded} onChange={(e) => set(i, { asNeeded: e.target.checked })} />} />
               </Box>
@@ -118,7 +118,7 @@ function DraftEditor({ rx, onChanged }: { rx: Prescription; onChanged: () => voi
             key: crypto.randomUUID(), label: m ? m.brandName : '', medicationId: m?.id, verified: !!m, controlled: m?.controlled,
             ingredientsText: m?.ingredients.map((x) => x.name).join(' + '), route: m?.defaultRoute ?? '', dose: '', frequency: '', duration: '', asNeeded: false,
           }])} onFreeText={(name) => setRows([...rows, { key: crypto.randomUUID(), label: name, displayName: name, verified: false, dose: '', route: '', frequency: '', duration: '', asNeeded: false }])} />
-          <TextField label={t('rx.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} multiline minRows={2} inputProps={{ dir: 'auto' }} />
+          <TextField slotProps={{ htmlInput: { dir: 'auto' } }} label={t('rx.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} multiline minRows={2} />
 
           <Typography variant="h4" component="h4">{t('rx.safetyTitle')}</Typography>
           {dirty && <Typography variant="body2" color="text.secondary">{t('rx.saveToRecheck')}</Typography>}

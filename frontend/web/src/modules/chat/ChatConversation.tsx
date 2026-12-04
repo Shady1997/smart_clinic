@@ -98,8 +98,8 @@ export function ChatConversation({ sessionId, as, header }: Props) {
             </Tooltip>
             <input ref={fileInput} type="file" hidden accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) attach.mutate(f); e.target.value = ''; }} />
-            <TextField multiline maxRows={5} placeholder={t('chat.placeholder')} value={text} onChange={(e) => setText(e.target.value)}
-              inputProps={{ dir: 'auto', maxLength: 4000 }}
+            <TextField slotProps={{ htmlInput: { dir: 'auto', maxLength: 4000 } }} multiline maxRows={5} placeholder={t('chat.placeholder')} value={text} onChange={(e) => setText(e.target.value)}
+             
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim()) send.mutate(); } }} />
             <IconButton type="submit" color="primary" disabled={!text.trim() || send.isPending} aria-label={t('chat.send')}>
               <SendRounded sx={{ transform: i18n.dir() === 'rtl' ? 'scaleX(-1)' : undefined }} />

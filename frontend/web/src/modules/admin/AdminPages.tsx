@@ -78,8 +78,8 @@ export function AdminOrganizationsPage() {
       <Typography variant="h2" component="h1" sx={{ mb: 2 }}>{t('admin.nav.organizations')}</Typography>
       <Box sx={{ display: 'flex', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
         <TextField size="small" placeholder={t('admin.searchOrgs')} value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} sx={{ maxWidth: 320 }} fullWidth={false} />
-        <TextField size="small" select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} sx={{ minWidth: 180 }} fullWidth={false}
-          SelectProps={{ displayEmpty: true }}>
+        <TextField slotProps={{ select: { displayEmpty: true } }} size="small" select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} sx={{ minWidth: 180 }} fullWidth={false}
+         >
           <MenuItem value="">{t('admin.allStatuses')}</MenuItem>
           {['ACTIVE', 'SUSPENDED', 'PENDING_VERIFICATION', 'CANCELLED'].map((s) => <MenuItem key={s} value={s}>{t(`admin.orgStatus.${s}`)}</MenuItem>)}
         </TextField>
@@ -207,12 +207,12 @@ function ActionDialog({ orgId, action, onClose, onDone }: { orgId: string; actio
         <Stack spacing={2} sx={{ pt: 1 }}>
           {action === 'suspend' && <Alert severity="warning">{t('admin.suspendNote')}</Alert>}
           <ErrorAlert error={m.error} />
-          {action === 'extend' && <TextField type="number" label={t('admin.days')} value={days} onChange={(e) => setDays(Number(e.target.value))} inputProps={{ min: 1, max: 90 }} />}
+          {action === 'extend' && <TextField slotProps={{ htmlInput: { min: 1, max: 90 } }} type="number" label={t('admin.days')} value={days} onChange={(e) => setDays(Number(e.target.value))} />}
           {action === 'grant' && <>
             <TextField select label={t('admin.plan')} value={plan} onChange={(e) => setPlan(e.target.value)}>
               {['SOLO', 'CLINIC', 'GROUP'].map((p) => <MenuItem key={p} value={p}>{p}</MenuItem>)}
             </TextField>
-            <TextField type="date" label={t('admin.until')} value={until} onChange={(e) => setUntil(e.target.value)} InputLabelProps={{ shrink: true }} />
+            <TextField slotProps={{ inputLabel: { shrink: true } }} type="date" label={t('admin.until')} value={until} onChange={(e) => setUntil(e.target.value)} />
           </>}
           <TextField label={t('admin.reason')} helperText={t('admin.reasonHint')} value={reason} onChange={(e) => setReason(e.target.value)} multiline minRows={2} />
         </Stack>
@@ -384,7 +384,7 @@ export function AdminDrugDataPage() {
               <ToggleButton value="medications">{t('admin.products')}</ToggleButton>
               <ToggleButton value="interactions">{t('admin.interactions')}</ToggleButton>
             </ToggleButtonGroup>
-            {kind === 'medications' && <TextField label={t('admin.country')} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} inputProps={{ maxLength: 2 }} />}
+            {kind === 'medications' && <TextField slotProps={{ htmlInput: { maxLength: 2 } }} label={t('admin.country')} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} />}
             <TextField label={t('admin.source')} placeholder="EDA register 2026-11" value={source} onChange={(e) => setSource(e.target.value)} />
             <TextField label={t('admin.version')} value={version} onChange={(e) => setVersion(e.target.value)} />
             <Button variant="outlined" component="label">{file ? file.name : t('admin.chooseCsv')}<input hidden type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Button>

@@ -1,6 +1,6 @@
 package com.smartclinic.followup;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -9,7 +9,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class FollowUpRulesTest {
-    final FollowUpAnswerer answerer = new FollowUpAnswerer(List.of(), new ObjectMapper());
+    final FollowUpAnswerer answerer = new FollowUpAnswerer(List.of(), tools.jackson.databind.json.JsonMapper.builder().build());
 
     @Test
     void answersMustBeCoveredAndCiteRealInstructions() {

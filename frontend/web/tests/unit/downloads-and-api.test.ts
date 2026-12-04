@@ -22,7 +22,11 @@ describe('saveFile', () => {
     return create;
   }
   function setTouch(touch: boolean) {
-    vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: touch && q.includes('coarse') } as MediaQueryList));
+    // jsdom has no matchMedia: provide one that reports a touch screen (phone) or a mouse (desktop).
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true, writable: true,
+      value: vi.fn((q: string) => ({ matches: touch && q.includes('coarse') } as MediaQueryList)),
+    });
   }
 
   it('desktop: downloads through a hidden link as a binary file (so the browser saves instead of displaying it)', async () => {

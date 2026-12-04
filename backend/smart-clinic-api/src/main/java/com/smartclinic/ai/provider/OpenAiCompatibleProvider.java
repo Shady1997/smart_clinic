@@ -1,7 +1,8 @@
 package com.smartclinic.ai.provider;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartclinic.common.Json;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.AiTask;
 import com.smartclinic.ai.context.PatientContext;
 import com.smartclinic.config.AppProperties;
@@ -59,7 +60,7 @@ public class OpenAiCompatibleProvider implements AiModelProvider {
             HttpResponse<String> res = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() / 100 != 2) throw new ProviderUnavailableException(what + " returned " + res.statusCode(), null);
             JsonNode n = mapper.readTree(res.body());
-            return new Completion(n.path("choices").path(0).path("message").path("content").asText(""), n.path("model").asText(model),
+            return new Completion(Json.text(n.path("choices").path(0).path("message").path("content"), ""), Json.text(n.path("model"), model),
                     n.path("usage").path("prompt_tokens").asInt(), n.path("usage").path("completion_tokens").asInt());
         } catch (ProviderUnavailableException e) {
             throw e;

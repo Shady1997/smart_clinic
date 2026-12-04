@@ -1,7 +1,8 @@
 package com.smartclinic.ai.provider;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartclinic.common.Json;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.AiTask;
 import com.smartclinic.ai.context.PatientContext;
 
@@ -34,29 +35,29 @@ public final class OutputParser {
         Set<String> unknown = new TreeSet<>();
         List<Item> items = new ArrayList<>();
         List<String> gaps = new ArrayList<>();
-        root.path("gaps").forEach(g -> { if (g.isTextual() && !g.asText().isBlank() && gaps.size() < 5) gaps.add(limit(g.asText(), 300)); });
+        root.path("gaps").forEach(g -> { if (Json.isText(g) && !Json.text(g).isBlank() && gaps.size() < 5) gaps.add(limit(Json.text(g), 300)); });
 
         switch (task) {
             case HISTORY_SUMMARY -> {
-                if (!root.path("summary").isTextual()) throw new InvalidOutputException("missing summary");
-                String summary = limit(root.path("summary").asText(), 3000);
+                if (!Json.isText(root.path("summary"))) throw new InvalidOutputException("missing summary");
+                String summary = limit(Json.text(root.path("summary")), 3000);
                 collectCitations(summary, valid, unknown);
                 for (JsonNode p : root.path("keyPoints")) {
-                    if (items.size() >= 10 || !p.path("text").isTextual()) continue;
-                    var src = sources(p.path("sources"), p.path("text").asText(), valid, unknown);
-                    items.add(new Item("POINT", limit(p.path("text").asText(), 400), null, null, null, src, src.isEmpty()));
+                    if (items.size() >= 10 || !Json.isText(p.path("text"))) continue;
+                    var src = sources(p.path("sources"), Json.text(p.path("text")), valid, unknown);
+                    items.add(new Item("POINT", limit(Json.text(p.path("text")), 400), null, null, null, src, src.isEmpty()));
                 }
                 return new Parsed(summary, items, gaps, new ArrayList<>(unknown));
             }
             case EXAM_SUGGESTIONS -> {
                 for (JsonNode s : root.path("suggestions")) {
                     if (items.size() >= 8) break;
-                    String name = s.path("testName").asText("").trim();
+                    String name = Json.text(s.path("testName"), "").trim();
                     if (name.isEmpty()) continue;
-                    String cat = s.path("category").asText("OTHER").toUpperCase(Locale.ROOT);
+                    String cat = Json.text(s.path("category"), "OTHER").toUpperCase(Locale.ROOT);
                     if (!CATEGORIES.contains(cat)) cat = "OTHER";
-                    String pr = "URGENT".equalsIgnoreCase(s.path("priority").asText()) ? "URGENT" : "ROUTINE";
-                    String why = limit(s.path("rationale").asText(""), 500);
+                    String pr = "URGENT".equalsIgnoreCase(Json.text(s.path("priority"))) ? "URGENT" : "ROUTINE";
+                    String why = limit(Json.text(s.path("rationale"), ""), 500);
                     var src = sources(s.path("sources"), why, valid, unknown);
                     items.add(new Item("EXAM", limit(name, 200), cat, pr, why, src, src.isEmpty()));
                 }
@@ -64,9 +65,9 @@ public final class OutputParser {
             case MEDICATION_SUGGESTIONS -> {
                 for (JsonNode s : root.path("suggestions")) {
                     if (items.size() >= 5) break;
-                    String name = s.path("genericName").asText("").trim().toLowerCase(Locale.ROOT);
+                    String name = Json.text(s.path("genericName"), "").trim().toLowerCase(Locale.ROOT);
                     if (name.isEmpty() || name.length() > 80) continue;
-                    String why = limit(s.path("rationale").asText(""), 500);
+                    String why = limit(Json.text(s.path("rationale"), ""), 500);
                     var src = sources(s.path("sources"), why, valid, unknown);
                     items.add(new Item("MEDICATION", name, null, null, why, src, src.isEmpty()));
                 }
@@ -93,7 +94,7 @@ public final class OutputParser {
 
     private static List<String> sources(JsonNode arr, String text, Set<String> valid, Set<String> unknown) {
         LinkedHashSet<String> out = new LinkedHashSet<>();
-        arr.forEach(x -> { String r = x.asText(""); if (valid.contains(r)) out.add(r); else if (!r.isBlank()) unknown.add(r); });
+        arr.forEach(x -> { String r = Json.text(x, ""); if (valid.contains(r)) out.add(r); else if (!r.isBlank()) unknown.add(r); });
         collectCitations(text, valid, unknown).forEach(out::add);
         return new ArrayList<>(out);
     }

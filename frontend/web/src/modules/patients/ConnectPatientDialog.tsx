@@ -72,10 +72,10 @@ export function ConnectPatientDialog({ open, onClose, onConnected, onOpenExistin
               <Button size="small" variant="outlined" color="inherit" onClick={() => submit(true)}>{t('connect.connectAnyway')}</Button>
             </Alert>
           )}
-          <TextField
+          <TextField slotProps={{ htmlInput: { dir: 'ltr', autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false,
+              style: { letterSpacing: '0.25em', fontSize: '1.3rem', fontFamily: 'monospace' } } }}
             label={t('connect.code')} value={code} onChange={(e) => setCode(formatCode(e.target.value))} autoFocus
-            inputProps={{ dir: 'ltr', autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false,
-              style: { letterSpacing: '0.25em', fontSize: '1.3rem', fontFamily: 'monospace' } }}
+           
           />
         </Stack>
       </DialogContent>

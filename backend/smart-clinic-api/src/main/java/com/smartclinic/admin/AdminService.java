@@ -18,7 +18,8 @@ import com.smartclinic.payments.domain.PaymentTransaction;
 import com.smartclinic.payments.service.GatewayRegistry;
 import com.smartclinic.tenancy.domain.Organization;
 import com.smartclinic.tenancy.domain.OrganizationStatus;
-import org.springframework.boot.actuate.health.HealthEndpoint;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.bson.Document;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
@@ -57,18 +58,18 @@ public class AdminService {
     private final SubscriptionService subscriptions;
     private final PlanCatalog catalog;
     private final AuditService audit;
-    private final HealthEndpoint health;
+    private final StringRedisTemplate redis;
     private final List<AiModelProvider> aiProviders;
     private final GatewayRegistry gateways;
     private final AppProperties props;
 
-    public AdminService(MongoTemplate mongo, SubscriptionService subscriptions, PlanCatalog catalog, AuditService audit, HealthEndpoint health,
+    public AdminService(MongoTemplate mongo, SubscriptionService subscriptions, PlanCatalog catalog, AuditService audit, StringRedisTemplate redis,
                         List<AiModelProvider> aiProviders, GatewayRegistry gateways, AppProperties props) {
         this.mongo = mongo;
         this.subscriptions = subscriptions;
         this.catalog = catalog;
         this.audit = audit;
-        this.health = health;
+        this.redis = redis;
         this.aiProviders = aiProviders;
         this.gateways = gateways;
         this.props = props;
@@ -246,11 +247,12 @@ public class AdminService {
 
     public SystemView system() {
         Map<String, Object> h = new LinkedHashMap<>();
-        var root = health.health();
-        h.put("status", root.getStatus().getCode());
-        if (root instanceof org.springframework.boot.actuate.health.CompositeHealth ch) {
-            ch.getComponents().forEach((k, v) -> h.put(k, v.getStatus().getCode()));
-        }
+        // Direct pings instead of the actuator health API (its classes moved in Spring Boot 4).
+        String db = check(() -> mongo.executeCommand(new Document("ping", 1)));
+        String cache = check(() -> redis.hasKey("smart-clinic:health-probe"));   // any round-trip proves Redis answers
+        h.put("status", "UP".equals(db) && "UP".equals(cache) ? "UP" : "DOWN");
+        h.put("mongo", db);
+        h.put("redis", cache);
         Map<String, Object> cfg = new LinkedHashMap<>();
         cfg.put("storage", props.storage() == null ? null : props.storage().type());
         cfg.put("malwareScanner", props.scanning() == null ? null : props.scanning().type());
@@ -286,5 +288,9 @@ public class AdminService {
         if (reason == null || reason.trim().length() < 5) throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Give a reason (at least 5 characters). It's kept in the audit log.");
         if (reason.length() > 500) throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Keep the reason under 500 characters.");
         return reason.trim();
+    }
+
+    private static String check(Runnable probe) {
+        try { probe.run(); return "UP"; } catch (RuntimeException e) { return "DOWN"; }
     }
 }

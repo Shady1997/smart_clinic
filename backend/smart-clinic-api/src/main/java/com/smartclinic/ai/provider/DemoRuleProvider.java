@@ -1,6 +1,6 @@
 package com.smartclinic.ai.provider;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.smartclinic.ai.AiTask;
 import com.smartclinic.ai.context.PatientContext;
 import com.smartclinic.ai.context.PatientContext.Source;

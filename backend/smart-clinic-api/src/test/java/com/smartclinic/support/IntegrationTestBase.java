@@ -3,7 +3,7 @@ package com.smartclinic.support;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.MongoDBContainer;
+import org.testcontainers.mongodb.MongoDBContainer;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -37,13 +37,14 @@ public abstract class IntegrationTestBase {
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
+        r.add("spring.mongodb.uri", () -> MONGO.getReplicaSetUrl("smart_clinic_test"));        // Spring Boot 4
         r.add("spring.data.mongodb.uri", () -> MONGO.getReplicaSetUrl("smart_clinic_test"));
         r.add("spring.data.redis.host", REDIS::getHost);
         r.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
     }
 
     @Autowired protected MockMvc mvc;
-    @Autowired protected com.fasterxml.jackson.databind.ObjectMapper mapper;
+    @Autowired protected tools.jackson.databind.ObjectMapper mapper;
 
     protected static final String PASSWORD = "correct-horse-battery";
 

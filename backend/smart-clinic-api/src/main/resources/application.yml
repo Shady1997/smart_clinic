@@ -6,6 +6,9 @@ server:
 spring:
   application:
     name: smart-clinic-api
+  # Spring Boot 4 reads the connection from spring.mongodb.*; spring.data.mongodb.* keeps Spring Data options.
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/smart_clinic_db?directConnection=true}
   data:
     mongodb:
       uri: ${MONGODB_URI:mongodb://localhost:27017/smart_clinic_db?directConnection=true}
@@ -35,9 +38,8 @@ spring:
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 20000
   jackson:
+    # Jackson 3 (Spring Boot 4) already writes dates as ISO-8601 text, so no date setting is needed.
     default-property-inclusion: non_null
-    serialization:
-      write-dates-as-timestamps: false
 
 management:
   endpoints:

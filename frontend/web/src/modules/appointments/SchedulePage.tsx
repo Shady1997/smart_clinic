@@ -4,7 +4,7 @@ import {
   Alert, Box, Button, Card, CardContent, FormControlLabel, IconButton, MenuItem, Snackbar, Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import ArrowBack from '@mui/icons-material/ArrowBack';
-import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import DeleteOutline from '@mui/icons-material/DeleteOutlineOutlined';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '@/components/ErrorAlert';
@@ -83,10 +83,10 @@ export function SchedulePage() {
                         {blocks.length === 0 && <Typography color="text.secondary" sx={{ pt: 1 }}>{t('schedule.dayOff')}</Typography>}
                         {blocks.map(({ b, i }) => (
                           <Box key={i} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-                            <TextField type="time" fullWidth={false} label={t('schedule.from')} value={hhmm(b.start)} disabled={!canEdit}
-                              error={problems.has(i)} onChange={(e) => setBlock(i, { start: e.target.value })} inputProps={{ step: 300 }} sx={{ width: 140 }} />
-                            <TextField type="time" fullWidth={false} label={t('schedule.to')} value={hhmm(b.end)} disabled={!canEdit}
-                              error={problems.has(i)} onChange={(e) => setBlock(i, { end: e.target.value })} inputProps={{ step: 300 }} sx={{ width: 140 }} />
+                            <TextField slotProps={{ htmlInput: { step: 300 } }} type="time" fullWidth={false} label={t('schedule.from')} value={hhmm(b.start)} disabled={!canEdit}
+                              error={problems.has(i)} onChange={(e) => setBlock(i, { start: e.target.value })} sx={{ width: 140 }} />
+                            <TextField slotProps={{ htmlInput: { step: 300 } }} type="time" fullWidth={false} label={t('schedule.to')} value={hhmm(b.end)} disabled={!canEdit}
+                              error={problems.has(i)} onChange={(e) => setBlock(i, { end: e.target.value })} sx={{ width: 140 }} />
                             {canEdit && (
                               <IconButton aria-label={t('visits.remove')} onClick={() => setS({ ...s, weekly: s.weekly.filter((_, j) => j !== i) })}>
                                 <DeleteOutline />
@@ -118,18 +118,18 @@ export function SchedulePage() {
                   onChange={(e) => setS({ ...s, slotMinutes: Number(e.target.value) })}>
                   {[10, 15, 20, 30, 45, 60].map((m) => <MenuItem key={m} value={m}>{t('schedule.minutes', { n: m })}</MenuItem>)}
                 </TextField>
-                <TextField type="number" label={t('schedule.window')} value={s.bookingWindowDays} disabled={!canEdit}
-                  inputProps={{ min: 1, max: 365 }} onChange={(e) => setS({ ...s, bookingWindowDays: Number(e.target.value) })} />
-                <TextField type="number" label={t('schedule.notice')} value={s.minNoticeMinutes} disabled={!canEdit}
-                  inputProps={{ min: 0, max: 10080, step: 15 }} onChange={(e) => setS({ ...s, minNoticeMinutes: Number(e.target.value) })} />
+                <TextField slotProps={{ htmlInput: { min: 1, max: 365 } }} type="number" label={t('schedule.window')} value={s.bookingWindowDays} disabled={!canEdit}
+                  onChange={(e) => setS({ ...s, bookingWindowDays: Number(e.target.value) })} />
+                <TextField slotProps={{ htmlInput: { min: 0, max: 10080, step: 15 } }} type="number" label={t('schedule.notice')} value={s.minNoticeMinutes} disabled={!canEdit}
+                  onChange={(e) => setS({ ...s, minNoticeMinutes: Number(e.target.value) })} />
               </Box>
               <FormControlLabel sx={{ mt: 1 }} label={t('schedule.allowPatients')} disabled={!canEdit}
                 control={<Switch checked={s.allowPatientBooking} onChange={(e) => setS({ ...s, allowPatientBooking: e.target.checked })} />} />
               <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mt: 2 }}>
-                <TextField label={t('schedule.fee', { currency })} value={fee} disabled={!canEdit} error={!Number.isFinite(feeMinor)}
-                  onChange={(e) => setFee(e.target.value)} inputProps={{ inputMode: 'decimal', dir: 'ltr' }} helperText={t('schedule.feeHint')} />
-                <TextField type="number" label={t('schedule.refundCutoff')} value={s.refundCutoffHours} disabled={!canEdit || !s.requirePrepayment}
-                  inputProps={{ min: 0, max: 720 }} onChange={(e) => setS({ ...s, refundCutoffHours: Number(e.target.value) })} />
+                <TextField slotProps={{ htmlInput: { inputMode: 'decimal', dir: 'ltr' } }} label={t('schedule.fee', { currency })} value={fee} disabled={!canEdit} error={!Number.isFinite(feeMinor)}
+                  onChange={(e) => setFee(e.target.value)} helperText={t('schedule.feeHint')} />
+                <TextField slotProps={{ htmlInput: { min: 0, max: 720 } }} type="number" label={t('schedule.refundCutoff')} value={s.refundCutoffHours} disabled={!canEdit || !s.requirePrepayment}
+                  onChange={(e) => setS({ ...s, refundCutoffHours: Number(e.target.value) })} />
               </Box>
               <FormControlLabel label={t('schedule.requirePrepayment')} disabled={!canEdit || !(feeMinor > 0)}
                 control={<Switch checked={s.requirePrepayment && feeMinor > 0} onChange={(e) => setS({ ...s, requirePrepayment: e.target.checked })} />} />
@@ -143,9 +143,9 @@ export function SchedulePage() {
                 {s.timeOff.length === 0 && <Typography color="text.secondary">{t('schedule.noTimeOff')}</Typography>}
                 {s.timeOff.map((o, i) => (
                   <Box key={i} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <TextField type="date" fullWidth={false} sx={{ width: 180 }} label={t('schedule.from')} value={o.from} InputLabelProps={{ shrink: true }} disabled={!canEdit}
+                    <TextField slotProps={{ inputLabel: { shrink: true } }} type="date" fullWidth={false} sx={{ width: 180 }} label={t('schedule.from')} value={o.from} disabled={!canEdit}
                       onChange={(e) => setS({ ...s, timeOff: s.timeOff.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} />
-                    <TextField type="date" fullWidth={false} sx={{ width: 180 }} label={t('schedule.to')} value={o.to} InputLabelProps={{ shrink: true }} disabled={!canEdit}
+                    <TextField slotProps={{ inputLabel: { shrink: true } }} type="date" fullWidth={false} sx={{ width: 180 }} label={t('schedule.to')} value={o.to} disabled={!canEdit}
                       onChange={(e) => setS({ ...s, timeOff: s.timeOff.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })} />
                     <TextField fullWidth={false} label={t('schedule.reason')} value={o.reason ?? ''} disabled={!canEdit} sx={{ flex: 1, minWidth: 160 }}
                       onChange={(e) => setS({ ...s, timeOff: s.timeOff.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)) })} />

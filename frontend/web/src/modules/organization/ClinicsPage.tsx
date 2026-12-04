@@ -110,7 +110,7 @@ export function ClinicsPage() {
                 <TextField label={t('onboarding.area')} value={dialog.form.area} onChange={(e) => set({ area: e.target.value })} />
               </Box>
               <TextField label={t('clinics.street')} value={dialog.form.street} onChange={(e) => set({ street: e.target.value })} />
-              <TextField label={`${t('auth.phone')} (${t('common.optional')})`} value={dialog.form.phone} inputProps={{ dir: 'ltr' }}
+              <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={`${t('auth.phone')} (${t('common.optional')})`} value={dialog.form.phone}
                 helperText={t('auth.phoneHint')} onChange={(e) => set({ phone: e.target.value })} />
               <TextField select label={t('onboarding.specialty')} value={dialog.form.specialtyCode} onChange={(e) => set({ specialtyCode: e.target.value })}>
                 {SPECIALTIES.map((s) => <MenuItem key={s} value={s}>{t(`specialties.${s}`)}</MenuItem>)}

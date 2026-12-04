@@ -6,7 +6,7 @@
 name: smart-clinic-tests
 services:
   backend-tests:
-    image: maven:3.9.9-eclipse-temurin-21
+    image: maven:3.9-eclipse-temurin-25
     working_dir: /src
     command: ["mvn", "-B", "verify"]
     volumes:
@@ -36,7 +36,7 @@ services:
     entrypoint: ["true"]
 
   frontend-tests:
-    image: node:22-alpine
+    image: node:24-alpine
     # The whole repository is mounted: some frontend tests check backend files (error codes, safety alert types).
     working_dir: /repo/frontend/web
     command: ["sh", "-c", "npm ci && npm run typecheck && npm test && npm run build"]
