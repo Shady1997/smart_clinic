@@ -34,7 +34,8 @@ public class PlatformTemplateSeeder implements ApplicationRunner {
         for (var r : resources) {
             SpecialtyTemplate t;
             try (var in = r.getInputStream()) {
-                t = mapper.readValue(in, SpecialtyTemplate.class);
+                t = mapper.readerFor(SpecialtyTemplate.class)
+                        .without(tools.jackson.databind.DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).readValue(in);
             }
             t.setOwnerKey(SpecialtyTemplateService.PLATFORM);
             t.setOrganizationId(null);

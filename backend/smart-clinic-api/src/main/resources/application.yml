@@ -40,6 +40,10 @@ spring:
   jackson:
     # Jackson 3 (Spring Boot 4) already writes dates as ISO-8601 text, so no date setting is needed.
     default-property-inclusion: non_null
+    deserialization:
+      # Jackson 3 changed this default to true: a missing/null number or yes-no in a request would be rejected.
+      # Keep Jackson 2 behaviour (0 / false), which the API and the web app rely on.
+      fail-on-null-for-primitives: false
 
 management:
   endpoints:

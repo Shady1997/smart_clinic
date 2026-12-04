@@ -32,7 +32,11 @@ public class PlanCatalog {
     public PlanCatalog(ObjectMapper mapper) throws IOException {
         File f;
         try (var in = new ClassPathResource("billing/plans.json").getInputStream()) {
-            f = mapper.readerFor(File.class).without(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(in);
+            f = mapper.readerFor(File.class)
+                    .without(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    // Jackson 3 rejects absent numbers (e.g. the trial plan has no "rank"); treat them as 0 like Jackson 2 did.
+                    .without(tools.jackson.databind.DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                    .readValue(in);
         }
         f.plans().forEach(p -> plans.put(p.code(), p));
         this.vat = f.vatRates() == null ? Map.of() : f.vatRates();
