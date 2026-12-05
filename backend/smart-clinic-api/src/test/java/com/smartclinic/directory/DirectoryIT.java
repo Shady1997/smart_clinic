@@ -150,8 +150,10 @@ class DirectoryIT extends IntegrationTestBase {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("SCHEDULE_INVALID"));
 
         mongoTemplate.updateFirst(new Query(Criteria.where("_id").is(cairo.orgId())), new Update().set("status", "SUSPENDED"), "organizations");
-        mvc.perform(authed(get("/api/v1/directory/clinics").param("city", city), patient))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        // The suspended practice's clinic disappears; the other practice in the same city is unaffected.
+        String res = mvc.perform(authed(get("/api/v1/directory/clinics").param("city", city), patient))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(res, "$.data.items[*].name")).containsExactly("Skin Clinic " + city);
         mvc.perform(authed(get("/api/v1/directory/clinics/" + cairoClinic), patient)).andExpect(status().isNotFound());
     }
 }
