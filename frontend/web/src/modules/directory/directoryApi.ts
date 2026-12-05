@@ -12,9 +12,10 @@ export const directoryApi = {
   clinic: (id: string) => api<DirectoryClinicDetail>({ url: `/directory/clinics/${id}` }),
   availability: (clinicId: string, doctorId: string, from: string, to: string) =>
     api<Slot[]>({ url: `/directory/clinics/${clinicId}/doctors/${doctorId}/availability`, params: { from, to } }),
-  book: (clinicId: string, doctorId: string, startAt: string, reason: string | undefined, consentToShareProfile: boolean, idempotencyKey: string) =>
+  book: (clinicId: string, doctorId: string, startAt: string, reason: string | undefined, consentToShareProfile: boolean,
+    idempotencyKey: string, whatsappReminders = false) =>
     api<BookingResult>({
       method: 'POST', url: `/directory/clinics/${clinicId}/appointments`,
-      data: { doctorId, startAt, reason, consentToShareProfile }, headers: { 'Idempotency-Key': idempotencyKey },
+      data: { doctorId, startAt, reason, consentToShareProfile, whatsappReminders }, headers: { 'Idempotency-Key': idempotencyKey },
     }),
 };

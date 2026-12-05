@@ -111,6 +111,27 @@ public class OrganizationService {
         return clinic;
     }
 
+    /** Show or hide the clinic from patients (directory and clinic page). Staff and existing patients are unaffected. */
+    public Clinic setListed(TenantContext ctx, String clinicId, boolean listed) {
+        TenantGuard.sameClinic(ctx, clinicId);
+        var c = clinics.findByIdAndOrganizationId(clinicId, ctx.organizationId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.CLINIC_NOT_FOUND, "Clinic not found."));
+        c.setListedInDirectory(listed);
+        c = clinics.save(c);
+        audit.record(listed ? "CLINIC_SHOWN" : "CLINIC_HIDDEN", "Clinic", c.getId(), AuditOutcome.SUCCESS, Map.of());
+        return c;
+    }
+
+    public Clinic setWhatsappReminders(TenantContext ctx, String clinicId, boolean on) {
+        TenantGuard.sameClinic(ctx, clinicId);
+        var c = clinics.findByIdAndOrganizationId(clinicId, ctx.organizationId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.CLINIC_NOT_FOUND, "Clinic not found."));
+        c.setWhatsappReminders(on);
+        c = clinics.save(c);
+        audit.record("CLINIC_WHATSAPP_" + (on ? "ON" : "OFF"), "Clinic", c.getId(), AuditOutcome.SUCCESS, Map.of());
+        return c;
+    }
+
     public Clinic updateClinic(TenantContext ctx, String clinicId, ClinicInput in) {
         TenantGuard.sameClinic(ctx, clinicId);
         var c = clinics.findByIdAndOrganizationId(clinicId, ctx.organizationId())
@@ -122,7 +143,7 @@ public class OrganizationService {
         c.getContact().setPhone(in.phone());
         c.getContact().setEmail(in.email());
         if (in.timezone() != null) c.setTimezone(in.timezone());
-        if (in.specialtyCode() != null) c.setSpecialtyCode(in.specialtyCode());
+        if (in.specialtyCode() != null) c.setSpecialtyCode(com.smartclinic.specialty.Specialties.requireKnown(in.specialtyCode()));
         if (in.listedInDirectory() != null) c.setListedInDirectory(in.listedInDirectory());
         c = clinics.save(c);
         audit.record("CLINIC_UPDATED", "Clinic", c.getId(), AuditOutcome.SUCCESS, Map.of());
@@ -232,7 +253,7 @@ public class OrganizationService {
         c.setListedInDirectory(in.listedInDirectory() == null || in.listedInDirectory());
         c.setTimezone(in.timezone() == null ? org.getTimezone() : in.timezone());
         c.setCurrency(org.getDefaultCurrency());
-        c.setSpecialtyCode(in.specialtyCode());
+        c.setSpecialtyCode(com.smartclinic.specialty.Specialties.requireKnown(in.specialtyCode()));
         return clinics.save(c);
     }
 

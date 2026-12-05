@@ -22,9 +22,15 @@ export interface BookingTarget {
   timezone?: string;
   /** The patient isn't connected yet: booking shares their profile with the clinic, so ask for consent. */
   needsConsent: boolean;
+  /** When needsConsent is a guess: asks the server whether the patient is already connected (then no consent box). */
+  checkConnected?: () => Promise<boolean>;
+  /** Pre-select this doctor (e.g. "Book" on a doctor's card). */
+  initialDoctorId?: string;
+  /** Offer WhatsApp confirmations and reminders from this clinic. */
+  offerWhatsapp?: boolean;
   loadDoctors: () => Promise<DoctorView[]>;
   loadAvailability: (doctorId: string, from: string, to: string) => Promise<Slot[]>;
-  book: (doctorId: string, startAt: string, reason: string | undefined, consent: boolean, idempotencyKey: string) => Promise<BookingResult>;
+  book: (doctorId: string, startAt: string, reason: string | undefined, consent: boolean, idempotencyKey: string, whatsapp: boolean) => Promise<BookingResult>;
 }
 
 /** Fee line: the online price, the regular fee struck through, and the saving. */
@@ -52,7 +58,10 @@ export function BookingDialog({ target, onClose, onBooked }: { target: BookingTa
   const { t } = useTranslation();
   const zone = target.timezone || DEFAULT_ZONE;
   const doctors = useQuery({ queryKey: ['booking-doctors', target.clinicId, target.needsConsent], queryFn: target.loadDoctors });
-  const [doctor, setDoctor] = useState('');
+  const [doctor, setDoctor] = useState(target.initialDoctorId ?? '');
+  const [whatsapp, setWhatsapp] = useState(false);
+  const connected = useQuery({ queryKey: ['booking-connected', target.clinicId], queryFn: target.checkConnected ?? (() => Promise.resolve(false)), enabled: !!target.checkConnected });
+  const needsConsent = target.needsConsent && connected.data !== true;
   const [date, setDate] = useState(todayIn(zone));
   const [slot, setSlot] = useState<string | undefined>();
   const [reason, setReason] = useState('');
@@ -61,7 +70,7 @@ export function BookingDialog({ target, onClose, onBooked }: { target: BookingTa
   useEffect(() => { if (!doctor && doctors.data?.length === 1) setDoctor(doctors.data[0].userId); }, [doctors.data, doctor]);
   const selected = doctors.data?.find((d) => d.userId === doctor);
   const m = useMutation({
-    mutationFn: () => target.book(doctor, slot!, reason || undefined, consent, idempotencyKey),
+    mutationFn: () => target.book(doctor, slot!, reason || undefined, consent, idempotencyKey, whatsapp),
     onSuccess: (r) => { if (r.checkoutUrl) goToCheckout(r.checkoutUrl); else onBooked(); },
   });
 
@@ -88,16 +97,21 @@ export function BookingDialog({ target, onClose, onBooked }: { target: BookingTa
               load={(f, to) => target.loadAvailability(doctor, f, to)} />
           )}
           <TextField label={t('appointments.reasonPatient')} value={reason} onChange={(e) => setReason(e.target.value)} />
-          {target.needsConsent && (
+          {needsConsent && (
             <FormControlLabel
               control={<Checkbox checked={consent} onChange={(e) => setConsent(e.target.checked)} />}
               label={<Typography variant="body2">{t('directory.consent', { clinic: target.clinicName ?? '' })}</Typography>} />
+          )}
+          {target.offerWhatsapp && (
+            <FormControlLabel
+              control={<Checkbox checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} />}
+              label={<Typography variant="body2">{t('directory.whatsappOptIn')}</Typography>} />
           )}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!doctor || !slot || m.isPending || (target.needsConsent && !consent)}>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={!doctor || !slot || m.isPending || (needsConsent && !consent)}>
           {selected?.requirePrepayment ? t('payments.payAndBook') : t('appointments.confirmBook')}
         </Button>
       </DialogActions>

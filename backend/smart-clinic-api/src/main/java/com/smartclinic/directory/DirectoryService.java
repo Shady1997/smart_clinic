@@ -8,6 +8,10 @@ import com.smartclinic.common.error.ErrorCode;
 import com.smartclinic.patients.repo.PatientClinicLinkRepository;
 import com.smartclinic.patients.repo.PatientRepository;
 import com.smartclinic.patients.service.PatientService;
+import com.smartclinic.profiles.ClinicProfile;
+import com.smartclinic.profiles.ProfileImageService;
+import com.smartclinic.profiles.ProfileService;
+import com.smartclinic.profiles.PublicViews;
 import com.smartclinic.tenancy.domain.Clinic;
 import com.smartclinic.tenancy.domain.Organization;
 import com.smartclinic.tenancy.domain.OrganizationStatus;
@@ -32,8 +36,10 @@ import java.util.regex.Pattern;
 public class DirectoryService {
     public record ClinicCard(String id, String name, String organizationName, String city, String area, String street,
                              String phone, String specialtyCode, String currency, String timezone, int bookableDoctors,
-                             long lowestFeeMinor, long lowestOnlinePriceMinor, int bestOnlineDiscountPercent, boolean connected) {}
-    public record ClinicDetail(ClinicCard clinic, List<ScheduleService.DoctorView> doctors) {}
+                             long lowestFeeMinor, long lowestOnlinePriceMinor, int bestOnlineDiscountPercent, boolean connected,
+                             List<String> extraSpecialtyCodes, String slug, String logoUrl, String tagline) {}
+    /** page: the clinic's published public page (photos, about, doctors' profiles and hours). */
+    public record ClinicDetail(ClinicCard clinic, List<ScheduleService.DoctorView> doctors, PublicViews.PublicClinicPage page) {}
 
     static final int PAGE_SIZE = 20;
 
@@ -43,9 +49,11 @@ public class DirectoryService {
     private final PatientRepository patients;
     private final PatientClinicLinkRepository links;
     private final PatientBookingService booking;
+    private final ProfileService profiles;
 
     public DirectoryService(MongoTemplate mongo, ScheduleService schedules, PatientService patientService, PatientRepository patients,
-                            PatientClinicLinkRepository links, PatientBookingService booking) {
+                            PatientClinicLinkRepository links, PatientBookingService booking, ProfileService profiles) {
+        this.profiles = profiles;
         this.mongo = mongo;
         this.schedules = schedules;
         this.patientService = patientService;
@@ -60,13 +68,17 @@ public class DirectoryService {
         Criteria c = listedCriteria(orgs.keySet());
         if (hasText(city)) c = c.and("address.city").regex("^\\s*" + Pattern.quote(city.trim()) + "\\s*$", "i");
         if (hasText(area)) c = c.and("address.area").regex(Pattern.quote(area.trim()), "i");
-        if (hasText(specialty)) c = c.and("specialtyCode").is(specialty.trim());
+        if (hasText(specialty)) {
+            c = c.orOperator(Criteria.where("specialtyCode").is(specialty.trim()), Criteria.where("extraSpecialtyCodes").is(specialty.trim()));
+        }
         if (hasText(q)) c = c.and("name").regex(Pattern.quote(q.trim()), "i");
         Set<String> connected = connectedClinics(userId);
         // The list is small per city; doctor/price details are computed per clinic.
         List<ClinicCard> all = new ArrayList<>();
-        for (Clinic cl : mongo.find(new Query(c).with(Sort.by("name")).limit(500), Clinic.class)) {
-            var card = card(cl, orgs.get(cl.getOrganizationId()), bookableDoctors(cl.getId()), connected.contains(cl.getId()));
+        List<Clinic> found = mongo.find(new Query(c).with(Sort.by("name")).limit(500), Clinic.class);
+        Map<String, ClinicProfile> pages = profiles.profilesFor(found.stream().map(Clinic::getId).toList());
+        for (Clinic cl : found) {
+            var card = card(cl, orgs.get(cl.getOrganizationId()), bookableDoctors(cl.getId()), connected.contains(cl.getId()), pages.get(cl.getId()));
             if (!bookableOnly || card.bookableDoctors() > 0) all.add(card);
         }
         // Clinics that take online bookings first, then by name.
@@ -91,7 +103,9 @@ public class DirectoryService {
         Clinic cl = listedClinic(clinicId);
         var doctors = bookableDoctors(clinicId);
         var org = mongo.findById(cl.getOrganizationId(), Organization.class);
-        return new ClinicDetail(card(cl, org, doctors, connectedClinics(userId).contains(clinicId)), doctors);
+        var page = profiles.publishedPage(cl, org);
+        var profile = profiles.profilesFor(List.of(clinicId)).get(clinicId);
+        return new ClinicDetail(card(cl, org, doctors, connectedClinics(userId).contains(clinicId), profile), doctors, page);
     }
 
     public List<ScheduleService.Slot> availability(String clinicId, String doctorId, LocalDate from, LocalDate to) {
@@ -103,13 +117,20 @@ public class DirectoryService {
     /** consentToShare must be true unless the patient is already connected to this clinic. */
     public PatientBookingService.BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason,
                                                     boolean consentToShare, String idempotencyKey) {
+        return book(userId, clinicId, doctorId, startAt, reason, consentToShare, false, idempotencyKey);
+    }
+
+    public PatientBookingService.BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason,
+                                                    boolean consentToShare, boolean whatsappOptIn, String idempotencyKey) {
         listedClinic(clinicId);
         requireBookableDoctor(clinicId, doctorId);
         if (!connectedClinics(userId).contains(clinicId)) {
             if (!consentToShare) {
                 throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Agree to share your profile with this clinic to book.");
             }
-            patientService.connectSelf(userId, clinicId);
+            patientService.connectSelf(userId, clinicId, whatsappOptIn);
+        } else if (whatsappOptIn) {
+            patientService.connectSelf(userId, clinicId, true);
         }
         return booking.book(userId, clinicId, doctorId, startAt, reason, idempotencyKey);
     }
@@ -154,7 +175,8 @@ public class DirectoryService {
         return out;
     }
 
-    private static ClinicCard card(Clinic c, Organization org, List<ScheduleService.DoctorView> doctors, boolean connected) {
+    private static ClinicCard card(Clinic c, Organization org, List<ScheduleService.DoctorView> doctors, boolean connected, ClinicProfile profile) {
+        var pub = profile == null ? null : profile.getPublished();
         long lowestFee = doctors.stream().mapToLong(ScheduleService.DoctorView::consultationFeeMinor).filter(f -> f > 0).min().orElse(0);
         long lowestOnline = doctors.stream().filter(d -> d.consultationFeeMinor() > 0)
                 .mapToLong(ScheduleService.DoctorView::onlinePriceMinor).min().orElse(0);
@@ -163,7 +185,10 @@ public class DirectoryService {
         return new ClinicCard(c.getId(), c.getName(), org == null ? null : org.getName(),
                 a == null ? null : a.getCity(), a == null ? null : a.getArea(), a == null ? null : a.getStreet(),
                 c.getContact() == null ? null : c.getContact().getPhone(), c.getSpecialtyCode(), c.getCurrency(), c.getTimezone(),
-                doctors.size(), lowestFee, lowestOnline, bestDiscount, connected);
+                doctors.size(), lowestFee, lowestOnline, bestDiscount, connected,
+                c.getExtraSpecialtyCodes() == null ? List.of() : c.getExtraSpecialtyCodes(),
+                profile == null ? null : profile.getSlug(), pub == null ? null : ProfileImageService.url(pub.getLogoId()),
+                pub == null ? null : pub.getTagline());
     }
 
     private static boolean hasText(String s) { return s != null && !s.isBlank(); }

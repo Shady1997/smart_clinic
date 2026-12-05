@@ -19,6 +19,31 @@ export const arServerMessages: Record<string, string> = {
   'Refund cut-off must be 0–720 hours.': 'مهلة الاسترداد يجب أن تكون بين 0 و720 ساعة.',
   'The online booking discount must be between 0 and 50%.': 'خصم الحجز الإلكتروني يجب أن يكون بين 0 و50%.',
 
+  // Public profiles and clinic page
+  'Use 3–40 English letters, numbers and dashes for the web address (no dash at the start or end).': 'استخدم من 3 إلى 40 حرفًا إنجليزيًا أو أرقامًا أو شرطات لعنوان الصفحة (بدون شرطة في البداية أو النهاية).',
+  'Years of experience must be between 0 and 70.': 'سنوات الخبرة يجب أن تكون بين 0 و70.',
+  'Enter a valid email address.': 'أدخل بريدًا إلكترونيًا صحيحًا.',
+  'The map link must start with https://': 'يجب أن يبدأ رابط الخريطة بـ https://',
+  'Some text is too long. Shorten it and try again.': 'بعض النصوص طويلة جدًا. اختصرها وحاول مرة أخرى.',
+  'Enter a valid phone number, e.g. +201001234567.': 'أدخل رقم هاتف صحيحًا، مثل ‎+201001234567.',
+  'The list is too long. Remove some items.': 'القائمة طويلة جدًا. احذف بعض العناصر.',
+  'Choose a specialty from the list.': 'اختر التخصص من القائمة.',
+  'Choose up to 10 specialties.': 'اختر 10 تخصصات على الأكثر.',
+
+  // Cash desk and reports
+  'Choose the entry type.': 'اختر نوع القيد.',
+  'Enter an amount greater than zero.': 'أدخل مبلغًا أكبر من صفر.',
+  'Choose how the money was paid.': 'اختر طريقة الدفع.',
+  'Choose a category from the list.': 'اختر البند من القائمة.',
+  'Describe the expense.': 'اكتب وصفًا للمصروف.',
+  'This appointment has already been paid at the desk. Void the old receipt first if it was wrong.': 'تم تحصيل هذا الموعد بالفعل في الخزنة. ألغِ الإيصال القديم أولًا إذا كان خطأ.',
+  'Give a reason for voiding.': 'اكتب سبب الإلغاء.',
+  "You can't close a day that hasn't started yet.": 'لا يمكن إغلاق يوم لم يبدأ بعد.',
+  'Enter the cash you counted.': 'أدخل مبلغ النقدية الذي عددته.',
+  'Too many appointments in one request.': 'عدد المواعيد كبير جدًا في طلب واحد.',
+  'The start date must be on or before the end date.': 'يجب أن يكون تاريخ البداية قبل تاريخ النهاية أو مساويًا له.',
+  'Choose a period of one year or less.': 'اختر فترة لا تزيد عن سنة.',
+
   // Appointments
   'Only booked appointments can be rescheduled.': 'يمكن تغيير موعد الحجوزات المؤكدة فقط.',
   "This appointment can't be cancelled.": 'لا يمكن إلغاء هذا الموعد.',

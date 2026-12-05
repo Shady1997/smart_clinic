@@ -154,6 +154,18 @@ app:
     default-email-categories: ${NOTIFY_DEFAULT_EMAIL_CATEGORIES:}
     # Days before in-app notifications are deleted.
     retention-days: ${NOTIFY_RETENTION_DAYS:90}
+  whatsapp:
+    # Booking confirmations and reminders on WhatsApp (Meta WhatsApp Cloud API). Each clinic also turns it on,
+    # and only patients who agreed get messages. provider: cloud | log (log = print to the API log, for testing).
+    enabled: ${WHATSAPP_ENABLED:false}
+    provider: ${WHATSAPP_PROVIDER:cloud}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    api-version: ${WHATSAPP_API_VERSION:v21.0}
+    confirmation-template: ${WHATSAPP_CONFIRMATION_TEMPLATE:appointment_confirmation}
+    reminder-template: ${WHATSAPP_REMINDER_TEMPLATE:appointment_reminder}
+    language-ar: ${WHATSAPP_LANGUAGE_AR:ar}
+    language-en: ${WHATSAPP_LANGUAGE_EN:en}
   jobs:
     # Background worker for document scanning/OCR, reminders, etc. Disable on API-only replicas.
     worker-enabled: ${JOBS_WORKER_ENABLED:true}

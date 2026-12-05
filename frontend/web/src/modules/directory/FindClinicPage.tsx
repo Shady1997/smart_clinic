@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Alert, Box, Button, Card, CardActions, CardContent, Chip, FormControlLabel, MenuItem, Pagination, Skeleton, Snackbar,
+  Alert, Avatar, Box, Button, Card, CardActions, CardContent, Chip, FormControlLabel, MenuItem, Pagination, Skeleton, Snackbar,
   Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import ArrowBack from '@mui/icons-material/ArrowBack';
@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { formatMoney } from '@/modules/payments/money';
-import { SPECIALTIES } from '@/modules/organization/OnboardingPage';
+import { SpecialtyField } from '@/modules/specialty/SpecialtyField';
 import { BookingDialog } from '@/modules/patient-portal/PortalAppointments';
 import type { DirectoryClinic } from '@/types/api';
 import { directoryApi } from './directoryApi';
@@ -58,10 +58,8 @@ export function FindClinicPage() {
             </TextField>
             <TextField label={t('directory.area')} value={area} onChange={(e) => setArea(e.target.value)}
               onBlur={() => set({ area: area.trim() })} onKeyDown={(e) => e.key === 'Enter' && set({ area: area.trim() })} />
-            <TextField select label={t('directory.specialty')} value={filters.specialty} onChange={(e) => set({ specialty: e.target.value })}>
-              <MenuItem value="">{t('directory.allSpecialties')}</MenuItem>
-              {SPECIALTIES.map((s) => <MenuItem key={s} value={s}>{t(`specialties.${s}`)}</MenuItem>)}
-            </TextField>
+            <SpecialtyField label={t('directory.specialty')} value={filters.specialty} emptyLabel={t('directory.allSpecialties')}
+              onChange={(v) => set({ specialty: v || undefined })} />
             <TextField label={t('directory.search')} value={q} onChange={(e) => setQ(e.target.value)}
               onBlur={() => set({ q: q.trim() })} onKeyDown={(e) => e.key === 'Enter' && set({ q: q.trim() })} />
           </Box>
@@ -94,10 +92,10 @@ export function FindClinicPage() {
           void qc.invalidateQueries({ queryKey: ['my-appointments'] });
           void qc.invalidateQueries({ queryKey: ['directory'] });
         }} target={{
-          clinicId: booking.id, clinicName: booking.name, timezone: booking.timezone, needsConsent: !booking.connected,
+          clinicId: booking.id, clinicName: booking.name, timezone: booking.timezone, needsConsent: !booking.connected, offerWhatsapp: true,
           loadDoctors: () => directoryApi.clinic(booking.id).then((d) => d.doctors),
           loadAvailability: (doctorId, from, to) => directoryApi.availability(booking.id, doctorId, from, to),
-          book: (doctorId, startAt, reason, consent, key) => directoryApi.book(booking.id, doctorId, startAt, reason, consent, key),
+          book: (doctorId, startAt, reason, consent, key, whatsapp) => directoryApi.book(booking.id, doctorId, startAt, reason, consent, key, whatsapp),
         }} />
       )}
       <Snackbar open={booked} autoHideDuration={5000} onClose={() => setBooked(false)} message={t('appointments.booked')}
@@ -114,8 +112,12 @@ function ClinicCard({ c, onBook }: { c: DirectoryClinic; onBook: () => void }) {
   return (
     <Card sx={{ display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ flex: 1 }}>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-          <Typography variant="h4" component="h2" sx={{ flex: 1 }}>{c.name}</Typography>
+        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
+          <Avatar src={c.logoUrl} alt={c.name} variant="rounded" sx={{ width: 48, height: 48, bgcolor: 'primary.light' }}>{c.name.trim().charAt(0)}</Avatar>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="h4" component="h2">{c.name}</Typography>
+            {c.tagline && <Typography variant="body2" color="text.secondary">{c.tagline}</Typography>}
+          </Box>
           {c.connected && <Chip size="small" variant="outlined" label={t('directory.yourClinic')} />}
         </Box>
         {c.organizationName && c.organizationName !== c.name && <Typography variant="body2" color="text.secondary">{c.organizationName}</Typography>}
@@ -125,7 +127,9 @@ function ClinicCard({ c, onBook }: { c: DirectoryClinic; onBook: () => void }) {
           </Typography>
         )}
         <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', mt: 1.5 }}>
-          {c.specialtyCode && <Chip size="small" label={t(`specialties.${c.specialtyCode}`, { defaultValue: c.specialtyCode })} />}
+          {[c.specialtyCode, ...(c.extraSpecialtyCodes ?? [])].filter((x, i, a): x is string => !!x && a.indexOf(x) === i).slice(0, 4).map((s) => (
+            <Chip key={s} size="small" label={t(`specialties.${s}`, { defaultValue: s })} />
+          ))}
           {discounted && <Chip size="small" color="success" icon={<LocalOfferOutlined />} label={t('directory.offChip', { percent: c.bestOnlineDiscountPercent })} />}
         </Stack>
         {c.lowestFeeMinor > 0 && (
@@ -138,6 +142,7 @@ function ClinicCard({ c, onBook }: { c: DirectoryClinic; onBook: () => void }) {
         )}
       </CardContent>
       <CardActions sx={{ px: 2, pb: 2 }}>
+        {c.slug && <Button component={RouterLink} to={`/c/${c.slug}`}>{t('directory.viewPage')}</Button>}
         {c.bookableDoctors > 0 ? (
           <Button variant="contained" onClick={onBook}>{t('directory.book')}</Button>
         ) : (

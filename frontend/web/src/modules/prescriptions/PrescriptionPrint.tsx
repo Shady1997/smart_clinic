@@ -1,5 +1,5 @@
 import { useParams } from 'react-router-dom';
-import { Box, Button, CircularProgress, Divider, Typography } from '@mui/material';
+import { Avatar, Box, Button, CircularProgress, Divider, Typography } from '@mui/material';
 import PrintOutlined from '@mui/icons-material/PrintOutlined';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { ErrorAlert } from '@/components/ErrorAlert';
 import { formatDate } from '@/components/format';
 import type { Prescription } from '@/types/api';
 import { rxApi } from './prescriptionsApi';
+import { profilesApi } from '@/modules/profiles/profilesApi';
 
 function age(dob?: string) {
   if (!dob) return null;
@@ -29,18 +30,30 @@ export function PrescriptionPrintPage({ patient = false }: { patient?: boolean }
 function PrintSheet({ rx }: { rx: Prescription }) {
   const { t, i18n } = useTranslation();
   const a = age(rx.patientDateOfBirth);
+  // Letterhead: the clinic logo and the doctor's title, name and specialty from their published profiles (optional).
+  const head = useQuery({
+    queryKey: ['print-header', rx.clinicId, rx.finalizedBy],
+    queryFn: () => profilesApi.printHeader(rx.clinicId!, rx.finalizedBy),
+    enabled: !!rx.clinicId, retry: false, staleTime: 300_000,
+  }).data;
+  const doctor = [head?.doctorTitle, head?.doctorName ?? rx.finalizedByName].filter(Boolean).join(' ');
   return (
-    <Box sx={{ bgcolor: '#e9eeed', minHeight: '100vh', py: 4, '@media print': { bgcolor: '#fff', py: 0 } }}>
+    <Box sx={{ bgcolor: '#eaf2fe', minHeight: '100vh', py: 4, '@media print': { bgcolor: '#fff', py: 0 } }}>
       <Box sx={{ maxWidth: 680, mx: 'auto', mb: 2, textAlign: 'end', '@media print': { display: 'none' } }}>
         <Button variant="contained" startIcon={<PrintOutlined />} onClick={() => window.print()}>{t('rx.print')}</Button>
       </Box>
       <Box sx={{ maxWidth: 680, mx: 'auto', bgcolor: '#fff', color: '#111', p: 5, borderRadius: 1, boxShadow: 1,
         '@media print': { boxShadow: 'none', p: 2, maxWidth: 'none' } }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
-          <Box>
-            <Typography sx={{ fontWeight: 700, fontSize: '1.3rem' }}>{rx.clinicName}</Typography>
-            <Typography variant="body2">{[rx.clinicCity, rx.clinicPhone && <bdi key="p" dir="ltr">{rx.clinicPhone}</bdi>].filter(Boolean).map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</Typography>
-            <Typography variant="body2" sx={{ mt: 0.5 }}>{rx.finalizedByName}</Typography>
+          <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+            {head?.logoUrl && <Avatar src={head.logoUrl} variant="rounded" alt="" sx={{ width: 64, height: 64 }} />}
+            <Box>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.3rem' }}>{rx.clinicName}</Typography>
+              <Typography variant="body2">{[head?.address ?? rx.clinicCity, (head?.phone ?? rx.clinicPhone) && <bdi key="p" dir="ltr">{head?.phone ?? rx.clinicPhone}</bdi>].filter(Boolean).map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</Typography>
+              <Typography sx={{ mt: 0.75, fontWeight: 700 }}>{doctor}</Typography>
+              {head?.doctorSpecialtyCode && <Typography variant="body2">{t(`specialties.${head.doctorSpecialtyCode}`, { defaultValue: head.doctorSpecialtyCode })}</Typography>}
+              {head?.doctorHeadline && <Typography variant="body2">{head.doctorHeadline}</Typography>}
+            </Box>
           </Box>
           <Box sx={{ textAlign: 'end' }}>
             <Typography sx={{ fontWeight: 700 }}><bdi>{rx.prescriptionNumber}</bdi></Typography>

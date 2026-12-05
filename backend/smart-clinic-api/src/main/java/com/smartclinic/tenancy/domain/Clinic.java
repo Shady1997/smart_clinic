@@ -29,7 +29,13 @@ public class Clinic extends BaseDocument {
     /** Shown in the patients' clinic directory. Null (older clinics) counts as listed. */
     private Boolean listedInDirectory;
 
+    /** More specialties offered here (besides the main one), for the directory filter and the clinic page. */
+    private List<String> extraSpecialtyCodes = new java.util.ArrayList<>();
+    /** Send booking confirmations and reminders on WhatsApp to patients who agreed (needs WhatsApp set up in .env). */
+    private Boolean whatsappReminders;
+
     public boolean listed() { return !Boolean.FALSE.equals(listedInDirectory); }
+    public boolean whatsappOn() { return Boolean.TRUE.equals(whatsappReminders); }
 
     @Getter @Setter
     public static class Address {

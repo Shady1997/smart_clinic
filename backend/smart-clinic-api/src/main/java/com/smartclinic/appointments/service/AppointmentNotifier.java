@@ -6,6 +6,7 @@ import com.smartclinic.identity.repo.PlatformUserRepository;
 import com.smartclinic.jobs.JobQueue;
 import com.smartclinic.notifications.NotificationService;
 import com.smartclinic.notifications.NotificationType;
+import com.smartclinic.notifications.whatsapp.WhatsAppNotifier;
 import com.smartclinic.patients.repo.PatientRepository;
 import org.springframework.stereotype.Component;
 
@@ -29,6 +30,10 @@ public class AppointmentNotifier {
     private final PlatformUserRepository users;
     private final JobQueue jobs;
     private final Duration reminderBefore;
+    private org.springframework.beans.factory.ObjectProvider<WhatsAppNotifier> whatsapp;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setWhatsapp(org.springframework.beans.factory.ObjectProvider<WhatsAppNotifier> whatsapp) { this.whatsapp = whatsapp; }
 
     public AppointmentNotifier(NotificationService notifications, PatientRepository patients, PlatformUserRepository users,
                                JobQueue jobs, AppProperties props) {
@@ -43,6 +48,7 @@ public class AppointmentNotifier {
     public void booked(Appointment a) {
         notifyPatient(a, NotificationType.APPOINTMENT_CONFIRMED);
         if (a.getSource() == Appointment.Source.PATIENT_PORTAL) notifyDoctor(a, NotificationType.ONLINE_BOOKING_RECEIVED);
+        whatsapp(a, WhatsAppNotifier.Kind.CONFIRMATION);
         scheduleReminder(a);
     }
 
@@ -62,11 +68,22 @@ public class AppointmentNotifier {
 
     public void remind(Appointment a) {
         notifyPatient(a, NotificationType.APPOINTMENT_REMINDER);
+        whatsapp(a, WhatsAppNotifier.Kind.REMINDER);
+    }
+
+    private void whatsapp(Appointment a, WhatsAppNotifier.Kind kind) {
+        var w = whatsapp == null ? null : whatsapp.getIfAvailable();
+        if (w != null) w.enqueue(a, kind);
+    }
+
+    private boolean whatsappEligible(Appointment a) {
+        var w = whatsapp == null ? null : whatsapp.getIfAvailable();
+        return w != null && w.eligible(a);
     }
 
     void scheduleReminder(Appointment a) {
         Instant now = Instant.now();
-        if (patientUserId(a) == null || a.getStartAt().isBefore(now.plus(MIN_LEAD_FOR_REMINDER))) return;
+        if ((patientUserId(a) == null && !whatsappEligible(a)) || a.getStartAt().isBefore(now.plus(MIN_LEAD_FOR_REMINDER))) return;
         Instant runAt = a.getStartAt().minus(reminderBefore);
         if (runAt.isBefore(now)) runAt = now;
         jobs.enqueueAt(AppointmentReminderJob.TYPE, a.getOrganizationId(), a.getClinicId(),

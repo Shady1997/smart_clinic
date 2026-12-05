@@ -122,6 +122,7 @@ export function PatientDetailPage() {
             <Typography variant="h4" component="h2" sx={{ mb: 1 }}>{t('patients.contact')}</Typography>
             <Box component="dl" sx={{ m: 0 }}>
               <Field label={t('patients.phone')} ltr>{d.phone}</Field>
+              <Field label={t('patients.whatsapp')}>{d.whatsappOptIn ? t('patients.whatsappYes') : t('patients.whatsappNo')}</Field>
               <Field label={t('patients.email')} ltr>{d.email}</Field>
               <Field label={t('patients.city')}>{d.city}</Field>
               <Field label={t('patients.emergencyName')}>

@@ -12,6 +12,11 @@ import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { Can, useCan } from '@/permissions/Can';
+import WhatsApp from '@mui/icons-material/WhatsApp';
+import { cashApi } from '@/modules/cashdesk/cashApi';
+import { EntryDialog } from '@/modules/cashdesk/EntryDialog';
+import { patientApi } from '@/modules/patients/patientApi';
+import { waLink } from '@/services/whatsapp';
 import type { Appointment, AppointmentStatus } from '@/types/api';
 import { addDays, appointmentsApi, dateIn, timeIn, todayIn } from './appointmentsApi';
 import { BookAppointmentDialog } from './BookAppointmentDialog';
@@ -40,6 +45,11 @@ export function AppointmentsPage() {
   const [toast, setToast] = useState<string | null>(null);
   const canUpdate = useCan('APPOINTMENT_UPDATE');
   const canStartVisit = useCan('MEDICAL_HISTORY_CREATE');
+  const canCash = useCan('CASH_MANAGE');
+  const canSeeCash = useCan('CASH_VIEW');
+  const canSeePatient = useCan('PATIENT_VIEW');
+  const [collecting, setCollecting] = useState<Appointment | null>(null);
+  const { organization } = useWorkspace();
 
   const doctors = useQuery({ queryKey: ['doctors', clinic?.id], queryFn: () => appointmentsApi.doctors(clinic!.id), enabled: !!clinic });
   const agenda = useQuery({
@@ -61,6 +71,27 @@ export function AppointmentsPage() {
 
   const flip = i18n.dir() === 'rtl' ? { transform: 'scaleX(-1)' } : undefined;
   const rows = agenda.data ?? [];
+  const ids = rows.filter((a) => a.status !== 'CANCELLED' && a.status !== 'PENDING_PAYMENT').map((a) => a.id);
+  const paid = useQuery({
+    queryKey: ['paid-appointments', clinic?.id, ids.join(',')], queryFn: () => cashApi.paidAppointments(ids),
+    enabled: canSeeCash && ids.length > 0,
+  });
+
+  /** Opens WhatsApp with a ready reminder for this patient — works without any WhatsApp setup. */
+  const whatsapp = async (a: Appointment) => {
+    const win = window.open('', '_blank'); // open now so the browser doesn't block it after the lookup
+    try {
+      const p = await patientApi.get(a.patientId);
+      const when = `${dateIn(a.startAt, zone, i18n.language)} ${timeIn(a.startAt, zone, i18n.language)}`;
+      const text = t('appointments.waReminder', { name: p.demographics.fullName, doctor: a.doctorName ?? '', clinic: clinic?.name ?? '', when });
+      const link = waLink(p.demographics.phone, text, organization?.countryCode ?? 'EG');
+      if (link && win) win.location.href = link;
+      else { win?.close(); setToast(t('appointments.noPhone')); }
+    } catch {
+      win?.close();
+      setToast(t('appointments.noPhone'));
+    }
+  };
 
   return (
     <>
@@ -111,6 +142,17 @@ export function AppointmentsPage() {
                   : formatMoney(a.priceMinor, a.currency, i18n.language)} />
             )}
             <Chip size="small" color={STATUS_COLOR[a.status]} variant={a.status === 'BOOKED' ? 'outlined' : 'filled'} label={t(`appointments.status.${a.status}`)} />
+            {paid.data?.[a.id] != null && (
+              <Chip size="small" color="success" label={t('cash.paidChip', { number: paid.data[a.id] })} onClick={() => navigate('/cash')} />
+            )}
+            {canCash && paid.isSuccess && paid.data?.[a.id] == null && ['BOOKED', 'CHECKED_IN', 'COMPLETED'].includes(a.status) && (
+              <Button size="small" onClick={() => setCollecting(a)}>{t('cash.collect')}</Button>
+            )}
+            {canSeePatient && (a.status === 'BOOKED' || a.status === 'CHECKED_IN') && (
+              <IconButton size="small" color="success" aria-label={t('appointments.whatsappRemind')} title={t('appointments.whatsappRemind')} onClick={() => void whatsapp(a)}>
+                <WhatsApp fontSize="small" />
+              </IconButton>
+            )}
             {a.status === 'BOOKED' && canUpdate && (
               <Button size="small" variant="outlined" onClick={() => action.mutate({ kind: 'checkIn', a })}>{t('appointments.checkIn')}</Button>
             )}
@@ -139,6 +181,11 @@ export function AppointmentsPage() {
         onBooked={() => { setBooking(false); refresh(); setToast(t('appointments.booked')); }} />}
       {rescheduling && <BookAppointmentDialog reschedule={rescheduling} initialDate={date} onClose={() => setRescheduling(null)}
         onBooked={() => { setRescheduling(null); refresh(); setToast(t('appointments.rescheduled')); }} />}
+      {collecting && clinic && (
+        <EntryDialog currency={collecting.currency ?? clinic.currency} onClose={() => setCollecting(null)}
+          prefill={{ type: 'INCOME', amountMinor: collecting.priceMinor ?? undefined, appointmentId: collecting.id, patientName: collecting.patientName, doctorName: collecting.doctorName }}
+          onSaved={(e) => { setCollecting(null); void qc.invalidateQueries({ queryKey: ['paid-appointments'] }); navigate(`/cash/receipts/${e.id}`); }} />
+      )}
       {cancelling && <CancelDialog a={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); refresh(); }} />}
       <Snackbar open={!!toast} autoHideDuration={3000} onClose={() => setToast(null)} message={toast} />
     </>

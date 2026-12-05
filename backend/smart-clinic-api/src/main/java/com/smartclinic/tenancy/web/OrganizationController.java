@@ -34,8 +34,12 @@ public class OrganizationController {
                                             @Pattern(regexp = "ar|en") String defaultLanguage) {}
 
     private final OrganizationService service;
+    private final com.smartclinic.tenancy.service.OrganizationExportService exporter;
 
-    public OrganizationController(OrganizationService service) { this.service = service; }
+    public OrganizationController(OrganizationService service, com.smartclinic.tenancy.service.OrganizationExportService exporter) {
+        this.service = service;
+        this.exporter = exporter;
+    }
 
     @PostMapping("/organizations")
     public ApiResponse<Workspace> create(@Valid @RequestBody CreateOrganizationRequest r) {
@@ -76,6 +80,36 @@ public class OrganizationController {
         var ctx = TenantContexts.require();
         TenantGuard.sameOrganization(ctx, id);
         return ApiResponse.ok(service.visibleClinics(ctx));
+    }
+
+    /** All of the organization's data as a ZIP of JSON files (owner only). */
+    @GetMapping("/organizations/{id}/export")
+    @RequiresTenant
+    public org.springframework.http.ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody> export(@PathVariable String id) {
+        var ctx = TenantContexts.require();
+        exporter.requireOwner(ctx, id);
+        String name = "smart-clinic-data-" + java.time.LocalDate.now() + ".zip";
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=\"" + name + "\"")
+                .header("Cache-Control", "no-store")
+                .contentType(org.springframework.http.MediaType.parseMediaType("application/zip"))
+                .body(out -> exporter.write(id, out));
+    }
+
+    public record VisibilityRequest(boolean listed) {}
+    public record WhatsappRequest(boolean enabled) {}
+
+    /** Quick hide/unhide from patients. */
+    @PatchMapping("/clinics/{id}/visibility")
+    @RequiresPermission(Permission.CLINIC_SETTINGS_UPDATE)
+    public ApiResponse<Clinic> visibility(@PathVariable String id, @RequestBody VisibilityRequest r) {
+        return ApiResponse.ok(service.setListed(TenantContexts.require(), id, r.listed()));
+    }
+
+    @PatchMapping("/clinics/{id}/whatsapp")
+    @RequiresPermission(Permission.CLINIC_SETTINGS_UPDATE)
+    public ApiResponse<Clinic> whatsapp(@PathVariable String id, @RequestBody WhatsappRequest r) {
+        return ApiResponse.ok(service.setWhatsappReminders(TenantContexts.require(), id, r.enabled()));
     }
 
     @PutMapping("/clinics/{id}")

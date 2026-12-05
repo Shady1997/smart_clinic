@@ -30,7 +30,7 @@ export interface Clinic {
   currency: string; specialtyCode?: string;
   address?: { city?: string; area?: string; street?: string };
   contact?: { phone?: string; email?: string };
-  listedInDirectory?: boolean;
+  listedInDirectory?: boolean; whatsappReminders?: boolean; extraSpecialtyCodes?: string[];
 }
 
 export interface Workspace {
@@ -49,7 +49,7 @@ export type Permission =
   | 'AI_ANALYSIS_REQUEST' | 'AI_ANALYSIS_VIEW' | 'AI_RECOMMENDATION_APPROVE'
   | 'APPOINTMENT_VIEW' | 'APPOINTMENT_CREATE' | 'APPOINTMENT_UPDATE'
   | 'CHAT_VIEW' | 'CHAT_REPLY' | 'CHAT_MUTE' | 'CHAT_BLOCK' | 'PAYMENT_VIEW' | 'PAYMENT_REFUND'
-  | 'FOLLOWUP_VIEW' | 'FOLLOWUP_MANAGE';
+  | 'FOLLOWUP_VIEW' | 'FOLLOWUP_MANAGE' | 'CASH_VIEW' | 'CASH_MANAGE' | 'REPORTS_VIEW';
 
 export interface TenantContextView {
   organizationId: string; clinicId?: string; countryCode: string;
@@ -60,7 +60,7 @@ export type Gender = 'MALE' | 'FEMALE' | 'UNSPECIFIED';
 
 export interface Demographics {
   fullName: string; phone?: string; email?: string; city?: string; addressDetails?: string;
-  preferredLanguage?: string; emergencyContactName?: string; emergencyContactPhone?: string;
+  preferredLanguage?: string; emergencyContactName?: string; emergencyContactPhone?: string; whatsappOptIn?: boolean;
 }
 
 export interface PatientView {
@@ -247,6 +247,7 @@ export interface Prescription {
   safety?: { checkedAt: string; alerts: RxAlert[]; catalogVersion?: string; interactionsVersion?: string; demoData: boolean };
   acknowledgements: { code: string; type: string; reason: string; at: string }[];
   finalizedAt?: string; finalizedByName?: string; cancelledAt?: string; cancelReason?: string; createdAt: string; version: number;
+  clinicId?: string; finalizedBy?: string;
 }
 
 // ---- Specialty templates (Epic 08) ----
@@ -369,8 +370,77 @@ export interface DirectoryClinic {
   id: string; name: string; organizationName?: string; city?: string; area?: string; street?: string; phone?: string;
   specialtyCode?: string; currency?: string; timezone?: string; bookableDoctors: number;
   lowestFeeMinor: number; lowestOnlinePriceMinor: number; bestOnlineDiscountPercent: number; connected: boolean;
+  extraSpecialtyCodes?: string[]; slug?: string; logoUrl?: string; tagline?: string;
 }
-export interface DirectoryClinicDetail { clinic: DirectoryClinic; doctors: DoctorView[] }
+export interface DirectoryClinicDetail { clinic: DirectoryClinic; doctors: DoctorView[]; page?: PublicClinicPage }
+
+// ---- Public profiles (doctor & clinic page) ----
+export interface WeeklyHours { day: string; start: string; end: string }
+export interface PublicDoctor {
+  userId: string; title?: string; name?: string; specialtyCode?: string; headline?: string; bio?: string;
+  education?: string[]; experienceYears?: number; languages?: string[]; services?: string[]; photoUrl?: string;
+  bookable: boolean; feeMinor: number; onlinePriceMinor: number; onlineDiscountPercent: number; requirePrepayment: boolean;
+  slotMinutes: number; hours?: WeeklyHours[];
+}
+export interface PublicClinicPage {
+  clinicId: string; slug?: string; name: string; organizationName?: string; city?: string; area?: string; street?: string;
+  addressNote?: string; mapUrl?: string; phone?: string; whatsapp?: string; email?: string; tagline?: string; about?: string;
+  logoUrl?: string; coverUrl?: string; specialtyCode?: string; specialtyCodes?: string[]; services?: string[];
+  facilities?: string[]; insurance?: string[]; workingHoursNote?: string; currency?: string; timezone?: string;
+  doctors: PublicDoctor[]; listed: boolean; preview: boolean;
+}
+export interface DoctorProfileContent {
+  title?: string; displayName?: string; specialtyCode?: string; headline?: string; bio?: string; education?: string[];
+  experienceYears?: number | null; languages?: string[]; services?: string[]; photoId?: string;
+}
+export interface DoctorProfileView {
+  draft: DoctorProfileContent; published?: DoctorProfileContent; publishedAt?: string; unpublishedChanges: boolean;
+  draftPhotoUrl?: string; accountName?: string;
+}
+export interface ClinicProfileContent {
+  tagline?: string; about?: string; logoId?: string; coverId?: string; phone?: string; whatsapp?: string; email?: string;
+  mapUrl?: string; addressNote?: string; specialtyCodes?: string[]; services?: string[]; facilities?: string[];
+  insurance?: string[]; workingHoursNote?: string;
+}
+export interface ClinicProfileView {
+  clinicId: string; slug?: string; draft: ClinicProfileContent; published?: ClinicProfileContent; publishedAt?: string;
+  unpublishedChanges: boolean; draftLogoUrl?: string; draftCoverUrl?: string; listed: boolean; clinicName: string;
+}
+export interface PrintHeader {
+  clinicName: string; logoUrl?: string; address?: string; phone?: string; doctorTitle?: string; doctorName?: string;
+  doctorSpecialtyCode?: string; doctorHeadline?: string; doctorEducation?: string[];
+}
+
+// ---- Cash desk & reports ----
+export type CashType = 'INCOME' | 'EXPENSE' | 'REFUND';
+export type CashMethod = 'CASH' | 'CARD' | 'WALLET' | 'INSTAPAY' | 'BANK_TRANSFER' | 'OTHER';
+export interface CashEntry {
+  id: string; type: CashType; amountMinor: number; currency?: string; method: CashMethod; category: string; description?: string;
+  patientId?: string; patientName?: string; medicalRecordNumber?: string; appointmentId?: string; doctorId?: string; doctorName?: string;
+  receiptNumber?: number; businessDate: string; recordedAt: string; recordedByName?: string;
+  voided: boolean; voidReason?: string; voidedAt?: string;
+}
+export interface CashDayClose {
+  businessDate: string; expectedCashMinor: number; countedCashMinor: number; differenceMinor: number; incomeMinor: number;
+  expenseMinor: number; refundMinor: number; note?: string; closedAt: string; closedByName?: string;
+}
+export interface CashDaySummary {
+  incomeMinor: number; refundMinor: number; expenseMinor: number; netMinor: number; expectedCashMinor: number; receipts: number;
+  byMethod: { method: CashMethod; incomeMinor: number; refundMinor: number; expenseMinor: number; netMinor: number }[];
+  onlinePaidMinor: number; onlinePayments: number;
+}
+export interface CashDay { date: string; currency?: string; today: boolean; entries: CashEntry[]; summary: CashDaySummary; closed?: CashDayClose }
+export interface CashReceipt { entry: CashEntry; clinicName: string; clinicPhone?: string; clinicAddress?: string; timezone?: string }
+export interface ReportSummary {
+  from: string; to: string; currency?: string;
+  totals: { deskIncomeMinor: number; onlineIncomeMinor: number; refundMinor: number; expenseMinor: number; netMinor: number;
+    appointments: number; completed: number; cancelled: number; noShows: number; onlineBookings: number; visits: number; newPatients: number };
+  days: { date: string; deskIncomeMinor: number; onlineIncomeMinor: number; refundMinor: number; expenseMinor: number; netMinor: number;
+    appointments: number; completed: number; visits: number; newPatients: number }[];
+  doctors: { doctorId: string; doctorName?: string; incomeMinor: number; appointments: number; completed: number; visits: number }[];
+  methods: { method: string; incomeMinor: number; refundMinor: number; expenseMinor: number }[];
+  categories: { type: CashType; category: string; amountMinor: number; count: number }[];
+}
 
 // ---- Roles and permissions ----
 export interface CustomRole { id: string; name: string; description?: string; clinicId?: string | null; permissions: Permission[] }

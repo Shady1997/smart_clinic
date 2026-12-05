@@ -7,7 +7,9 @@ export function buildTheme(direction: 'rtl' | 'ltr', mode: PaletteMode) {
     direction,
     palette: {
       mode,
-      primary: { main: c.primary, dark: c.primaryDeep, contrastText: '#FFFFFF' },
+      primary: { main: c.primary, dark: c.primaryDeep, light: tokens.color.primaryLight, contrastText: '#FFFFFF' },
+      secondary: { main: tokens.color.accent, contrastText: '#FFFFFF' },
+      info: { main: tokens.color.accent },
       error: { main: tokens.color.danger },
       warning: { main: tokens.color.warning },
       success: { main: tokens.color.success },
@@ -16,6 +18,7 @@ export function buildTheme(direction: 'rtl' | 'ltr', mode: PaletteMode) {
       divider: c.line,
     },
     shape: { borderRadius: tokens.radius.control },
+    shadows: createTheme().shadows.map((sh, i) => (i === 1 ? '0 2px 10px rgba(23, 105, 224, 0.08)' : sh)) as ReturnType<typeof createTheme>['shadows'],
     typography: {
       fontFamily: tokens.font,
       // Modular scale (1.2) — Arabic needs slightly more line height than Latin.
@@ -28,13 +31,21 @@ export function buildTheme(direction: 'rtl' | 'ltr', mode: PaletteMode) {
       button: { textTransform: 'none', fontWeight: 600 },
     },
     components: {
-      MuiButton: { defaultProps: { disableElevation: true } },
+      MuiButton: {
+        defaultProps: { disableElevation: true },
+        styleOverrides: { root: { borderRadius: 10 } },
+        variants: mode === 'light' ? [{
+          props: { variant: 'contained', color: 'primary' },
+          style: { backgroundImage: `linear-gradient(135deg, ${tokens.color.primaryLight} -40%, ${c.primary} 60%)` },
+        }] : [],
+      },
+      MuiChip: { styleOverrides: { root: { borderRadius: 8 } } },
       MuiPaper: {
         defaultProps: { elevation: 0 },
         styleOverrides: { root: { backgroundImage: 'none' } },
       },
       MuiCard: {
-        styleOverrides: { root: { border: `1px solid ${c.line}`, borderRadius: tokens.radius.panel } },
+        styleOverrides: { root: { border: `1px solid ${c.line}`, borderRadius: tokens.radius.panel, boxShadow: mode === 'light' ? '0 2px 12px rgba(23, 105, 224, 0.06)' : 'none' } },
       },
       MuiTextField: { defaultProps: { fullWidth: true, size: 'small' } },
       MuiTableCell: { styleOverrides: { head: { fontWeight: 600, color: c.inkMuted } } },

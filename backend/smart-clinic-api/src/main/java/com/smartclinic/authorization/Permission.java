@@ -53,7 +53,13 @@ public enum Permission {
 
     // Finance
     PAYMENT_VIEW(CLINIC),
-    PAYMENT_REFUND(CLINIC);
+    PAYMENT_REFUND(CLINIC),
+    /** See the cash desk: receipts, expenses and day totals. */
+    CASH_VIEW(CLINIC),
+    /** Take payments, record expenses, void entries and close the day. */
+    CASH_MANAGE(CLINIC),
+    /** Income and visit reports. */
+    REPORTS_VIEW(CLINIC);
 
     private final PermissionScope scope;
     Permission(PermissionScope scope) { this.scope = scope; }

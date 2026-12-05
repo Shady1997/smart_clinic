@@ -92,6 +92,8 @@ public enum ErrorCode {
     PATIENT_ALREADY_LINKED(HttpStatus.CONFLICT),
     POSSIBLE_DUPLICATE_PATIENT(HttpStatus.CONFLICT),
     NATIONAL_ID_INVALID(HttpStatus.BAD_REQUEST),
+    CASH_DAY_CLOSED(HttpStatus.CONFLICT),
+    CASH_ENTRY_NOT_FOUND(HttpStatus.NOT_FOUND),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final HttpStatus status;

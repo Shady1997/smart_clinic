@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography,
+  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Switch, Tooltip, TextField, Typography,
 } from '@mui/material';
 import AddBusinessOutlined from '@mui/icons-material/AddBusinessOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ import { ErrorAlert } from '@/components/ErrorAlert';
 import { useCan } from '@/permissions/Can';
 import type { Clinic } from '@/types/api';
 import { useWorkspace } from './WorkspaceContext';
-import { SPECIALTIES } from './OnboardingPage';
+import { SpecialtyField } from '@/modules/specialty/SpecialtyField';
 
 interface ClinicForm { name: string; city: string; area: string; street: string; phone: string; specialtyCode: string; listedInDirectory: boolean }
 const empty: ClinicForm = { name: '', city: '', area: '', street: '', phone: '', specialtyCode: 'GENERAL_PRACTICE', listedInDirectory: true };
@@ -47,6 +47,11 @@ export function ClinicsPage() {
     },
   });
 
+  const visibility = useMutation({
+    mutationFn: (v: { id: string; listed: boolean }) => api<Clinic>({ method: 'PATCH', url: `/clinics/${v.id}/visibility`, data: { listed: v.listed } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['workspaces'] }),
+  });
+
   const open = (id: string) => { select({ organizationId: organization!.id, clinicId: id }); navigate('/'); };
   const set = (patch: Partial<ClinicForm>) => setDialog((x) => x && { ...x, form: { ...x.form, ...patch } });
 
@@ -67,6 +72,7 @@ export function ClinicsPage() {
           {t('clinics.created', { name: created.name })}
         </Alert>
       )}
+      <ErrorAlert error={visibility.error} />
       <Stack spacing={1.5}>
         {clinics.map(({ clinic: c, roles }) => {
           const current = c.id === clinic?.id;
@@ -87,7 +93,18 @@ export function ClinicsPage() {
                   )}
                 </Box>
                 {current ? (
-                  canEditCurrent && <Button variant="outlined" onClick={() => { save.reset(); setDialog({ mode: 'edit', form: toForm(c) }); }}>{t('clinics.edit')}</Button>
+                  canEditCurrent && (
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                      <Tooltip title={t('clinics.visibleHint')}>
+                        <FormControlLabel sx={{ m: 0 }} label={c.listedInDirectory === false ? t('clinics.hidden') : t('clinics.visible')}
+                          control={<Switch checked={c.listedInDirectory !== false} disabled={visibility.isPending}
+                            onChange={(e) => visibility.mutate({ id: c.id, listed: e.target.checked })}
+                            slotProps={{ input: { 'aria-label': t('clinics.visibleToggle') } }} />} />
+                      </Tooltip>
+                      <Button variant="text" onClick={() => navigate('/settings/clinic-page')}>{t('clinics.publicPage')}</Button>
+                      <Button variant="outlined" onClick={() => { save.reset(); setDialog({ mode: 'edit', form: toForm(c) }); }}>{t('clinics.edit')}</Button>
+                    </Stack>
+                  )
                 ) : (
                   roles.length > 0 && <Button variant="outlined" onClick={() => open(c.id)}>{t('clinics.switch')}</Button>
                 )}
@@ -113,9 +130,7 @@ export function ClinicsPage() {
               <TextField label={t('clinics.street')} value={dialog.form.street} onChange={(e) => set({ street: e.target.value })} />
               <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={`${t('auth.phone')} (${t('common.optional')})`} value={dialog.form.phone}
                 helperText={t('auth.phoneHint')} onChange={(e) => set({ phone: e.target.value })} />
-              <TextField select label={t('onboarding.specialty')} value={dialog.form.specialtyCode} onChange={(e) => set({ specialtyCode: e.target.value })}>
-                {SPECIALTIES.map((s) => <MenuItem key={s} value={s}>{t(`specialties.${s}`)}</MenuItem>)}
-              </TextField>
+              <SpecialtyField label={t('onboarding.specialty')} value={dialog.form.specialtyCode} onChange={(v) => set({ specialtyCode: v })} />
               <Box>
                 <FormControlLabel label={t('clinics.listed')}
                   control={<Switch checked={dialog.form.listedInDirectory} onChange={(e) => set({ listedInDirectory: e.target.checked })} />} />

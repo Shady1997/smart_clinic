@@ -32,10 +32,11 @@ public class PatientController {
             @Size(max = 120) String emergencyContactName,
             @Pattern(regexp = PHONE, message = "Enter a valid phone number") String emergencyContactPhone,
             boolean confirmNotDuplicate,
-            Long version) {
+            Long version,
+            Boolean whatsappOptIn) {
         PatientInput toInput() {
             return new PatientInput(fullName, phone, email, dateOfBirth, gender, nationalId, city, addressDetails,
-                    preferredLanguage, emergencyContactName, emergencyContactPhone, confirmNotDuplicate);
+                    preferredLanguage, emergencyContactName, emergencyContactPhone, confirmNotDuplicate, whatsappOptIn);
         }
     }
 

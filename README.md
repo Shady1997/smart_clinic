@@ -195,6 +195,30 @@ The **Admin → System** page shows which provider is active.
 | `NOTIFY_DEFAULT_EMAIL_CATEGORIES=` | Categories emailed to people who haven't chosen their own: `APPOINTMENTS,CLINICAL,ACCOUNT,BILLING,CHAT,FOLLOWUP`. Empty means all except ACCOUNT. Each user can change this on their notifications page (bell icon → see all) |
 | `NOTIFY_RETENTION_DAYS=90` | In-app notifications older than this are deleted |
 
+### 4.4b WhatsApp confirmations and reminders
+
+**No setup needed for the basic version:** on **Appointments**, each booked patient has a green WhatsApp button. It opens WhatsApp (phone or web) with a ready reminder in the patient's language; the receptionist just presses *Send*.
+
+**Automatic messages** (booking confirmation + reminder before the visit) use Meta's WhatsApp Business Cloud API:
+1. Create a Meta Business account at business.facebook.com and add your clinic's number in **WhatsApp Manager**.
+2. At developers.facebook.com → your app → **WhatsApp → API Setup**, copy the **Phone number ID** and create a permanent **access token** (System user → Generate token → `whatsapp_business_messaging`).
+3. In WhatsApp Manager → **Message templates**, create two *Utility* templates, `appointment_confirmation` and `appointment_reminder`, each with 4 values: `{{1}}` patient, `{{2}}` doctor, `{{3}}` clinic, `{{4}}` date and time. Wait for approval.
+4. In `.env` set `WHATSAPP_ENABLED=true`, `WHATSAPP_PHONE_NUMBER_ID=…`, `WHATSAPP_ACCESS_TOKEN=…` (and the template names/languages if different), then `docker compose up -d`.
+5. In the app: **Clinic web page → WhatsApp confirmations and reminders** → on.
+
+Messages go **only** to patients who agreed: the receptionist ticks *"The patient agrees to … WhatsApp"* when registering them, and patients tick *"Send me … on WhatsApp"* when booking online. To try without Meta, use `WHATSAPP_PROVIDER=log` (messages are written to the API log).
+
+### 4.4c Daily backup
+
+The `backup` container saves the database and uploaded files **every day** into the `backups/` folder of the project (`BACKUP_DIR`), at `BACKUP_HOUR` (UTC) and keeps `BACKUP_KEEP_DAYS` days (default 14). It also makes one copy a few minutes after starting. Copy that folder off the computer regularly (USB / Google Drive).
+
+Restore a database copy (this **replaces** the current data):
+```bash
+docker compose cp backups/db-<date>.archive.gz mongo:/tmp/db.gz
+docker compose exec mongo mongorestore --drop --gzip --archive=/tmp/db.gz
+```
+The organization owner can also download all of the organization's data at any time: **Settings → Download all data** (a ZIP of JSON files).
+
 ### 4.5 Other settings
 
 All of these are in `.env`:
@@ -292,6 +316,21 @@ A free cloud server with automatic HTTPS is also possible: [documentation/hostin
    - **Assign roles:** on **Staff**, press **Roles** next to a person to give them built-in or custom roles, or **Suspend** them. Changes apply straight away.
    - **Rules that always apply:** you can only grant permissions you have yourself, and finalizing visits, approving prescriptions and accepting AI suggestions always stay with doctors.
 7. **Security:** turn on two-step verification under **Security**.
+8. **Your public profile (optional, recommended):** menu **My public profile**. Add a photo (optional), title (د. / Dr.), the name shown to patients, specialty, a one-line description, years of experience, about you, degrees, services and languages. Press **Save draft** any time. Press **Preview as patients see it** — a window shows your card exactly as patients will see it, with your price and hours. Press **Accept and publish**, or **Edit** to go back. Patients only ever see the published version.
+9. **Clinic web page:** menu **Clinic web page**.
+   - **Visible to patients** — the hide/unhide switch. A hidden clinic disappears from *Find a clinic* and its web page stops working; staff and existing patients are not affected. The same switch is on **Clinics** next to the current clinic.
+   - **Web address** — e.g. `your-address/c/smile-dental`. Copy it, open it, or show the **QR code** to print for the reception.
+   - **Logo and clinic photo** — both optional (JPG/PNG/WebP, up to 2 MB, virus-scanned).
+   - Tagline, about, extra **specialties** (patients searching any of them find you), services, facilities, insurance, WhatsApp number, map link and directions.
+   - **Preview as patients see it → Accept and publish**, exactly like the doctor profile.
+   - Patients open the page without an account; **Book online** asks them to sign in or sign up as a patient and then continues the booking.
+10. **Cash desk (الخزنة):** menu **Cash desk**.
+    - **Receive payment** (cash, card, mobile wallet, InstaPay, bank transfer) prints a numbered receipt. From **Appointments**, the **Collect payment** button fills in the patient, doctor and price; the appointment then shows *Paid · receipt N*.
+    - **Record expense** (rent, salaries, supplies…). Mistakes are **voided with a reason**, never deleted.
+    - At the end of the day: **Close the day**, type the cash you counted; the difference (over/short) is saved and the day is locked.
+    - Receptionists can use the cash desk; reports are for doctors, managers and accountants (change it in **Roles & permissions**).
+11. **Reports:** menu **Reports** — money received at the clinic and online, expenses, net, appointments, visits and new patients, per day, per doctor, per payment method and per category. **Download (Excel/CSV)** for your accountant.
+12. **Printed prescriptions** show your clinic logo, your title, name and specialty from your published profile.
 
 ---
 
@@ -309,8 +348,10 @@ A free cloud server with automatic HTTPS is also possible: [documentation/hostin
 2. Filter by **city**, **area**, **specialty** or clinic name. Optionally switch on *Only clinics that take online bookings*.
 3. Each clinic card shows the address, specialty and starting price. When the doctor gives an online discount, it shows **"10% off online"** with the regular price struck through.
 4. Press **Book an appointment**, then choose the doctor and a free time. The dialog shows the fee, the online price and the saving (e.g. "Save 10% (30 EGP) by booking online").
-5. The first time at a clinic, the patient ticks **"I agree to share my profile with … "**. This connects their profile to that clinic, exactly like showing a code at reception, and the consent is recorded.
-6. Payment and confirmation then work as in 8.4. The clinic appears under **My clinics** from now on. The discounted price is saved on the appointment, so reception charges the same amount at the clinic.
+5. Press **Clinic page** on a card to see the clinic's full page (doctors' photos and profiles, hours, map, WhatsApp). Patients can also open a clinic's page directly from a link or QR code the clinic shares.
+6. The first time at a clinic, the patient ticks **"I agree to share my profile with … "**. This connects their profile to that clinic, exactly like showing a code at reception, and the consent is recorded.
+   They can also tick **Send me booking confirmations and reminders on WhatsApp**.
+7. Payment and confirmation then work as in 8.4. The clinic appears under **My clinics** from now on. The discounted price is saved on the appointment, so reception charges the same amount at the clinic.
 
 ### 8.3 Book from "My clinics"
 1. Under **My clinics**, the patient presses **Book appointment** next to the clinic.

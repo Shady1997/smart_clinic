@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { Card, CardContent, FormControlLabel, Snackbar, Stack, Switch, Typography } from '@mui/material';
+import { Button, Card, CardContent, FormControlLabel, Snackbar, Stack, Switch, Typography } from '@mui/material';
+import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
+import { http } from '@/services/api';
+import { saveFile } from '@/services/saveFile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/services/api';
@@ -9,7 +12,14 @@ import type { Organization } from '@/types/api';
 
 export function SettingsPage() {
   const { t } = useTranslation();
-  const { organization } = useWorkspace();
+  const { organization, organizationRoles } = useWorkspace();
+  const isOwner = organizationRoles.includes('ORG_OWNER');
+  const exportAll = useMutation({
+    mutationFn: async () => {
+      const r = await http.get<Blob>(`/organizations/${organization!.id}/export`, { responseType: 'blob', timeout: 0 });
+      await saveFile(r.data, `smart-clinic-data-${new Date().toISOString().slice(0, 10)}.zip`);
+    },
+  });
   const qc = useQueryClient();
   const [toast, setToast] = useState(false);
   const save = useMutation({
@@ -61,6 +71,18 @@ export function SettingsPage() {
           </Stack>
         </CardContent>
       </Card>
+      {isOwner && (
+        <Card sx={{ mt: 2 }}>
+          <CardContent>
+            <Typography variant="h4" component="h2" sx={{ mb: 1 }}>{t('settings.exportTitle')}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t('settings.exportHint')}</Typography>
+            <ErrorAlert error={exportAll.error} />
+            <Button variant="outlined" startIcon={<DownloadOutlined />} disabled={exportAll.isPending} onClick={() => exportAll.mutate()}>
+              {exportAll.isPending ? t('settings.exporting') : t('settings.exportButton')}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       <Snackbar open={toast} autoHideDuration={3000} onClose={() => setToast(false)} message={t('settings.saved')} />
     </>
   );

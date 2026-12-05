@@ -12,6 +12,7 @@ interface WorkspaceValue {
   clinic: Clinic | null;
   permissions: Set<Permission>;
   clinicRoles: string[];
+  organizationRoles: string[];
   /** Error from resolving the active workspace, e.g. MFA_REQUIRED or TENANT_ACCESS_DENIED. */
   contextError: unknown;
   select: (sel: WorkspaceSelection) => void;
@@ -70,6 +71,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     clinic,
     permissions: new Set(contextQuery.data?.permissions ?? []),
     clinicRoles: contextQuery.data?.clinicRoles ?? [],
+    organizationRoles: contextQuery.data?.organizationRoles ?? [],
     contextError: contextQuery.error,
     select,
     refresh: () => workspacesQuery.refetch(),

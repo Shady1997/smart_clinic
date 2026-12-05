@@ -22,7 +22,7 @@ import java.util.List;
 @RequestMapping("/api/v1/directory")
 public class DirectoryController {
     public record BookRequest(@NotBlank String doctorId, @NotNull Instant startAt, @Size(max = 300) String reason,
-                              boolean consentToShareProfile) {}
+                              boolean consentToShareProfile, boolean whatsappReminders) {}
 
     private final DirectoryService directory;
     private final DeletionGuard deletion;
@@ -64,6 +64,6 @@ public class DirectoryController {
                                                                  @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         String userId = CurrentUser.require().userId();
         deletion.requireNotPending(userId);
-        return ApiResponse.ok(directory.book(userId, clinicId, r.doctorId(), r.startAt(), r.reason(), r.consentToShareProfile(), idempotencyKey));
+        return ApiResponse.ok(directory.book(userId, clinicId, r.doctorId(), r.startAt(), r.reason(), r.consentToShareProfile(), r.whatsappReminders(), idempotencyKey));
     }
 }

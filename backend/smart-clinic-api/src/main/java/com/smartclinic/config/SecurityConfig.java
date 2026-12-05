@@ -44,7 +44,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
                         "/api/v1/auth/logout", "/api/v1/auth/verify-email", "/api/v1/auth/forgot-password",
                         "/api/v1/auth/reset-password", "/api/v1/auth/mfa/verify", "/api/v1/payments/webhooks/**",
-                        "/api/v1/invitations/preview").permitAll()
+                        "/api/v1/invitations/preview", "/api/v1/public/**").permitAll()
                 .requestMatchers("/ws", "/ws/**").permitAll() // authenticated on STOMP CONNECT (RealtimeAuthInterceptor)
                 .requestMatchers("/actuator/prometheus").permitAll() // internal management port only in production (application-prod.yml)
                 .requestMatchers("/actuator/health/**", "/api/v1/openapi/**", "/api/v1/docs/**",

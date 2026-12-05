@@ -69,6 +69,7 @@ function serverMessages(): string[] {
     const starts = [new RegExp(`ErrorCode\\.(?:${CODES})(?:\\.name\\(\\))?\\s*,\\s*`, 'g')];
     if (new RegExp(`void bad\\(String m\\) \\{ throw new BusinessException\\(ErrorCode\\.(?:${CODES})`).test(s)) starts.push(/\bbad\(\s*(?=")/g);
     if (/BusinessException state\(String m\)/.test(s)) starts.push(/\bstate\(\s*(?=")/g);
+    if (new RegExp(`BusinessException invalid\\(String message\\) \\{ return new BusinessException\\(ErrorCode\\.(?:${CODES})`).test(s)) starts.push(/\binvalid\(\s*(?=")/g);
     for (const re of starts) for (const m of s.matchAll(re)) {
       const e = exprAt(s, m.index! + m[0].length);
       if (e.includes('"')) out.add(sample(e));

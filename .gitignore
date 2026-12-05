@@ -12,3 +12,4 @@ backend/smart-clinic-api/data/
 .env.ngrok
 .env.*
 !.env.example
+backups/

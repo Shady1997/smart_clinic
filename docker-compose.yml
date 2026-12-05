@@ -111,6 +111,16 @@ services:
       NOTIFY_EMAIL_ENABLED: ${NOTIFY_EMAIL_ENABLED:-true}
       NOTIFY_DEFAULT_EMAIL_CATEGORIES: ${NOTIFY_DEFAULT_EMAIL_CATEGORIES:-}
       NOTIFY_RETENTION_DAYS: ${NOTIFY_RETENTION_DAYS:-90}
+      # ── WhatsApp ──
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+      WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-cloud}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v21.0}
+      WHATSAPP_CONFIRMATION_TEMPLATE: ${WHATSAPP_CONFIRMATION_TEMPLATE:-appointment_confirmation}
+      WHATSAPP_REMINDER_TEMPLATE: ${WHATSAPP_REMINDER_TEMPLATE:-appointment_reminder}
+      WHATSAPP_LANGUAGE_AR: ${WHATSAPP_LANGUAGE_AR:-ar}
+      WHATSAPP_LANGUAGE_EN: ${WHATSAPP_LANGUAGE_EN:-en}
       # ── documents, drugs, limits ──
       SCANNER_TYPE: ${SCANNER_TYPE:-clamav}
       MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-50MB}
@@ -128,6 +138,21 @@ services:
       retries: 30
       start_period: 60s
     restart: unless-stopped
+
+  # Daily backup of the database and uploaded files into ./backups (kept BACKUP_KEEP_DAYS days).
+  # Restore: see README → "Backups". Copy the backups folder off this computer regularly (USB, cloud drive).
+  backup:
+    image: mongo:7.0
+    restart: unless-stopped
+    depends_on: { mongo: { condition: service_healthy } }
+    entrypoint: ["/bin/sh", "/daily-backup.sh"]
+    environment:
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./infrastructure/backup/daily-backup.sh:/daily-backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - documents-data:/documents:ro
 
   web:
     build:

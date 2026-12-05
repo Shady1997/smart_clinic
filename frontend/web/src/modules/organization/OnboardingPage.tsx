@@ -15,7 +15,8 @@ import { useAuth } from '@/modules/auth/AuthContext';
 import { useWorkspace } from './WorkspaceContext';
 import type { CountryProfile, Workspace } from '@/types/api';
 
-export const SPECIALTIES = ['GENERAL_PRACTICE', 'CARDIOLOGY', 'DERMATOLOGY', 'PEDIATRICS', 'ORTHOPEDICS', 'NEUROLOGY'] as const;
+import { SpecialtyField } from '@/modules/specialty/SpecialtyField';
+export { SPECIALTIES } from '@/modules/specialty/specialties';
 
 const schema = z.object({
   type: z.enum(['INDIVIDUAL', 'MEDICAL_GROUP']),
@@ -100,9 +101,7 @@ export function OnboardingPage() {
         </Box>
         {type === 'INDIVIDUAL' && (
           <Controller name="specialtyCode" control={control} render={({ field }) => (
-            <TextField select label={t('onboarding.specialty')} {...field}>
-              {SPECIALTIES.map((s) => <MenuItem key={s} value={s}>{t(`specialties.${s}`)}</MenuItem>)}
-            </TextField>
+            <SpecialtyField label={t('onboarding.specialty')} value={field.value ?? ''} onChange={field.onChange} />
           )} />
         )}
         <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting}>{t('onboarding.create')}</Button>

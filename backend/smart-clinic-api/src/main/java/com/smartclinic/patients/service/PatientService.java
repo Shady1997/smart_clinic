@@ -42,7 +42,8 @@ import java.util.regex.Pattern;
 public class PatientService {
     public record PatientInput(String fullName, String phone, String email, LocalDate dateOfBirth, Gender gender,
                                String nationalId, String city, String addressDetails, String preferredLanguage,
-                               String emergencyContactName, String emergencyContactPhone, boolean confirmNotDuplicate) {}
+                               String emergencyContactName, String emergencyContactPhone, boolean confirmNotDuplicate,
+                               Boolean whatsappOptIn) {}
     public record PatientView(String id, String medicalRecordNumber, Demographics demographics, LocalDate dateOfBirth,
                               Gender gender, String nationalIdMasked, RegistrationSource linkSource, Instant linkedAt,
                               Long version) {}
@@ -284,12 +285,21 @@ public class PatientService {
      * agreeing to share the profile (recorded as a CLINIC_CONNECTION consent given in the portal).
      * Returns the patient id. Already connected → nothing changes.
      */
-    public String connectSelf(String userId, String clinicId) {
+    public String connectSelf(String userId, String clinicId) { return connectSelf(userId, clinicId, false); }
+
+    /** whatsappOptIn: the patient asked for WhatsApp confirmations and reminders from this clinic. */
+    public String connectSelf(String userId, String clinicId, boolean whatsappOptIn) {
         var patient = patients.findByPlatformUserId(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_FAILED, "Create your profile first."));
         var existing = links.findByClinicIdAndPatientId(clinicId, patient.getId());
         if (existing.isPresent()) {
-            if (ACTIVE.equals(existing.get().getStatus())) return patient.getId();
+            if (ACTIVE.equals(existing.get().getStatus())) {
+                if (whatsappOptIn && !Boolean.TRUE.equals(existing.get().getDemographics().getWhatsappOptIn())) {
+                    existing.get().getDemographics().setWhatsappOptIn(true);
+                    links.save(existing.get());
+                }
+                return patient.getId();
+            }
             throw new BusinessException(ErrorCode.CLINIC_NOT_FOUND, "Online booking isn't available for you at this clinic. Please contact the clinic.");
         }
         var profile = patient.getSelfProfile();
@@ -308,6 +318,7 @@ public class PatientService {
         copy.setPreferredLanguage(profile.getPreferredLanguage());
         copy.setEmergencyContactName(profile.getEmergencyContactName());
         copy.setEmergencyContactPhone(normalizePhone(profile.getEmergencyContactPhone()));
+        if (whatsappOptIn) copy.setWhatsappOptIn(true);
 
         var consent = consents.grant(userId, patient.getId(), clinic.getOrganizationId(), clinicId,
                 ConsentType.CLINIC_CONNECTION, ConsentMethod.PATIENT_PORTAL, null, profile.getPreferredLanguage());
@@ -374,6 +385,7 @@ public class PatientService {
         d.setPreferredLanguage(in.preferredLanguage());
         d.setEmergencyContactName(in.emergencyContactName());
         d.setEmergencyContactPhone(normalizePhone(in.emergencyContactPhone()));
+        d.setWhatsappOptIn(Boolean.TRUE.equals(in.whatsappOptIn()) ? Boolean.TRUE : null);
         return d;
     }
 

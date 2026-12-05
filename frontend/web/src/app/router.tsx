@@ -41,6 +41,12 @@ import { PatientOnly } from './PatientOnly';
 import { RolesPage } from '@/modules/roles/RolesPage';
 import { FindClinicPage } from '@/modules/directory/FindClinicPage';
 import { ClinicsPage } from '@/modules/organization/ClinicsPage';
+import { ClinicPublicPage } from '@/modules/profiles/ClinicPublicPage';
+import { DoctorProfilePage } from '@/modules/profiles/DoctorProfilePage';
+import { ClinicPageEditor } from '@/modules/profiles/ClinicPageEditor';
+import { CashDeskPage } from '@/modules/cashdesk/CashDeskPage';
+import { ReceiptPrintPage } from '@/modules/cashdesk/ReceiptPrintPage';
+import { ReportsPage } from '@/modules/reports/ReportsPage';
 
 function RequireAuth() {
   const { status, signedOut } = useAuth();
@@ -84,6 +90,7 @@ export const router = createBrowserRouter([
   { path: '/privacy', element: <LegalPage doc="privacy" /> },
   { path: '/terms', element: <LegalPage doc="terms" /> },
   { path: '/invitations/accept', element: <AcceptInvitationPage /> },
+  { path: '/c/:slug', element: <ClinicPublicPage /> },
   {
     element: <RequireAuth />,
     children: [
@@ -115,6 +122,7 @@ export const router = createBrowserRouter([
       },
       { path: '/payments/return', element: <PaymentReturnPage /> },
       { path: '/prescriptions/:id/print', element: <PrescriptionPrintPage /> },
+      { path: '/cash/receipts/:id', element: <ReceiptPrintPage /> },
       { path: '/pay/sandbox/:paymentId', element: <SandboxCheckoutPage /> },
       {
         element: <StaffWorkspace />,
@@ -130,6 +138,10 @@ export const router = createBrowserRouter([
           { path: '/audit', element: <AuditPage /> },
           { path: '/settings', element: <SettingsPage /> },
           { path: '/settings/clinics', element: <ClinicsPage /> },
+          { path: '/settings/clinic-page', element: <ClinicPageEditor /> },
+          { path: '/profile/doctor', element: <DoctorProfilePage /> },
+          { path: '/cash', element: <CashDeskPage /> },
+          { path: '/reports', element: <ReportsPage /> },
           { path: '/security', element: <SecurityPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/payments', element: <PaymentsPage /> },

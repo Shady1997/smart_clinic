@@ -29,6 +29,11 @@ services:
       test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
   web:
     ports: !reset []
+  backup:
+    volumes: !override
+      - ./infrastructure/backup/daily-backup.sh:/daily-backup.sh:ro
+      - ${BACKUP_DIR:-./backups}/public:/backups
+      - documents-data:/documents:ro
   # Mail viewer stays local to the VM (port 8025) — emails are captured, not delivered.
   ngrok:
     image: ngrok/ngrok:3

@@ -20,6 +20,10 @@ import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import StoreOutlined from '@mui/icons-material/StoreOutlined';
 import ShieldOutlined from '@mui/icons-material/ShieldOutlined';
+import PointOfSaleOutlined from '@mui/icons-material/PointOfSaleOutlined';
+import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
+import AccountBoxOutlined from '@mui/icons-material/AccountBoxOutlined';
+import WebOutlined from '@mui/icons-material/WebOutlined';
 import { Alert } from '@mui/material';
 import { ApiError } from '@/services/api';
 import { NotificationBell } from '@/modules/notifications/NotificationBell';
@@ -30,18 +34,20 @@ import { useAuth } from '@/modules/auth/AuthContext';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { tokens } from '@/theme/tokens';
+import { alpha } from '@mui/material/styles';
+import { BrandLogo } from '@/components/BrandLogo';
 import type { Permission } from '@/types/api';
 
 const SIDEBAR = 248;
 
-interface NavItem { to: string; label: string; icon: JSX.Element; perm?: Permission }
+interface NavItem { to: string; label: string; icon: JSX.Element; perm?: Permission; show?: boolean }
 
 export function AppLayout() {
   const { t } = useTranslation();
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const [open, setOpen] = useState(false);
-  const { permissions, contextError } = useWorkspace();
+  const { permissions, contextError, clinicRoles } = useWorkspace();
   const location = useLocation();
   const mfaBlocked = contextError instanceof ApiError && contextError.code === 'MFA_REQUIRED';
 
@@ -52,7 +58,11 @@ export function AppLayout() {
     { to: '/follow-ups', label: t('nav.followUps'), icon: <MonitorHeartOutlined />, perm: 'FOLLOWUP_VIEW' },
     { to: '/patients', label: t('nav.patients'), icon: <PeopleAltOutlined />, perm: 'PATIENT_VIEW' },
     { to: '/staff', label: t('nav.staff'), icon: <BadgeOutlined /> },
+    { to: '/cash', label: t('nav.cash'), icon: <PointOfSaleOutlined />, perm: 'CASH_VIEW' },
     { to: '/payments', label: t('nav.payments'), icon: <PaymentsOutlined />, perm: 'PAYMENT_VIEW' },
+    { to: '/reports', label: t('nav.reports'), icon: <InsightsOutlined />, perm: 'REPORTS_VIEW' },
+    { to: '/profile/doctor', label: t('nav.doctorProfile'), icon: <AccountBoxOutlined />, show: clinicRoles.includes('DOCTOR') },
+    { to: '/settings/clinic-page', label: t('nav.clinicPage'), icon: <WebOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
     { to: '/settings/clinics', label: t('nav.clinics'), icon: <StoreOutlined /> },
     { to: '/settings/templates', label: t('nav.templates'), icon: <DynamicFormOutlined />, perm: 'ORG_SETTINGS_UPDATE' },
     { to: '/settings/billing', label: t('nav.billing'), icon: <CreditCardOutlined />, perm: 'SUBSCRIPTION_MANAGE' },
@@ -63,7 +73,7 @@ export function AppLayout() {
 
   const nav = (
     <List sx={{ px: 1.5, py: 2 }} component="nav" aria-label={t('app.name')}>
-      {items.filter((i) => !i.perm || permissions.has(i.perm)).map((i) => (
+      {items.filter((i) => i.show !== false && (!i.perm || permissions.has(i.perm))).map((i) => (
         <ListItemButton
           key={i.to}
           component={NavLink}
@@ -71,8 +81,9 @@ export function AppLayout() {
           end={i.to === '/' || i.to === '/settings'}
           onClick={() => setOpen(false)}
           sx={{
-            borderRadius: 1.5, mb: 0.5,
-            '&.active': { bgcolor: 'action.selected', color: 'primary.main', '& .MuiListItemIcon-root': { color: 'primary.main' } },
+            borderRadius: 2.5, mb: 0.5,
+            '&:hover': { bgcolor: (th) => alpha(th.palette.primary.main, 0.06) },
+            '&.active': { bgcolor: (th) => alpha(th.palette.primary.main, 0.12), fontWeight: 600, color: 'primary.main', '& .MuiListItemIcon-root': { color: 'primary.main' } },
           }}
         >
           <ListItemIcon sx={{ minWidth: 38 }}>{i.icon}</ListItemIcon>
@@ -129,6 +140,7 @@ function ContextBand({ onMenu, showMenu }: { onMenu: () => void; showMenu: boole
       component="header"
       sx={{
         bgcolor: tokens.color.contextBand, color: tokens.color.contextInk,
+        backgroundImage: `linear-gradient(90deg, ${tokens.color.contextBand}, ${tokens.color.contextBandEnd})`,
         display: 'flex', alignItems: 'center', gap: 2, px: { xs: 1.5, md: 3 }, minHeight: 64,
         position: 'sticky', top: 0, zIndex: (th) => th.zIndex.appBar,
       }}
@@ -136,7 +148,7 @@ function ContextBand({ onMenu, showMenu }: { onMenu: () => void; showMenu: boole
       {showMenu && (
         <IconButton color="inherit" onClick={onMenu} aria-label={t('common.menu')}><MenuIcon /></IconButton>
       )}
-      <Typography sx={{ fontWeight: 700, whiteSpace: 'nowrap', display: { xs: 'none', sm: 'block' } }}>{t('app.name')}</Typography>
+      <Box sx={{ display: { xs: 'none', sm: 'block' } }}><BrandLogo size={30} color="#FFFFFF" badge /></Box>
       <Divider orientation="vertical" flexItem sx={{ borderColor: 'rgba(255,255,255,0.18)', display: { xs: 'none', sm: 'block' } }} />
 
       <Button

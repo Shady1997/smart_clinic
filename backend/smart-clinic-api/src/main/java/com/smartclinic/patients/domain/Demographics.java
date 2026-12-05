@@ -14,4 +14,6 @@ public class Demographics {
     private String preferredLanguage;
     private String emergencyContactName;
     private String emergencyContactPhone;
+    /** The patient agreed to booking confirmations and reminders on WhatsApp. */
+    private Boolean whatsappOptIn;
 }

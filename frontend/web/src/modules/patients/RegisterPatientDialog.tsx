@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Alert, AlertTitle, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, List, ListItemButton,
+  Alert, AlertTitle, Box, Button, Checkbox, Dialog, FormControlLabel, DialogActions, DialogContent, DialogTitle, List, ListItemButton,
   ListItemText, MenuItem, Stack, TextField, useMediaQuery, useTheme,
 } from '@mui/material';
 import { useForm } from 'react-hook-form';
@@ -25,6 +25,7 @@ const schema = z.object({
   addressDetails: z.string().max(300).optional(),
   emergencyContactName: z.string().max(120).optional(),
   emergencyContactPhone: phone,
+  whatsappOptIn: z.boolean().optional(),
 });
 type Form = z.infer<typeof schema>;
 
@@ -105,6 +106,7 @@ export function RegisterPatientDialog({ open, onClose, onCreated, onOpenExisting
             <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('patients.emergencyPhone')} type="tel"
               error={!!err.emergencyContactPhone} {...register('emergencyContactPhone')} />
           </Box>
+          <FormControlLabel control={<Checkbox {...register('whatsappOptIn')} />} label={t('patients.whatsappOptIn')} />
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>

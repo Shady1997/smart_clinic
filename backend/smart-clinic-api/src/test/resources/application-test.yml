@@ -28,3 +28,6 @@ app:
     auth-per-minute: 100000
     webhook-per-minute: 100000
     trust-forwarded-for: false
+  whatsapp:
+    enabled: true
+    provider: log

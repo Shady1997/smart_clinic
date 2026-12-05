@@ -30,7 +30,8 @@ export function RegisterPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { register, handleSubmit, control, formState } = useForm<Form>({
     resolver: zodResolver(schema),
-    defaultValues: { userType: 'DOCTOR', phone: '' },
+    // Coming from a clinic's page to book → most likely a patient.
+    defaultValues: { userType: (location.state as { asPatient?: boolean } | null)?.asPatient ? 'PATIENT' : 'DOCTOR', phone: '' },
   });
 
   const onSubmit = handleSubmit(async (f) => {

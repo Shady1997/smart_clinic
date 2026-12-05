@@ -4,7 +4,7 @@ import type { ConsentMethod, ConsentType, Gender, PageResult, PatientConsent, Pa
 export interface PatientForm {
   fullName: string; phone?: string; email?: string; dateOfBirth?: string; gender?: Gender; nationalId?: string;
   city?: string; addressDetails?: string; emergencyContactName?: string; emergencyContactPhone?: string;
-  confirmNotDuplicate?: boolean;
+  confirmNotDuplicate?: boolean; whatsappOptIn?: boolean;
 }
 
 const clean = <T extends object>(o: T) =>
