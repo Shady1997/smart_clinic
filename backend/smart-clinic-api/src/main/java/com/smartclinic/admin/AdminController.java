@@ -20,9 +20,30 @@ public class AdminController {
     private final AdminService admin;
     private final AdminGuard guard;
 
+    private com.smartclinic.ops.authguard.IpBlockService ipBlocks;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setIpBlocks(com.smartclinic.ops.authguard.IpBlockService ipBlocks) { this.ipBlocks = ipBlocks; }
+
     public AdminController(AdminService admin, AdminGuard guard) {
         this.admin = admin;
         this.guard = guard;
+    }
+
+    /** Public IPs blocked after too many failed sign-ins / sign-ups. */
+    @GetMapping("/blocked-ips")
+    public ApiResponse<List<com.smartclinic.ops.authguard.IpBlockService.BlockedIp>> blockedIps() {
+        guard.require();
+        return ApiResponse.ok(ipBlocks.blocked());
+    }
+
+    @DeleteMapping("/blocked-ips/{ip}")
+    public ApiResponse<Map<String, Boolean>> unblock(@PathVariable String ip) {
+        guard.require();
+        if (!ip.matches("[0-9a-fA-F.:]{2,45}")) throw new com.smartclinic.common.error.BusinessException(
+                com.smartclinic.common.error.ErrorCode.VALIDATION_FAILED, "That isn't an IP address.");
+        ipBlocks.unblock(ip);
+        return ApiResponse.ok(Map.of("unblocked", true));
     }
 
     @GetMapping("/overview")

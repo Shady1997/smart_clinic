@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Alert, Box, Button, FormControl, FormControlLabel, FormLabel, Link, Radio, RadioGroup, Stack, TextField, Typography,
@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { ErrorAlert } from '@/components/ErrorAlert';
+import { Recaptcha, type RecaptchaHandle } from '@/components/Recaptcha';
+import { usePublicConfig } from '@/services/publicConfig';
 import { api } from '@/services/api';
 import { useAuth } from './AuthContext';
 
@@ -34,18 +36,29 @@ export function RegisterPage() {
     defaultValues: { userType: (location.state as { asPatient?: boolean } | null)?.asPatient ? 'PATIENT' : 'DOCTOR', phone: '' },
   });
 
+  const config = usePublicConfig();
+  const captcha = config.data?.captcha.enabled ? config.data.captcha.siteKey : undefined;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<RecaptchaHandle>(null);
+
   const onSubmit = handleSubmit(async (f) => {
     setError(null);
+    let registered = false;
     try {
       const r = await api<{ emailVerificationRequired: boolean }>({
         method: 'POST', url: '/auth/register',
         data: { ...f, phone: f.phone || undefined, preferredLanguage: i18n.language },
+        headers: captchaToken ? { 'X-Captcha-Token': captchaToken } : undefined,
       });
+      registered = true;
       if (r.emailVerificationRequired) return setSentTo(f.email);
-      await login(f.email, f.password);
+      // The same robot-check answer is accepted once more for this automatic sign-in.
+      await login(f.email, f.password, captchaToken);
       navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true });
     } catch (e) {
+      if (registered) { navigate('/login', { replace: true, state: location.state }); return; }
       setError(e);
+      captchaRef.current?.reset();
     }
   });
 
@@ -79,7 +92,8 @@ export function RegisterPage() {
           error={!!err.phone} helperText={err.phone ? t('auth.invalidPhone') : t('auth.phoneHint')} {...register('phone')} />
         <TextField label={t('auth.password')} type="password" autoComplete="new-password"
           error={!!err.password} helperText={t('auth.passwordHint')} {...register('password')} />
-        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting}>{t('auth.register')}</Button>
+        {captcha && <Recaptcha ref={captchaRef} siteKey={captcha} onToken={setCaptchaToken} />}
+        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting || config.isLoading || (!!captcha && !captchaToken)}>{t('auth.register')}</Button>
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
           {t('privacy.agreePrefix')} <Link component={RouterLink} to="/terms">{t('privacy.termsLink')}</Link> {t('privacy.and')}{' '}
           <Link component={RouterLink} to="/privacy">{t('privacy.policyLink')}</Link>.

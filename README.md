@@ -195,6 +195,20 @@ The **Admin → System** page shows which provider is active.
 | `NOTIFY_DEFAULT_EMAIL_CATEGORIES=` | Categories emailed to people who haven't chosen their own: `APPOINTMENTS,CLINICAL,ACCOUNT,BILLING,CHAT,FOLLOWUP`. Empty means all except ACCOUNT. Each user can change this on their notifications page (bell icon → see all) |
 | `NOTIFY_RETENTION_DAYS=90` | In-app notifications older than this are deleted |
 
+### 4.4a Protecting sign-in and sign-up (reCAPTCHA and IP blocking)
+
+- **IP blocking is on by default.** When one public IP makes **10 failed sign-ins or sign-ups within 15 minutes**, that IP cannot sign in or sign up for **1 hour**. The person sees *"Too many failed attempts from your network…"* with the minutes left.
+  - Successful sign-ins are not counted, so a whole clinic on one internet connection signs in normally.
+  - Addresses on your own network (192.168.x.x, 10.x.x.x, and this computer) are never blocked.
+  - To lift a block early: sign in as the super-admin → **/admin → Blocked IPs → Unblock**.
+  - Change the numbers in `.env` (`AUTH_MAX_ATTEMPTS`, `AUTH_ATTEMPT_WINDOW`, `AUTH_BLOCK_DURATION`). Put your clinic's own IP in `AUTH_IP_ALLOWLIST` so it is never blocked.
+- **reCAPTCHA ("I'm not a robot")** on the sign-in and sign-up pages:
+  1. Open <https://www.google.com/recaptcha/admin/create>, choose **Challenge (v2) → "I'm not a robot" Checkbox**.
+  2. Under **Domains**, add your public address without `https://` (for example `customary-cocoa-enclosure.ngrok-free.dev`) and `localhost`.
+  3. Put the keys in `.env`: `RECAPTCHA_ENABLED=true`, `RECAPTCHA_SITE_KEY=…`, `RECAPTCHA_SECRET_KEY=…`. Then restart (`bash deploy/ngrok/tunnel.sh up`, or `docker compose up -d`).
+- Sign-in and sign-up also keep the general per-minute limit (`RATE_LIMIT_AUTH_PER_MINUTE`) and the per-account lock after repeated wrong passwords.
+- Large network floods (DDoS) must be stopped before they reach your computer, by ngrok or a service such as Cloudflare. These protections stop password guessing and fake sign-ups.
+
 ### 4.4b WhatsApp confirmations and reminders
 
 **No setup needed for the basic version:** on **Appointments**, each booked patient has a green WhatsApp button. It opens WhatsApp (phone or web) with a ready reminder in the patient's language; the receptionist just presses *Send*.

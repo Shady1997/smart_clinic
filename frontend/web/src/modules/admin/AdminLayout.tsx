@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { LanguageToggle } from '@/components/LanguageToggle';
 
-const ITEMS = ['overview', 'organizations', 'data-requests', 'ai-quality', 'jobs', 'drug-data', 'system'] as const;
+const ITEMS = ['overview', 'organizations', 'data-requests', 'ai-quality', 'jobs', 'drug-data', 'system', 'blocked-ips'] as const;
 
 /** Platform administration. Separate chrome from clinic workspaces; never shows patient data. */
 export function AdminLayout() {

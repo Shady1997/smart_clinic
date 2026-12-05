@@ -159,6 +159,18 @@ app:
     default-email-categories: ${NOTIFY_DEFAULT_EMAIL_CATEGORIES:}
     # Days before in-app notifications are deleted.
     retention-days: ${NOTIFY_RETENTION_DAYS:90}
+  auth-protection:
+    # After MAX failed sign-ins / sign-ups from one public IP within WINDOW, that IP is blocked for BLOCK.
+    enabled: ${AUTH_PROTECTION_ENABLED:true}
+    max-attempts: ${AUTH_MAX_ATTEMPTS:10}
+    window: ${AUTH_ATTEMPT_WINDOW:PT15M}
+    block-duration: ${AUTH_BLOCK_DURATION:PT1H}
+    # Never blocked (e.g. your clinic's own internet IP), comma-separated.
+    allowlist: ${AUTH_IP_ALLOWLIST:}
+    captcha:
+      enabled: ${RECAPTCHA_ENABLED:false}
+      site-key: ${RECAPTCHA_SITE_KEY:}
+      secret-key: ${RECAPTCHA_SECRET_KEY:}
   whatsapp:
     # Booking confirmations and reminders on WhatsApp (Meta WhatsApp Cloud API). Each clinic also turns it on,
     # and only patients who agreed get messages. provider: cloud | log (log = print to the API log, for testing).

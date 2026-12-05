@@ -25,10 +25,23 @@ import java.util.List;
 public class PublicController {
     private final ProfileService profiles;
     private final ScheduleService schedules;
+    private final com.smartclinic.ops.authguard.AuthProtectionProperties protection;
 
-    public PublicController(ProfileService profiles, ScheduleService schedules) {
+    public PublicController(ProfileService profiles, ScheduleService schedules,
+                            com.smartclinic.ops.authguard.AuthProtectionProperties protection) {
         this.profiles = profiles;
         this.schedules = schedules;
+        this.protection = protection;
+    }
+
+    public record CaptchaConfig(boolean enabled, String provider, String siteKey) {}
+    public record PublicConfig(CaptchaConfig captcha) {}
+
+    /** Settings the sign-in and sign-up pages need (only public values: the reCAPTCHA site key, never the secret). */
+    @GetMapping("/config")
+    public ApiResponse<PublicConfig> config() {
+        boolean on = protection.captchaOn();
+        return ApiResponse.ok(new PublicConfig(new CaptchaConfig(on, "recaptcha", on ? protection.captcha().siteKey() : null)));
     }
 
     @GetMapping("/clinics/{slug}")

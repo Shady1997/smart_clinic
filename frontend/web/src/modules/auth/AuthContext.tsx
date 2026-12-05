@@ -13,7 +13,7 @@ interface AuthValue {
   /** True after the person pressed "Sign out" — the next sign-in must not return to the previous person's page. */
   signedOut: boolean;
   /** Resolves to an MFA challenge token when two-step verification is required, otherwise null. */
-  login: (email: string, password: string) => Promise<string | null>;
+  login: (email: string, password: string, captchaToken?: string | null) => Promise<string | null>;
   verifyMfa: (mfaToken: string, code: string) => Promise<void>;
   /** Swap in a new access token (e.g. after enabling MFA upgrades the session). */
   replaceAccessToken: (token: string) => void;
@@ -66,8 +66,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { unsubscribe(); };
   }, [clear]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const r = await api<LoginResponse>({ method: 'POST', url: '/auth/login', data: { email, password } });
+  const login = useCallback(async (email: string, password: string, captchaToken?: string | null) => {
+    const r = await api<LoginResponse>({
+      method: 'POST', url: '/auth/login', data: { email, password },
+      headers: captchaToken ? { 'X-Captcha-Token': captchaToken } : undefined,
+    });
     if (r.mfaRequired) return r.mfaToken ?? null;
     tokenStore.set(r.accessToken!);
     await loadMe();

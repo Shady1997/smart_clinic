@@ -46,7 +46,8 @@
     "verifying": "Verifying your email…",
     "verified": "Your email is verified. You can sign in now.",
     "invalidEmail": "Enter a valid email",
-    "invalidPhone": "Use international format, e.g. +201001234567"
+    "invalidPhone": "Use international format, e.g. +201001234567",
+    "captchaLoadFailed": "The robot check couldn't load. Check your internet connection and reload the page."
   },
   "onboarding": {
     "title": "Set up your practice",
@@ -333,7 +334,10 @@
     "APPOINTMENT_STATE": "This can't be done with the appointment in its current state. Reload and try again.",
     "PAYMENT_STATE": "This can't be done with the payment in its current state. Reload and try again.",
     "CASH_DAY_CLOSED": "This day is closed. Entries can't be added or voided after closing.",
-    "CASH_ENTRY_NOT_FOUND": "Entry not found."
+    "CASH_ENTRY_NOT_FOUND": "Entry not found.",
+    "IP_BLOCKED": "Too many failed attempts from your network. Signing in and creating accounts are blocked for {{minutes}} minutes.",
+    "CAPTCHA_FAILED": "Please tick “I'm not a robot” again and retry.",
+    "CAPTCHA_UNAVAILABLE": "The robot check isn't available right now. Try again in a minute."
   },
   "mfa": {
     "title": "Two-step verification",
@@ -1459,7 +1463,8 @@
       "jobs": "Background jobs",
       "drug-data": "Drug data",
       "system": "System",
-      "data-requests": "Data requests"
+      "data-requests": "Data requests",
+      "blocked-ips": "Blocked IPs"
     },
     "noPhi": "Platform view: counts and account information only. Patient records are never shown here.",
     "activeOrgs": "Active organizations",
@@ -1579,7 +1584,17 @@
       "demoDrugData": "Demo drug data",
       "adminMfaRequired": "Two-step verification for admins"
     },
-    "cfgWarn": "Amber values are fine for development but must be changed before going live."
+    "cfgWarn": "Amber values are fine for development but must be changed before going live.",
+    "blockedIps": {
+      "title": "Blocked IP addresses",
+      "intro": "Public IPs blocked after too many failed sign-ins or sign-ups. They are unblocked automatically when the time runs out.",
+      "ip": "IP address",
+      "since": "Blocked at",
+      "until": "Until",
+      "attempts": "Attempts",
+      "unblock": "Unblock",
+      "none": "No IP addresses are blocked."
+    }
   },
   "privacy": {
     "title": "Your data",

@@ -29,6 +29,7 @@ import { FollowUpBoardPage } from '@/modules/followup/FollowUpBoardPage';
 import { BillingPage } from '@/modules/billing/BillingPage';
 import { InvoicePage } from '@/modules/billing/InvoicePage';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
+import { AdminBlockedIpsPage } from '@/modules/admin/AdminBlockedIpsPage';
 import { LegalPage } from '@/modules/privacy/LegalPage';
 import { AdminDataRequestsPage } from '@/modules/privacy/AdminDataRequestsPage';
 import { AdminAiQualityPage, AdminDrugDataPage, AdminJobsPage, AdminOrganizationPage, AdminOrganizationsPage, AdminOverviewPage, AdminSystemPage } from '@/modules/admin/AdminPages';
@@ -105,6 +106,7 @@ export const router = createBrowserRouter([
           { path: 'jobs', element: <AdminJobsPage /> },
           { path: 'drug-data', element: <AdminDrugDataPage /> },
           { path: 'system', element: <AdminSystemPage /> },
+          { path: 'blocked-ips', element: <AdminBlockedIpsPage /> },
           { path: 'data-requests', element: <AdminDataRequestsPage /> },
         ],
       },

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { Box, Button, Link, Stack, TextField, Typography } from '@mui/material';
 import { useForm } from 'react-hook-form';
@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { ErrorAlert } from '@/components/ErrorAlert';
+import { Recaptcha, type RecaptchaHandle } from '@/components/Recaptcha';
+import { usePublicConfig } from '@/services/publicConfig';
 import { useAuth } from './AuthContext';
 
 const schema = z.object({ email: z.email(), password: z.string().min(1) });
@@ -24,15 +26,20 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const { register, handleSubmit, formState } = useForm<Form>({ resolver: zodResolver(schema) });
   const next = (location.state as { from?: string } | null)?.from ?? '/';
+  const config = usePublicConfig();
+  const captcha = config.data?.captcha.enabled ? config.data.captcha.siteKey : undefined;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<RecaptchaHandle>(null);
 
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setError(null);
     try {
-      const challenge = await login(email, password);
+      const challenge = await login(email, password, captchaToken);
       if (challenge) setMfaToken(challenge);
       else navigate(next, { replace: true });
     } catch (e) {
       setError(e);
+      captchaRef.current?.reset(); // a robot-check answer works only once
     }
   });
 
@@ -90,7 +97,8 @@ export function LoginPage() {
           {...register('email')} />
         <TextField label={t('auth.password')} type="password" autoComplete="current-password"
           error={!!formState.errors.password} {...register('password')} />
-        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting}>
+        {captcha && <Recaptcha ref={captchaRef} siteKey={captcha} onToken={setCaptchaToken} />}
+        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting || config.isLoading || (!!captcha && !captchaToken)}>
           {t('auth.signIn')}
         </Button>
         <Box>

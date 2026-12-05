@@ -31,6 +31,7 @@ export const arServerMessages: Record<string, string> = {
   'Choose up to 10 specialties.': 'اختر 10 تخصصات على الأكثر.',
 
   // Cash desk and reports
+  "That isn't an IP address.": 'هذا ليس عنوان IP صحيحًا.',
   'Choose the entry type.': 'اختر نوع القيد.',
   'Enter an amount greater than zero.': 'أدخل مبلغًا أكبر من صفر.',
   'Choose how the money was paid.': 'اختر طريقة الدفع.',

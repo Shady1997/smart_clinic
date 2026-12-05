@@ -31,3 +31,5 @@ app:
   whatsapp:
     enabled: true
     provider: log
+  auth-protection:
+    enabled: false
