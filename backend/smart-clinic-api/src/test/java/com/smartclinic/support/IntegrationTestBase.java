@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.mongodb.MongoDBContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -26,19 +26,50 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class IntegrationTestBase {
-    static final MongoDBContainer MONGO = new MongoDBContainer("mongo:7.0");
+    /**
+     * MongoDB as a single-node replica set (transactions need one). Testcontainers 2's MongoDBContainer no longer
+     * sets this up by itself, so it's done here exactly like infrastructure/mongo/init-replica-set.sh does for Docker.
+     */
+    static final GenericContainer<?> MONGO = new GenericContainer<>("mongo:7.0")
+            .withCommand("--replSet", "rs0", "--bind_ip_all")
+            .withExposedPorts(27017)
+            .waitingFor(Wait.forLogMessage("(?is).*waiting for connections.*", 1));
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
     private static final AtomicInteger SEQ = new AtomicInteger();
 
     static {
         MONGO.start();
+        initiateReplicaSet();
         REDIS.start();
+    }
+
+    /** directConnection: talk to this one node (its replica-set name for itself is "localhost", unreachable from here). */
+    static String mongoUri() {
+        return "mongodb://" + MONGO.getHost() + ":" + MONGO.getMappedPort(27017) + "/smart_clinic_test?directConnection=true";
+    }
+
+    private static void initiateReplicaSet() {
+        try {
+            MONGO.execInContainer("mongosh", "--quiet", "--eval",
+                    "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}).ok }");
+            for (int i = 0; i < 120; i++) {   // up to 60 s for the node to become primary
+                var r = MONGO.execInContainer("mongosh", "--quiet", "--eval", "db.hello().isWritablePrimary");
+                if (r.getStdout().trim().endsWith("true")) return;
+                Thread.sleep(500);
+            }
+            throw new IllegalStateException("MongoDB test replica set did not become primary");
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Could not set up the MongoDB test replica set", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
-        r.add("spring.mongodb.uri", () -> MONGO.getReplicaSetUrl("smart_clinic_test"));        // Spring Boot 4
-        r.add("spring.data.mongodb.uri", () -> MONGO.getReplicaSetUrl("smart_clinic_test"));
+        r.add("spring.mongodb.uri", IntegrationTestBase::mongoUri);        // Spring Boot 4
+        r.add("spring.data.mongodb.uri", IntegrationTestBase::mongoUri);
         r.add("spring.data.redis.host", REDIS::getHost);
         r.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
     }
