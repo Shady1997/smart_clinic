@@ -54,6 +54,11 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    # The mail server being slow or unreachable must not mark the whole API as down (and stop the stack from
+    # starting): emails are queued and retried by the job queue anyway.
+    mail:
+      enabled: false
 
 springdoc:
   api-docs:

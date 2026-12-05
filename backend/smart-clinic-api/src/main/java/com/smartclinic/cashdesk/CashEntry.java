@@ -18,7 +18,8 @@ import java.time.Instant;
 @Document("cash_entries")
 @CompoundIndexes({
         @CompoundIndex(name = "clinic_day", def = "{'clinicId': 1, 'businessDate': 1}"),
-        @CompoundIndex(name = "clinic_receipt", def = "{'clinicId': 1, 'receiptNumber': 1}", unique = true, sparse = true),
+        @CompoundIndex(name = "clinic_receipt", def = "{'clinicId': 1, 'receiptNumber': 1}", unique = true,
+                partialFilter = "{ 'receiptNumber': { '$exists': true } }"),
         @CompoundIndex(name = "clinic_appointment", def = "{'clinicId': 1, 'appointmentId': 1}")
 })
 public class CashEntry extends BaseDocument {
