@@ -54,6 +54,11 @@ management:
     health:
       probes:
         enabled: true
+  metrics:
+    distribution:
+      # Response-time buckets for Grafana (p50/p95/p99) and alerts.
+      percentiles-histogram:
+        http.server.requests: true
   health:
     # The mail server being slow or unreachable must not mark the whole API as down (and stop the stack from
     # starting): emails are queued and retried by the job queue anyway.

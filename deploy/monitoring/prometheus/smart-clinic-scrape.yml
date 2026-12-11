@@ -1,0 +1,9 @@
+# Add these lines under "scrape_configs:" in /etc/prometheus/prometheus.yml (keep the 2-space indent).
+  - job_name: smart-clinic-api
+    metrics_path: /actuator/prometheus
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["127.0.0.1:9081"]
+        labels:
+          app: smart-clinic
+          env: demo

@@ -11,7 +11,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source scripts/lib-env.sh
-dc() { docker compose -f docker-compose.yml -f docker-compose.tunnel.yml "$@"; }
+dc() {
+  local extra=()
+  [[ "$(env_get MONITORING_ENABLED 2>/dev/null)" == "true" ]] && extra=(-f docker-compose.monitoring.yml)
+  docker compose -f docker-compose.yml -f docker-compose.tunnel.yml "${extra[@]}" "$@"
+}
 need_env() {
   [[ -f .env || -f .env.ngrok ]] || { echo "No .env yet — run: bash deploy/ngrok/tunnel.sh setup"; exit 1; }
   [[ -f .env.ngrok ]] && bash scripts/configure.sh >/dev/null   # move settings of older versions into .env
