@@ -1,0 +1,26 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus (Smart Clinic)
+    uid: smart-clinic-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    jsonData: { timeInterval: 15s }
+  - name: OpenSearch (Smart Clinic logs)
+    uid: smart-clinic-logs
+    type: grafana-opensearch-datasource
+    access: proxy
+    url: $OPENSEARCH_URL
+    basicAuth: true
+    basicAuthUser: $OPENSEARCH_USER
+    secureJsonData:
+      basicAuthPassword: $OPENSEARCH_PASSWORD
+    jsonData:
+      database: "smart-clinic-*"
+      timeField: "@timestamp"
+      flavor: opensearch
+      version: "3.0.0"
+      logMessageField: message
+      logLevelField: level
+      # OpenSearch's demo certificate is self-signed.
+      tlsSkipVerify: true

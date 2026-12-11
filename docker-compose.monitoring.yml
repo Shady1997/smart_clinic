@@ -1,9 +1,15 @@
 # Connects the app to Prometheus, Grafana and OpenSearch installed on this machine (outside Docker).
 # Turned on by MONITORING_ENABLED=true in .env (tunnel.sh then adds this file). See deploy/monitoring/README.md.
+# Before the first start, once:  docker network create smart-clinic-metrics
+# Prometheus (in its own Docker stack) joins that network too and reads smart-clinic-api:8081.
 services:
   api:
-    # Metrics for Prometheus, on this machine only (127.0.0.1) — never reachable from the network or ngrok.
+    # Metrics, also on this machine only (127.0.0.1) for a quick check with curl — never from the network or ngrok.
     ports: ["127.0.0.1:${METRICS_PORT:-9081}:8081"]
+    networks:
+      default: {}
+      metrics:
+        aliases: [smart-clinic-api]
     environment:
       # One JSON object per log line, so OpenSearch can search by level, logger and request id.
       SPRING_PROFILES_INCLUDE: json-logs
@@ -37,3 +43,10 @@ services:
       OPENSEARCH_TLS: ${OPENSEARCH_TLS:-On}
       OPENSEARCH_USER: ${OPENSEARCH_USER:-admin}
       OPENSEARCH_PASSWORD: ${OPENSEARCH_PASSWORD:-}
+
+networks:
+  # Shared with the monitoring stack. "external" = neither stack deletes it on "down", so a restart of either
+  # side never breaks the other.
+  metrics:
+    name: smart-clinic-metrics
+    external: true

@@ -19,7 +19,10 @@
     "label": "Prometheus",
     "type": "datasource",
     "query": "prometheus",
-    "current": {}
+    "current": {
+     "text": "Prometheus (Smart Clinic)",
+     "value": "smart-clinic-prometheus"
+    }
    }
   ]
  },
