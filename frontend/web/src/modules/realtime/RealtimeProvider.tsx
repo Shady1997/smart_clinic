@@ -5,12 +5,16 @@ import { useAuth } from '@/modules/auth/AuthContext';
 import { refreshAccessToken } from '@/services/api';
 import { tokenStore } from '@/services/tokenStore';
 import { beep } from './beep';
+import { VideoCallProvider } from '@/modules/calls/VideoCall';
 
 export interface ChatEvent { event: 'MESSAGE' | 'SESSION'; sessionId: string; status: string; muted: boolean; messageId?: string }
 type Listener = (e: ChatEvent) => void;
+/** Video call set-up message from the other person in an urgent chat. */
+export interface CallEvent { sessionId: string; type: string; from: 'DOCTOR' | 'PATIENT'; name?: string; data?: unknown }
+type CallListener = (e: CallEvent) => void;
 
-interface RealtimeValue { connected: boolean; onChat: (fn: Listener) => () => void }
-const RealtimeContext = createContext<RealtimeValue>({ connected: false, onChat: () => () => undefined });
+interface RealtimeValue { connected: boolean; onChat: (fn: Listener) => () => void; onCall: (fn: CallListener) => () => void }
+const RealtimeContext = createContext<RealtimeValue>({ connected: false, onChat: () => () => undefined, onCall: () => () => undefined });
 
 /**
  * One STOMP connection per signed-in user. Events are tiny "something changed" signals; the app then
@@ -21,6 +25,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [connected, setConnected] = useState(false);
   const listeners = useRef(new Set<Listener>());
+  const callListeners = useRef(new Set<CallListener>());
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -51,6 +56,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           if (e.event === 'MESSAGE' && !e.muted) beep();
           listeners.current.forEach((fn) => fn(e));
         });
+        client.subscribe('/user/queue/call', (frame) => {
+          const e = JSON.parse(frame.body) as CallEvent;
+          callListeners.current.forEach((fn) => fn(e));
+        });
       },
       onWebSocketClose: () => setConnected(false),
       onStompError: () => setConnected(false),
@@ -62,9 +71,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<RealtimeValue>(() => ({
     connected,
     onChat: (fn) => { listeners.current.add(fn); return () => { listeners.current.delete(fn); }; },
+    onCall: (fn) => { callListeners.current.add(fn); return () => { callListeners.current.delete(fn); }; },
   }), [connected]);
 
-  return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
+  return <RealtimeContext.Provider value={value}><VideoCallProvider>{children}</VideoCallProvider></RealtimeContext.Provider>;
 }
 
 export const useRealtime = () => useContext(RealtimeContext);

@@ -29,8 +29,14 @@ public class CashService {
     public static final Set<String> EXPENSE_CATEGORIES = Set.of("RENT", "SALARIES", "SUPPLIES", "UTILITIES", "MAINTENANCE", "MARKETING", "TAXES", "OTHER");
     static final long MAX_AMOUNT_MINOR = 100_000_000L;
 
+    /** amountMinor: the full price; with redeemPoints the patient pays less and the entry records what was received. */
     public record EntryInput(CashEntry.Type type, long amountMinor, CashEntry.Method method, String category, String description,
-                             String appointmentId, String patientId) {}
+                             String appointmentId, String patientId, Integer redeemPoints) {
+        public EntryInput(CashEntry.Type type, long amountMinor, CashEntry.Method method, String category, String description,
+                          String appointmentId, String patientId) {
+            this(type, amountMinor, method, category, description, appointmentId, patientId, null);
+        }
+    }
 
     public record MethodTotal(CashEntry.Method method, long incomeMinor, long refundMinor, long expenseMinor, long netMinor) {}
 
@@ -50,6 +56,8 @@ public class CashService {
     private final ClinicSequenceService sequences;
     private final MongoTemplate mongo;
     private final AuditService audit;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.smartclinic.loyalty.LoyaltyService> loyalty;
 
     public CashService(CashEntryRepository entries, DayCloseRepository closes, ClinicRepository clinics, AppointmentRepository appointments,
                        PatientClinicLinkRepository links, PlatformUserRepository users, ClinicSequenceService sequences,
@@ -117,10 +125,32 @@ public class CashService {
             }
             e.setReceiptNumber(sequences.next(clinic.getId(), "cash-receipt"));
         }
+        int wanted = in.redeemPoints() == null ? 0 : in.redeemPoints();
+        com.smartclinic.loyalty.LoyaltyMath.Quote quote = new com.smartclinic.loyalty.LoyaltyMath.Quote(0, 0);
+        var l = loyalty == null ? null : loyalty.getIfAvailable();
+        if (wanted > 0) {
+            if (in.type() != CashEntry.Type.INCOME || e.getPatientId() == null) throw invalid("Points can only be used on a payment from a patient.");
+            if (l == null) throw invalid("This clinic doesn't have a points program.");
+            var program = l.program(clinic.getId());
+            int balance = l.balance(clinic.getId(), e.getPatientId());
+            if (wanted > balance) throw invalid("Not enough points.");
+            quote = com.smartclinic.loyalty.LoyaltyMath.quote(program, balance, wanted, in.amountMinor());
+            if (quote.points() == 0) throw invalid("Use at least the smallest number of points the clinic allows.");
+            e.setAmountMinor(in.amountMinor() - quote.discountMinor());
+            e.setPointsRedeemed(quote.points());
+            e.setPointsDiscountMinor(quote.discountMinor());
+        }
         try {
             e = entries.save(e);
         } catch (DuplicateKeyException ex) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Two receipts were saved at the same moment. Try again.");
+        }
+        if (l != null && in.type() == CashEntry.Type.INCOME && e.getPatientId() != null) {
+            if (quote.points() > 0) {
+                l.redeem(ctx.organizationId(), clinic.getId(), e.getPatientId(), quote.points(), in.amountMinor(), clinic.getCurrency(),
+                        e.getAppointmentId(), e.getId(), ctx.userId(), false);
+            }
+            l.earnForPayment(ctx.organizationId(), clinic.getId(), e.getPatientId(), e.getAmountMinor(), e.getId(), ctx.userId());
         }
         audit.record("CASH_" + in.type().name(), "CashEntry", e.getId(), AuditOutcome.SUCCESS,
                 Map.of("amountMinor", e.getAmountMinor(), "method", e.getMethod().name()));
@@ -140,6 +170,8 @@ public class CashService {
         e.setVoidedAt(Instant.now());
         e.setVoidedBy(ctx.userId());
         e = entries.save(e);
+        var lv = loyalty == null ? null : loyalty.getIfAvailable();
+        if (lv != null) lv.reverseForCashEntry(clinic.getId(), e.getId(), ctx.userId());
         audit.record("CASH_ENTRY_VOIDED", "CashEntry", e.getId(), AuditOutcome.SUCCESS, Map.of("reason", e.getVoidReason()));
         return e;
     }

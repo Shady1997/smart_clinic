@@ -7,6 +7,7 @@ export const METHODS: CashMethod[] = ['CASH', 'CARD', 'WALLET', 'INSTAPAY', 'BAN
 
 export interface EntryInput {
   type: CashType; amountMinor: number; method: CashMethod; category?: string; description?: string; appointmentId?: string; patientId?: string;
+  redeemPoints?: number;
 }
 
 export const cashApi = {

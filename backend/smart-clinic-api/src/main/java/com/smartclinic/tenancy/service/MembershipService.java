@@ -24,8 +24,8 @@ import java.util.stream.Collectors;
 @Service
 public class MembershipService {
     public record MemberView(String membershipId, String userId, String displayName, String email,
-                             Set<String> roles, MembershipStatus status, Instant joinedAt) {}
-    public record InvitationView(String id, String email, Set<String> roles, Invitation.Status status, Instant expiresAt) {}
+                             Set<String> roles, MembershipStatus status, Instant joinedAt, String position) {}
+    public record InvitationView(String id, String email, Set<String> roles, Invitation.Status status, Instant expiresAt, String position) {}
     public record InvitationPreview(String organizationName, String clinicName, String email, Set<String> roles) {}
 
     private static final Duration INVITE_TTL = Duration.ofDays(7);
@@ -61,8 +61,48 @@ public class MembershipService {
     }
 
     public void invite(TenantContext ctx, String clinicId, String rawEmail, Set<String> roles) {
+        invite(ctx, clinicId, rawEmail, roles, null);
+    }
+
+    public void invite(TenantContext ctx, String clinicId, String rawEmail, Set<String> roles, String position) {
         TenantGuard.sameClinic(ctx, clinicId);
         assertCanAssign(ctx, roles);
+        createInvitation(ctx, clinicId, rawEmail, roles, roles.contains("DOCTOR") ? DoctorPositions.requireKnown(position) : null);
+    }
+
+    /**
+     * Organization owners/admins add a doctor to one or more of the organization's clinics at once
+     * (one invitation per clinic; the doctor accepts each from the email).
+     */
+    public void inviteDoctor(TenantContext ctx, String rawEmail, java.util.Collection<String> clinicIds, String position) {
+        if (!ctx.has(Permission.ORG_MEMBER_MANAGE)) {
+            throw new BusinessException(ErrorCode.PERMISSION_DENIED, "You do not have permission to manage staff.");
+        }
+        if (clinicIds == null || clinicIds.isEmpty()) throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Choose at least one clinic.");
+        String pos = DoctorPositions.requireKnown(position);
+        for (String clinicId : new java.util.LinkedHashSet<>(clinicIds)) {
+            clinics.findByIdAndOrganizationId(clinicId, ctx.organizationId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CLINIC_NOT_FOUND, "Clinic not found."));
+            createInvitation(ctx, clinicId, rawEmail, Set.of("DOCTOR"), pos);
+        }
+    }
+
+    /** Changes a doctor's position in every clinic of the organization. */
+    public void setDoctorPosition(TenantContext ctx, String userId, String position) {
+        if (!ctx.has(Permission.ORG_MEMBER_MANAGE) && !ctx.has(Permission.CLINIC_MEMBER_MANAGE)) {
+            throw new BusinessException(ErrorCode.PERMISSION_DENIED, "You do not have permission to manage staff.");
+        }
+        String pos = DoctorPositions.requireKnown(position);
+        var ms = clinicMembers.findByOrganizationIdAndStatus(ctx.organizationId(), MembershipStatus.ACTIVE).stream()
+                .filter(m -> m.getUserId().equals(userId) && m.getRoles().contains("DOCTOR"))
+                .filter(m -> ctx.has(Permission.ORG_MEMBER_MANAGE) || m.getClinicId().equals(ctx.clinicId()))
+                .toList();
+        if (ms.isEmpty()) throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Member not found.");
+        ms.forEach(m -> { m.setPosition(pos); clinicMembers.save(m); });
+        audit.record("DOCTOR_POSITION_CHANGED", "PlatformUser", userId, AuditOutcome.SUCCESS, Map.of("position", pos == null ? "" : pos));
+    }
+
+    private void createInvitation(TenantContext ctx, String clinicId, String rawEmail, Set<String> roles, String position) {
         String em = rawEmail.trim().toLowerCase(Locale.ROOT);
 
         users.findByEmail(em).flatMap(u -> clinicMembers.findByClinicIdAndUserId(clinicId, u.getId()))
@@ -82,6 +122,7 @@ public class MembershipService {
         inv.setTokenHash(Tokens.sha256(token));
         inv.setExpiresAt(Instant.now().plus(INVITE_TTL));
         inv.setInvitedBy(ctx.userId());
+        inv.setPosition(position);
         inv = invitations.save(inv);
 
         var clinic = clinics.findByIdAndOrganizationId(clinicId, ctx.organizationId()).orElseThrow();
@@ -129,6 +170,7 @@ public class MembershipService {
         cm.setRoles(inv.getRoles());
         cm.setStatus(MembershipStatus.ACTIVE);
         cm.setJoinedAt(Instant.now());
+        if (inv.getPosition() != null) cm.setPosition(inv.getPosition());
         clinicMembers.save(cm);
 
         inv.setStatus(Invitation.Status.ACCEPTED);
@@ -146,14 +188,14 @@ public class MembershipService {
         return ms.stream().map(m -> {
             var u = byId.get(m.getUserId());
             return new MemberView(m.getId(), m.getUserId(), u == null ? null : u.getDisplayName(),
-                    u == null ? null : u.getEmail(), m.getRoles(), m.getStatus(), m.getJoinedAt());
+                    u == null ? null : u.getEmail(), m.getRoles(), m.getStatus(), m.getJoinedAt(), m.getPosition());
         }).toList();
     }
 
     public List<InvitationView> pendingInvitations(TenantContext ctx, String clinicId) {
         TenantGuard.sameClinic(ctx, clinicId);
         return invitations.findByClinicIdAndStatus(clinicId, Invitation.Status.PENDING).stream()
-                .map(i -> new InvitationView(i.getId(), i.getEmail(), i.getRoles(), i.getStatus(), i.getExpiresAt()))
+                .map(i -> new InvitationView(i.getId(), i.getEmail(), i.getRoles(), i.getStatus(), i.getExpiresAt(), i.getPosition()))
                 .toList();
     }
 

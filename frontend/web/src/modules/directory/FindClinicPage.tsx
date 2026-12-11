@@ -95,7 +95,7 @@ export function FindClinicPage() {
           clinicId: booking.id, clinicName: booking.name, timezone: booking.timezone, needsConsent: !booking.connected, offerWhatsapp: true,
           loadDoctors: () => directoryApi.clinic(booking.id).then((d) => d.doctors),
           loadAvailability: (doctorId, from, to) => directoryApi.availability(booking.id, doctorId, from, to),
-          book: (doctorId, startAt, reason, consent, key, whatsapp) => directoryApi.book(booking.id, doctorId, startAt, reason, consent, key, whatsapp),
+          book: (doctorId, startAt, reason, consent, key, whatsapp, redeem) => directoryApi.book(booking.id, doctorId, startAt, reason, consent, key, whatsapp, redeem),
         }} />
       )}
       <Snackbar open={booked} autoHideDuration={5000} onClose={() => setBooked(false)} message={t('appointments.booked')}

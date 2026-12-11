@@ -40,6 +40,16 @@ public class AppointmentService {
 
     void setPrepayments(AppointmentPrepaymentHandler handler) { this.prepayments = handler; }
 
+    private org.springframework.beans.factory.ObjectProvider<com.smartclinic.loyalty.LoyaltyService> loyalty;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setLoyalty(org.springframework.beans.factory.ObjectProvider<com.smartclinic.loyalty.LoyaltyService> loyalty) { this.loyalty = loyalty; }
+
+    private void withLoyalty(java.util.function.Consumer<com.smartclinic.loyalty.LoyaltyService> action) {
+        var l = loyalty == null ? null : loyalty.getIfAvailable();
+        if (l != null) action.accept(l);
+    }
+
     public AppointmentService(AppointmentRepository appointments, ScheduleService schedules, PatientClinicLinkRepository links,
                               ClinicRepository clinics, PlatformUserRepository users, VisitService visits, AuditService audit,
                               AppointmentNotifier notifier) {
@@ -155,6 +165,8 @@ public class AppointmentService {
                 AuditOutcome.SUCCESS, Map.of());
         if (!wasPendingPayment) notifier.cancelled(a, actorId);
         if (prepayments != null) prepayments.onAppointmentCancelled(a, actorId);
+        final Appointment cancelled = a;
+        withLoyalty(l -> l.reverseForCancelledAppointment(cancelled, actorId));
         return a;
     }
 
@@ -194,6 +206,8 @@ public class AppointmentService {
         a.setVisitId(visit.getId());
         a = appointments.save(a);
         audit.record("APPOINTMENT_VISIT_STARTED", "Appointment", id, AuditOutcome.SUCCESS, Map.of("visitId", visit.getId()));
+        final Appointment done = a;
+        withLoyalty(l -> l.earnForVisit(done, ctx.userId()));
         return new StartedVisit(a, visit.getId());
     }
 

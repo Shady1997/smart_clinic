@@ -133,7 +133,10 @@
     "cash": "Cash desk",
     "reports": "Reports",
     "doctorProfile": "My public profile",
-    "clinicPage": "Clinic web page"
+    "clinicPage": "Clinic web page",
+    "doctors": "Doctors",
+    "loyalty": "Points program",
+    "voice": "Voice assistant"
   },
   "context": {
     "organization": "Organization",
@@ -337,7 +340,9 @@
     "CASH_ENTRY_NOT_FOUND": "Entry not found.",
     "IP_BLOCKED": "Too many failed attempts from your network. Signing in and creating accounts are blocked for {{minutes}} minutes.",
     "CAPTCHA_FAILED": "Please tick “I'm not a robot” again and retry.",
-    "CAPTCHA_UNAVAILABLE": "The robot check isn't available right now. Try again in a minute."
+    "CAPTCHA_UNAVAILABLE": "The robot check isn't available right now. Try again in a minute.",
+    "VOICE_UNAVAILABLE": "Voice typing isn't available right now. Type your instruction instead.",
+    "CALL_NOT_ALLOWED": "Video calls are possible only while the chat is open."
   },
   "mfa": {
     "title": "Two-step verification",
@@ -987,7 +992,8 @@
       "CHAT_CLOSED_BY_DOCTOR": "The doctor closed this chat.",
       "CHAT_CLOSED_BY_PATIENT": "The patient ended this chat.",
       "CHAT_EXPIRED": "This chat has ended.",
-      "CHAT_EXPIRED_REFUNDED": "This chat ended without a reply from the doctor. The payment is being refunded."
+      "CHAT_EXPIRED_REFUNDED": "This chat ended without a reply from the doctor. The payment is being refunded.",
+      "VIDEO_CALL": "Video call · {{duration}}"
     },
     "closedNote": {
       "PENDING_PAYMENT": "Waiting for payment.",
@@ -2127,5 +2133,127 @@
     "label": "Welcome to Smart Clinic",
     "imageAlt": "Smart Clinic: manage patients, medical history, AI assistance, secure chat, online booking and reports",
     "start": "Start"
+  },
+  "theme": {
+    "label": "Light or dark",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Same as device"
+  },
+  "positions": {
+    "HEAD_OF_DEPARTMENT": "Head of department",
+    "CONSULTANT": "Consultant",
+    "SPECIALIST": "Specialist",
+    "GENERAL_PRACTITIONER": "General practitioner",
+    "RESIDENT": "Resident",
+    "VISITING": "Visiting doctor"
+  },
+  "doctors": {
+    "title": "Doctors — {{org}}",
+    "add": "Add a doctor",
+    "intro": "All doctors of your organization. Add a doctor to one or more of your clinics and give each a position; patients see it and choose their doctor when booking.",
+    "invited": "Invited, not joined yet",
+    "positionSaved": "Position saved.",
+    "position": "Position",
+    "noPosition": "No position",
+    "clinics": "Works at these clinics",
+    "emailHint": "The doctor gets an email to join (they can sign up with this email if they have no account).",
+    "howItWorks": "The doctor joins with the doctor role, sets their working hours, and appears to patients for booking.",
+    "send": "Send invitation"
+  },
+  "loyalty": {
+    "settingsTitle": "Points program",
+    "settingsIntro": "Reward your patients: they earn points for visits and payments and use them as a discount at the desk or when booking online.",
+    "enabled": "Points program is on",
+    "earning": "Earning points",
+    "using": "Using points",
+    "points": "points",
+    "months": "months",
+    "pointsPerVisit": "Points for each visit",
+    "pointsPerVisitHint": "Given when the visit is started from the appointment.",
+    "amountPerPoint": "One point for every",
+    "amountPerPointHint": "Paid at the clinic desk. Leave empty for no points on payments.",
+    "pointValue": "One point is worth",
+    "pointValueHint": "The discount one point gives.",
+    "minRedeem": "Smallest number of points to use",
+    "maxDiscount": "Largest discount on one visit",
+    "maxDiscountHint": "Up to 90% of the price.",
+    "expiry": "Points expire after",
+    "expiryHint": "0 = never.",
+    "onlineRedemption": "Patients can use points when booking online",
+    "example": "Example: a visit gives {{visit}} points and paying {{paid}} gives {{earned}} more. A patient with 1000 points uses {{points}} on a {{paid}} visit for {{discount}} off (at most {{percent}}%).",
+    "noHistory": "No points yet.",
+    "patientTitle": "Points",
+    "balance": "{{points}} points (worth {{value}})",
+    "expiringSoon": "{{points}} points expire on {{date}}.",
+    "adjust": "Add or remove points",
+    "adjustPoints": "Points (+ or −)",
+    "adjustHint": "e.g. 50 or -20",
+    "reason": "Reason",
+    "myTitle": "My points at {{clinic}}",
+    "howVisit": "{{points}} points for each visit",
+    "howPaid": "1 point for every {{amount}} paid",
+    "howUse": "1 point = {{value}} off; use from {{min}} points, up to {{percent}}% of a visit",
+    "useOnBooking": "Use {{points}} of my points: {{amount}} off — I pay {{pay}}",
+    "useAtDesk": "Use {{points}} of the patient's {{available}} points: {{amount}} off — patient pays {{pay}}",
+    "receiptLine": "Points used ({{points}})",
+    "type": {
+      "EARN_VISIT": "Visit",
+      "EARN_PAYMENT": "Payment",
+      "REDEEM": "Used as a discount",
+      "REVERSE": "Given back / undone",
+      "ADJUST": "Correction by the clinic"
+    }
+  },
+  "voice": {
+    "title": "Voice assistant",
+    "intro": "Set up your clinic by speaking or typing in Arabic or English. You'll see what was understood and nothing is saved until you confirm.",
+    "speak": "Speak",
+    "stop": "Stop ({{seconds}}s)",
+    "listening": "Turning your voice into text…",
+    "noSpeech": "Voice typing isn't set up on this server yet, but you can type the same instructions below.",
+    "micBlocked": "The microphone is blocked. Allow it in the browser (the page must be opened with https).",
+    "textLabel": "What you said (you can edit it)",
+    "understand": "Understand",
+    "examplesTitle": "Examples:",
+    "examples": "«من السبت للخميس من 5 لـ 10 بالليل والجمعة إجازة» · «إجازة من 20 لحد 25 ديسمبر» · «مدة الكشف 20 دقيقة» · «سعر الكشف 300» · «خصم الحجز أونلاين 10%» · «ضيف سكرتيرة sara@gmail.com» · «Sunday to Thursday 9am to 5pm»",
+    "proposed": "Changes to make — untick anything that's wrong",
+    "nothing": "Nothing was understood. Try one of the examples.",
+    "notUnderstood": "Not understood",
+    "apply": "Apply the ticked changes",
+    "savedSchedule": "Working hours and settings saved ({{count}} changes)",
+    "do": {
+      "hours": "Work on {{days}} from {{start}} to {{end}}",
+      "daysOff": "Day off: {{days}}",
+      "timeOff": "Vacation from {{from}} to {{to}}",
+      "slot": "Each appointment: {{minutes}} minutes",
+      "fee": "Consultation fee: {{amount}}",
+      "discount": "Online booking discount: {{percent}}%",
+      "bookingOn": "Allow online booking",
+      "bookingOff": "Stop online booking",
+      "invite": "Invite {{email}} as {{role}}"
+    }
+  },
+  "call": {
+    "title": "Video call",
+    "start": "Video call",
+    "calling": "Calling…",
+    "incoming": "Incoming video call",
+    "connecting": "Connecting…",
+    "accept": "Answer",
+    "decline": "Decline",
+    "hangUp": "Hang up",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "cameraOff": "Turn camera off",
+    "cameraOn": "Turn camera on",
+    "noAnswer": "No answer.",
+    "declined": "{{name}} declined the call.",
+    "busy": "{{name}} is on another call.",
+    "missed": "Missed video call from {{name}}.",
+    "ended": "Call ended.",
+    "failed": "The call couldn't connect. Check your internet connection and try again.",
+    "cameraBlocked": "The camera or microphone is blocked. Allow them in the browser (the page must be opened with https).",
+    "couldNotStart": "The call couldn't start."
   }
 }

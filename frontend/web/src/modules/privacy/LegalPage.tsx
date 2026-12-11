@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { ThemeModeToggle } from '@/theme/ThemeMode';
 import privacyEn from '@/legal/privacy.en.md?raw';
 import privacyAr from '@/legal/privacy.ar.md?raw';
 import termsEn from '@/legal/terms.en.md?raw';
@@ -53,7 +54,8 @@ export function LegalPage({ doc }: { doc: 'privacy' | 'terms' }) {
         <Button component={RouterLink} to="/">{t('privacy.home')}</Button>
         <Box sx={{ flex: 1 }} />
         <Button component={RouterLink} to={doc === 'privacy' ? '/terms' : '/privacy'}>{doc === 'privacy' ? t('privacy.termsLink') : t('privacy.policyLink')}</Button>
-        <LanguageToggle color="primary" />
+        <ThemeModeToggle color="primary" />
+          <LanguageToggle color="primary" />
       </Box>
       {render(text)}
     </Box>

@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 public class ScheduleService {
     public record DoctorView(String userId, String displayName, boolean hasSchedule, boolean allowPatientBooking, int slotMinutes,
                              long consultationFeeMinor, String currency, boolean requirePrepayment,
-                             int onlineDiscountPercent, long onlinePriceMinor) {}
+                             int onlineDiscountPercent, long onlinePriceMinor, String position) {}
     public record Slot(Instant start, Instant end) {}
 
     static final int MAX_RANGE_DAYS = 31;
@@ -66,7 +66,7 @@ public class ScheduleService {
                     s == null ? 0 : s.getSlotMinutes(), s == null ? 0 : s.getConsultationFeeMinor(), currency,
                     s != null && s.isRequirePrepayment() && s.getConsultationFeeMinor() > 0,
                     s == null || s.getConsultationFeeMinor() <= 0 ? 0 : s.getOnlineDiscountPercent(),
-                    s == null ? 0 : OnlinePricing.price(s.getConsultationFeeMinor(), s.getOnlineDiscountPercent()));
+                    s == null ? 0 : OnlinePricing.price(s.getConsultationFeeMinor(), s.getOnlineDiscountPercent()), m.getPosition());
         }).sorted(Comparator.comparing(d -> Objects.toString(d.displayName(), ""))).toList();
     }
 

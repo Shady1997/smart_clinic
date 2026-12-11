@@ -33,6 +33,8 @@ public class AppointmentPrepaymentHandler implements PaymentPurposeHandler {
     private static final Logger log = LoggerFactory.getLogger(AppointmentPrepaymentHandler.class);
 
     private final AppointmentRepository appointments;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.smartclinic.loyalty.LoyaltyService> loyalty;
     private final AppointmentNotifier notifier;
     private final ScheduleService schedules;
     private final ObjectProvider<PaymentService> payments;
@@ -94,6 +96,8 @@ public class AppointmentPrepaymentHandler implements PaymentPurposeHandler {
         a.setCancelledAt(Instant.now());
         a.setCancelReason("PAYMENT_NOT_COMPLETED");
         appointments.save(a);
+        var l = loyalty == null ? null : loyalty.getIfAvailable();
+        if (l != null) l.reverseForCancelledAppointment(a, null); // give back points used for the unpaid booking
         String patientUser = patients.findById(a.getPatientId()).map(x -> x.getPlatformUserId()).orElse(null);
         notifications.notify(patientUser, NotificationType.APPOINTMENT_PAYMENT_EXPIRED, null, null,
                 AppointmentNotifier.params(a, "en"), "/me");

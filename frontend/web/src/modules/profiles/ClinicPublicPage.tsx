@@ -5,6 +5,7 @@ import ShareOutlined from '@mui/icons-material/ShareOutlined';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { ThemeModeToggle } from '@/theme/ThemeMode';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { useAuth } from '@/modules/auth/AuthContext';
@@ -70,6 +71,7 @@ export function ClinicPublicPage() {
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{t('publicPage.share')}</Box>
             </Button>
           )}
+          <ThemeModeToggle color="primary" />
           <LanguageToggle color="primary" />
           {status !== 'authenticated' && <Button component={RouterLink} to="/login" state={{ from: `/c/${slug}` }}>{t('auth.signIn')}</Button>}
           {isPatient && <Button component={RouterLink} to="/me">{t('publicPage.myAccount')}</Button>}
@@ -94,8 +96,8 @@ export function ClinicPublicPage() {
           needsConsent: true, checkConnected: () => directoryApi.clinic(clinic.clinicId).then((d) => d.clinic.connected),
           loadDoctors: () => directoryApi.clinic(clinic.clinicId).then((d) => d.doctors),
           loadAvailability: (doctorId, from, to) => directoryApi.availability(clinic.clinicId, doctorId, from, to),
-          book: (doctorId, startAt, reason, consent, key, whatsapp) =>
-            directoryApi.book(clinic.clinicId, doctorId, startAt, reason, consent, key, whatsapp),
+          book: (doctorId, startAt, reason, consent, key, whatsapp, redeem) =>
+            directoryApi.book(clinic.clinicId, doctorId, startAt, reason, consent, key, whatsapp, redeem),
         }} />
       )}
       <Snackbar open={booked} autoHideDuration={6000} onClose={() => setBooked(false)} message={t('appointments.booked')}

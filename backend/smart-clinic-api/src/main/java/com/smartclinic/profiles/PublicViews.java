@@ -12,7 +12,7 @@ public final class PublicViews {
     public record PublicDoctor(String userId, String title, String name, String specialtyCode, String headline, String bio,
                                List<String> education, Integer experienceYears, List<String> languages, List<String> services,
                                String photoUrl, boolean bookable, long feeMinor, long onlinePriceMinor, int onlineDiscountPercent,
-                               boolean requirePrepayment, int slotMinutes, List<Hours> hours) {}
+                               boolean requirePrepayment, int slotMinutes, List<Hours> hours, String position) {}
 
     public record PublicClinicPage(String clinicId, String slug, String name, String organizationName,
                                    String city, String area, String street, String addressNote, String mapUrl,

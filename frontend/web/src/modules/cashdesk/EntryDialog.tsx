@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, MenuItem, Stack, TextField, ToggleButton,
+  Autocomplete, Box, Button, Checkbox, Dialog, FormControlLabel, DialogActions, DialogContent, DialogTitle, InputAdornment, MenuItem, Stack, TextField, ToggleButton,
   ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -8,18 +8,20 @@ import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { currencyDigits, toMajor, toMinor } from '@/modules/payments/money';
 import { patientApi } from '@/modules/patients/patientApi';
+import { loyaltyApi, pointsQuote } from '@/modules/loyalty/loyaltyApi';
+import { formatMoney } from '@/modules/payments/money';
 import type { CashEntry, CashMethod, CashType, PatientSummary } from '@/types/api';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, METHODS, cashApi } from './cashApi';
 
 export interface EntryPrefill {
-  type?: CashType; amountMinor?: number; appointmentId?: string; patientName?: string; doctorName?: string; category?: string;
+  type?: CashType; amountMinor?: number; appointmentId?: string; patientId?: string; patientName?: string; doctorName?: string; category?: string;
 }
 
 /** Receive a payment, record an expense or a refund. Linked to an appointment when opened from the appointments list. */
 export function EntryDialog({ currency, prefill, onClose, onSaved }: {
   currency: string; prefill?: EntryPrefill; onClose: () => void; onSaved: (e: CashEntry) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [type, setType] = useState<CashType>(prefill?.type ?? 'INCOME');
   const [amount, setAmount] = useState(prefill?.amountMinor ? toMajor(prefill.amountMinor, currency) : '');
   const [method, setMethod] = useState<CashMethod>('CASH');
@@ -32,13 +34,20 @@ export function EntryDialog({ currency, prefill, onClose, onSaved }: {
     enabled: !prefill?.appointmentId && type !== 'EXPENSE' && patientQuery.trim().length >= 2,
   });
   const minor = toMinor(amount, currency);
+  // Points: the patient may pay part of the price with points (clinic's points program).
+  const patientId = type === 'INCOME' ? (prefill?.patientId ?? patient?.id) : undefined;
+  const points = useQuery({ queryKey: ['patient-points', patientId], queryFn: () => loyaltyApi.patient(patientId!), enabled: !!patientId, retry: false });
+  const [usePoints, setUsePoints] = useState(false);
+  const quote = points.data && Number.isFinite(minor) && minor > 0
+    ? pointsQuote(points.data.program, points.data.points, points.data.points, minor) : { points: 0, discountMinor: 0 };
+  const redeem = usePoints && quote.points > 0 ? quote.points : 0;
   const amountBad = amount !== '' && (!Number.isFinite(minor) || minor <= 0);
   const categories = type === 'EXPENSE' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
   const needsDescription = type === 'EXPENSE' && (category === 'OTHER' || category === '') && !description.trim();
   const save = useMutation({
     mutationFn: () => cashApi.record({
       type, amountMinor: minor, method, category: category || 'OTHER', description: description.trim() || undefined,
-      appointmentId: prefill?.appointmentId, patientId: type === 'EXPENSE' ? undefined : patient?.id,
+      appointmentId: prefill?.appointmentId, patientId: type === 'EXPENSE' ? undefined : patient?.id, redeemPoints: redeem || undefined,
     }),
     onSuccess: onSaved,
   });
@@ -68,6 +77,13 @@ export function EntryDialog({ currency, prefill, onClose, onSaved }: {
           <TextField select label={t('cash.method')} value={method} onChange={(e) => setMethod(e.target.value as CashMethod)}>
             {METHODS.map((m) => <MenuItem key={m} value={m}>{t(`cash.methods.${m}`)}</MenuItem>)}
           </TextField>
+          {quote.points > 0 && (
+            <FormControlLabel control={<Checkbox checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} />}
+              label={<Typography variant="body2">{t('loyalty.useAtDesk', {
+                available: points.data!.points, points: quote.points, amount: formatMoney(quote.discountMinor, currency, i18n.language),
+                pay: formatMoney(minor - quote.discountMinor, currency, i18n.language),
+              })}</Typography>} />
+          )}
           <TextField select label={t('cash.category')} value={category} onChange={(e) => setCategory(e.target.value)}>
             {categories.map((c) => <MenuItem key={c} value={c}>{t(`cash.categories.${c}`)}</MenuItem>)}
           </TextField>

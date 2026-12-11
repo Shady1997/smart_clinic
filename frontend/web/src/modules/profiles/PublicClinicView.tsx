@@ -55,7 +55,11 @@ export function DoctorCard({ d, currency, onBook, bookLabel }: { d: PublicDoctor
           </Avatar>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="h4" component="h3">{name || t('publicPage.doctor')}</Typography>
-            {d.specialtyCode && <Typography color="primary.main" sx={{ fontWeight: 500 }}>{t(`specialties.${d.specialtyCode}`, { defaultValue: d.specialtyCode })}</Typography>}
+            {(d.position || d.specialtyCode) && (
+              <Typography color="primary.main" sx={{ fontWeight: 500 }}>
+                {[d.position && t(`positions.${d.position}`), d.specialtyCode && t(`specialties.${d.specialtyCode}`, { defaultValue: d.specialtyCode })].filter(Boolean).join(' · ')}
+              </Typography>
+            )}
             {d.headline && <Typography variant="body2" color="text.secondary">{d.headline}</Typography>}
             {d.experienceYears != null && d.experienceYears > 0 && (
               <Typography variant="body2" color="text.secondary">{t('publicPage.experience', { count: d.experienceYears })}</Typography>

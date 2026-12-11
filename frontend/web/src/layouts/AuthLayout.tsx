@@ -2,6 +2,7 @@ import { Box, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { ThemeModeToggle } from '@/theme/ThemeMode';
 import { BrandLogo } from '@/components/BrandLogo';
 
 /** Sign-in / sign-up frame: the Smart Clinic artwork beside the form (above it on phones). */
@@ -12,7 +13,9 @@ export function AuthLayout({ title, children }: { title: string; children: React
       <Box
         sx={{
           display: { xs: 'none', md: 'flex' }, flexDirection: 'column', justifyContent: 'center', gap: 3, p: 5,
-          background: 'radial-gradient(circle at 25% 15%, #FFFFFF 0%, #EAF3FF 45%, #CFE3FF 100%)',
+          background: (th) => th.palette.mode === 'dark'
+            ? 'radial-gradient(circle at 25% 15%, #16305A 0%, #0E2144 45%, #0A1528 100%)'
+            : 'radial-gradient(circle at 25% 15%, #FFFFFF 0%, #EAF3FF 45%, #CFE3FF 100%)',
         }}
       >
         <BrandLogo size={48} tagline />
@@ -23,6 +26,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
           <Box sx={{ display: { md: 'none' } }}><BrandLogo size={34} /></Box>
           <Box sx={{ flex: 1 }} />
+          <ThemeModeToggle color="primary" />
           <LanguageToggle color="primary" />
         </Box>
         <Box component="img" src="/brand/smart-clinic-overview-768.webp" alt={t('welcome.imageAlt')}

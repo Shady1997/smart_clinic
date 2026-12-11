@@ -68,6 +68,13 @@ Moved here from the README so the README can focus on installing, configuring an
 20. Register a patient account, fill in the profile, press **Show my code**; as the doctor, use **Connect with code** on the Patients page. Back in the patient account, switch on AI decision support for that clinic and see it appear in the clinic's consent history.
 
 
+### Added in this drop
+- **Video calls in urgent chat** — WebRTC browser-to-browser; the server only relays set-up messages and only while the chat is ACTIVE (`CallService`, `CallController`); calls logged in the chat with duration. Optional coturn relay (`turn` profile).
+- **Doctors and positions** — organization-wide Doctors page; invite a doctor to several clinics at once with a position; positions shown to patients and in booking (`OrgDoctorsService`, `DoctorPositions`).
+- **Voice assistant** — Whisper speech-to-text (`voice` profile) plus an offline Arabic/English rule parser (`VoiceCommandParser`) for hours, days off, vacations, slot length, fee, online discount, online booking on/off and inviting assistants; the doctor confirms each change.
+- **Points program** — per clinic, FIFO lots with expiry, earned on visits and desk payments, used at the desk or in online booking, reversed on void/cancel, manual adjustments with a reason (`LoyaltyService`).
+- **Light and dark mode**, white text on every blue button, side menu that scrolls on its own.
+
 ## How tenant isolation works
 
 Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X-Clinic-Id`. These are a **selection, never proof**. `TenantContextInterceptor` resolves them against `organization_memberships` / `clinic_memberships` on every request, computes effective permissions, and rejects anything else with an audited 403. Patients are only reachable through a `patient_clinic_links` row for the active clinic; any other id returns 404 so identifiers cannot be probed. Access tokens contain no tenant or permission claims, so revoking a membership takes effect on the next request.
@@ -91,11 +98,14 @@ Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X
 
 ## Verification status of this drop
 
-- **Frontend:** type-checked, production-built; 45 unit/component tests pass. They cover money and dates, legal pages, specialty forms, safety alerts, AI citations, the follow-up conversation, Arabic error messages (every server explanation has Arabic wording, checked against the backend source), the patient-only portal guard, the Clinics page, working-hours checks, remembered view switches, mobile-safe downloads, and translation parity.
+- **Frontend:** type-checked, production-built; 68 unit/component tests pass (new: points discount, voice changes, light/dark toggle). They cover money and dates, legal pages, specialty forms, safety alerts, AI citations, the follow-up conversation, Arabic error messages (every server explanation has Arabic wording, checked against the backend source), the patient-only portal guard, the Clinics page, working-hours checks, remembered view switches, mobile-safe downloads, and translation parity.
 - **Docker setups:** `docker compose config` validated for local, ngrok, cloud and production with the single `.env` file; `scripts/configure.sh` tested (secret generation, re-runs, migration of older `.env.ngrok` keys).
 - **Backend:** run `docker compose -f docker-compose.test.yml run --rm backend-tests` — the authoritative check. New in this drop:
   - `MultiClinicIT`: one doctor with clinics in Cairo and Alexandria, separate patients and hours, plan limit;
   - `ExternalProviderConfigTest`: OpenAI/Claude selection and the OpenAI call against a local fake server;
   - `NotificationSettingsTest`;
   - `SlotGeneratorTest`: hours until midnight;
-  - `DataRightsIT`: account locked while deletion is pending.
+  - `DataRightsIT`: account locked while deletion is pending;
+  - `VoiceCommandParserTest`, `LoyaltyMathTest`;
+  - `PointsDoctorsAndVoiceIT`: organization doctors and positions, desk earn/use/void/adjust, online booking with points and refund of points on cancel, voice interpret;
+  - `ChatIT`: video call messages relayed only while the chat is open, and logged.

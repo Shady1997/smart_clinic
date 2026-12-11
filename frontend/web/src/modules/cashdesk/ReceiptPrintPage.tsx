@@ -48,6 +48,7 @@ export function ReceiptPrintPage() {
         {row(t('cash.category'), t(`cash.categories.${e.category}`, { defaultValue: e.category }))}
         {row(t('cash.description'), e.description)}
         {row(t('cash.method'), t(`cash.methods.${e.method}`))}
+        {e.pointsDiscountMinor ? row(t('loyalty.receiptLine', { points: e.pointsRedeemed }), `−${formatMoney(e.pointsDiscountMinor, e.currency ?? 'EGP', i18n.language)}`) : null}
         <Divider sx={{ my: 1.5, borderStyle: 'dashed', borderColor: '#111' }} />
         <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
           <Typography sx={{ fontWeight: 700, fontSize: '1.2rem' }}>{t('cash.total')}</Typography>

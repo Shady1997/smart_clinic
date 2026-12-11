@@ -24,6 +24,9 @@ import PointOfSaleOutlined from '@mui/icons-material/PointOfSaleOutlined';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import AccountBoxOutlined from '@mui/icons-material/AccountBoxOutlined';
 import WebOutlined from '@mui/icons-material/WebOutlined';
+import MedicalServicesOutlined from '@mui/icons-material/MedicalServicesOutlined';
+import LoyaltyOutlined from '@mui/icons-material/LoyaltyOutlined';
+import RecordVoiceOverOutlined from '@mui/icons-material/RecordVoiceOverOutlined';
 import { Alert } from '@mui/material';
 import { ApiError } from '@/services/api';
 import { NotificationBell } from '@/modules/notifications/NotificationBell';
@@ -33,6 +36,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { ThemeModeToggle } from '@/theme/ThemeMode';
 import { tokens } from '@/theme/tokens';
 import { alpha } from '@mui/material/styles';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -57,12 +61,15 @@ export function AppLayout() {
     { to: '/chat', label: t('nav.chat'), icon: <ForumOutlined />, perm: 'CHAT_VIEW' },
     { to: '/follow-ups', label: t('nav.followUps'), icon: <MonitorHeartOutlined />, perm: 'FOLLOWUP_VIEW' },
     { to: '/patients', label: t('nav.patients'), icon: <PeopleAltOutlined />, perm: 'PATIENT_VIEW' },
+    { to: '/doctors', label: t('nav.doctors'), icon: <MedicalServicesOutlined />, perm: 'ORG_MEMBER_MANAGE' },
     { to: '/staff', label: t('nav.staff'), icon: <BadgeOutlined /> },
     { to: '/cash', label: t('nav.cash'), icon: <PointOfSaleOutlined />, perm: 'CASH_VIEW' },
     { to: '/payments', label: t('nav.payments'), icon: <PaymentsOutlined />, perm: 'PAYMENT_VIEW' },
     { to: '/reports', label: t('nav.reports'), icon: <InsightsOutlined />, perm: 'REPORTS_VIEW' },
     { to: '/profile/doctor', label: t('nav.doctorProfile'), icon: <AccountBoxOutlined />, show: clinicRoles.includes('DOCTOR') },
     { to: '/settings/clinic-page', label: t('nav.clinicPage'), icon: <WebOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
+    { to: '/settings/loyalty', label: t('nav.loyalty'), icon: <LoyaltyOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
+    { to: '/voice', label: t('nav.voice'), icon: <RecordVoiceOverOutlined />, show: clinicRoles.includes('DOCTOR') },
     { to: '/settings/clinics', label: t('nav.clinics'), icon: <StoreOutlined /> },
     { to: '/settings/templates', label: t('nav.templates'), icon: <DynamicFormOutlined />, perm: 'ORG_SETTINGS_UPDATE' },
     { to: '/settings/billing', label: t('nav.billing'), icon: <CreditCardOutlined />, perm: 'SUBSCRIPTION_MANAGE' },
@@ -98,7 +105,11 @@ export function AppLayout() {
       <ContextBand onMenu={() => setOpen(true)} showMenu={!desktop} />
       <Box sx={{ display: 'flex', flex: 1 }}>
         {desktop ? (
-          <Box component="aside" sx={{ width: SIDEBAR, flexShrink: 0, borderRight: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
+          <Box component="aside" sx={{
+            width: SIDEBAR, flexShrink: 0, borderRight: 1, borderColor: 'divider', bgcolor: 'background.paper',
+            // The menu scrolls on its own and stays in place while the page scrolls (and vice versa).
+            position: 'sticky', top: 64, alignSelf: 'flex-start', height: 'calc(100vh - 64px)', overflowY: 'auto', overscrollBehavior: 'contain',
+          }}>
             {nav}
           </Box>
         ) : (
@@ -188,7 +199,8 @@ function ContextBand({ onMenu, showMenu }: { onMenu: () => void; showMenu: boole
       <Box sx={{ flex: 1 }} />
       {user?.platformAdmin && <Button color="inherit" size="small" component={RouterLink} to="/admin">{t('admin.short')}</Button>}
       <NotificationBell />
-      <LanguageToggle />
+      <ThemeModeToggle />
+          <LanguageToggle />
       <Button color="inherit" onClick={(e) => setUserAnchor(e.currentTarget)} sx={{ maxWidth: 200 }}>
         <Typography noWrap>{user?.displayName}</Typography>
       </Button>

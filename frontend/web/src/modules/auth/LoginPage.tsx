@@ -27,7 +27,7 @@ export function LoginPage() {
   const { register, handleSubmit, formState } = useForm<Form>({ resolver: zodResolver(schema) });
   const next = (location.state as { from?: string } | null)?.from ?? '/';
   const config = usePublicConfig();
-  const captcha = config.data?.captcha.enabled ? config.data.captcha.siteKey : undefined;
+  const captcha = config.data?.captcha?.enabled ? config.data.captcha.siteKey : undefined;
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<RecaptchaHandle>(null);
 

@@ -122,6 +122,12 @@ services:
       RECAPTCHA_ENABLED: ${RECAPTCHA_ENABLED:-false}
       RECAPTCHA_SITE_KEY: ${RECAPTCHA_SITE_KEY:-}
       RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
+      # ── Voice assistant and video calls ──
+      VOICE_ENABLED: ${VOICE_ENABLED:-false}
+      VOICE_STT_URL: ${VOICE_STT_URL:-http://whisper:9000}
+      CALL_STUN_URLS: ${CALL_STUN_URLS:-stun:stun.l.google.com:19302}
+      CALL_TURN_URLS: ${CALL_TURN_URLS:-}
+      CALL_TURN_SECRET: ${CALL_TURN_SECRET:-}
       # ── WhatsApp ──
       WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
       WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-cloud}
@@ -176,6 +182,37 @@ services:
 
   # Optional local AI server. Enable with COMPOSE_PROFILES=ollama in .env, then download a model once:
   #   docker compose exec ollama ollama pull llama3.1:8b
+  # Speech-to-text for the voice assistant: open-source Whisper (MIT), runs on your server, audio never leaves it.
+  # Start with COMPOSE_PROFILES=voice. "small" understands Arabic well and needs about 2 GB of RAM.
+  whisper:
+    image: ${WHISPER_IMAGE:-onerahmet/openai-whisper-asr-webservice:latest}
+    profiles: ["voice"]
+    environment:
+      ASR_ENGINE: faster_whisper
+      ASR_MODEL: ${VOICE_MODEL:-small}
+    volumes: [whisper-models:/root/.cache]
+    restart: unless-stopped
+
+  # TURN relay for video calls when the two people can't connect directly (open-source coturn).
+  # Needs a server with a public IP and open ports 3478 and 49160-49200 (UDP+TCP): COMPOSE_PROFILES=turn.
+  turn:
+    image: ${TURN_IMAGE:-coturn/coturn:4.6.2}
+    profiles: ["turn"]
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${CALL_TURN_SECRET:-change-me}
+      - --realm=${APP_DOMAIN:-smartclinic.local}
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --fingerprint
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:0.5.7
     profiles: ["ollama"]
@@ -183,6 +220,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  whisper-models:
   ollama-models:
   mongo-data:
   documents-data:

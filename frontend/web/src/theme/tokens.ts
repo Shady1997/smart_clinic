@@ -31,8 +31,9 @@ export const tokens = {
     ink: '#E4EEFC',
     inkMuted: '#9DB2D3',
     line: '#22385C',
-    primary: '#5AA9FF',
-    primaryDeep: '#2F86F0',
+    // Mid blue: white button text stays readable (contrast ≥ 4.5) and links stay visible on the dark surface.
+    primary: '#3D8FF2',
+    primaryDeep: '#1F6FD6',
     contextBand: '#0A2350',
     contextBandEnd: '#123F8A',
     contextInk: '#DCEAFF',

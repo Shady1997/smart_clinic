@@ -10,6 +10,7 @@ import { formatDate } from '@/components/format';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { patientApi } from './patientApi';
 import { ConsentsCard } from './ConsentsCard';
+import { PatientPointsCard } from '@/modules/loyalty/PatientPointsCard';
 import { AllergyBanner } from '@/modules/clinical/AllergyBanner';
 import { HistoryPanel } from '@/modules/clinical/HistoryPanel';
 import { VisitsPanel } from '@/modules/clinical/VisitsPanel';
@@ -134,6 +135,7 @@ export function PatientDetailPage() {
           </CardContent>
         </Card>
       </Box>
+      <Box sx={{ mt: 2 }}><PatientPointsCard patientId={p.id} /></Box>
       {(apptQ.data ?? []).some((a) => (a.status === 'BOOKED' || a.status === 'CHECKED_IN') && new Date(a.endAt) > new Date()) && (
         <Card sx={{ mt: 2 }}>
           <CardContent>

@@ -532,6 +532,15 @@ public class ChatService {
         return attachments.insert(a);
     }
 
+    /** A line in the conversation written by the system (e.g. "Video call · 5:12"); both sides are told. */
+    public ChatMessage recordSystemMessage(ChatSession cs, String systemKey, String text) {
+        var msg = insertMessage(cs, ChatMessage.Sender.SYSTEM, null, text, systemKey, null);
+        mongo.updateFirst(new Query(Criteria.where("_id").is(cs.getId())), new Update().set("lastMessageAt", msg.getCreatedAt()), ChatSession.class);
+        push(cs, cs.getDoctorId(), "MESSAGE", msg.getId(), true);
+        push(cs, cs.getPatientUserId(), "MESSAGE", msg.getId(), true);
+        return msg;
+    }
+
     private ChatMessage insertMessage(ChatSession cs, ChatMessage.Sender sender, String userId, String text, String systemKey, List<String> att) {
         var m = new ChatMessage();
         m.setSessionId(cs.getId());

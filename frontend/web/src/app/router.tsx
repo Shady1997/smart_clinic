@@ -48,6 +48,9 @@ import { ClinicPageEditor } from '@/modules/profiles/ClinicPageEditor';
 import { CashDeskPage } from '@/modules/cashdesk/CashDeskPage';
 import { ReceiptPrintPage } from '@/modules/cashdesk/ReceiptPrintPage';
 import { ReportsPage } from '@/modules/reports/ReportsPage';
+import { DoctorsPage } from '@/modules/doctors/DoctorsPage';
+import { LoyaltySettingsPage } from '@/modules/loyalty/LoyaltySettingsPage';
+import { VoiceAssistantPage } from '@/modules/voice/VoiceAssistantPage';
 
 function RequireAuth() {
   const { status, signedOut } = useAuth();
@@ -144,6 +147,9 @@ export const router = createBrowserRouter([
           { path: '/profile/doctor', element: <DoctorProfilePage /> },
           { path: '/cash', element: <CashDeskPage /> },
           { path: '/reports', element: <ReportsPage /> },
+          { path: '/doctors', element: <DoctorsPage /> },
+          { path: '/settings/loyalty', element: <LoyaltySettingsPage /> },
+          { path: '/voice', element: <VoiceAssistantPage /> },
           { path: '/security', element: <SecurityPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/payments', element: <PaymentsPage /> },

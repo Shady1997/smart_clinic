@@ -84,6 +84,32 @@ class ChatIT extends IntegrationTestBase {
     }
 
     @Test
+    void videoCallSignalsAreRelayedOnlyWhileTheChatIsOpenAndTheCallIsLogged() throws Exception {
+        mvc.perform(authed(get("/api/v1/calls/ice-servers"), pt)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].urls[0]").exists());
+        String id = openPaidChat();
+        mvc.perform(scoped(post("/api/v1/chat/sessions/" + id + "/call"), clinic).content("{\"type\":\"RING\"}")).andExpect(status().isOk());
+        mvc.perform(authed(post("/api/v1/me/chat/sessions/" + id + "/call"), pt)
+                .content("{\"type\":\"OFFER\",\"data\":{\"type\":\"offer\",\"sdp\":\"v=0\"}}")).andExpect(status().isOk());
+        mvc.perform(authed(post("/api/v1/me/chat/sessions/" + id + "/call"), pt).content("{\"type\":\"NOT_A_SIGNAL\"}"))
+                .andExpect(status().is4xxClientError());
+        // Someone else can't send call messages into this chat.
+        String other = uniqueEmail("pt.other");
+        register(other, "PATIENT");
+        mvc.perform(authed(post("/api/v1/me/chat/sessions/" + id + "/call"), login(other).token()).content("{\"type\":\"RING\"}"))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(scoped(post("/api/v1/chat/sessions/" + id + "/call"), clinic).content("{\"type\":\"END\",\"durationSeconds\":125}"))
+                .andExpect(status().isOk());
+        String view = mvc.perform(authed(get("/api/v1/me/chat/sessions/" + id), pt)).andReturn().getResponse().getContentAsString();
+        assertThat((List<String>) JsonPath.read(view, "$.data.messages[*].systemKey")).contains("VIDEO_CALL");
+
+        mvc.perform(scoped(post("/api/v1/chat/sessions/" + id + "/close"), clinic).content("{\"summary\":\"ok\"}")).andExpect(status().isOk());
+        mvc.perform(authed(post("/api/v1/me/chat/sessions/" + id + "/call"), pt).content("{\"type\":\"RING\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("CALL_NOT_ALLOWED"));
+    }
+
+    @Test
     void paidChatOpensAndMessagesFlowBothWays() throws Exception {
         String id = openPaidChat();
         String view = mvc.perform(scoped(get("/api/v1/chat/sessions/" + id), clinic))

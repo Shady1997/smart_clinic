@@ -117,11 +117,16 @@ public class DirectoryService {
     /** consentToShare must be true unless the patient is already connected to this clinic. */
     public PatientBookingService.BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason,
                                                     boolean consentToShare, String idempotencyKey) {
-        return book(userId, clinicId, doctorId, startAt, reason, consentToShare, false, idempotencyKey);
+        return book(userId, clinicId, doctorId, startAt, reason, consentToShare, false, idempotencyKey, 0);
     }
 
     public PatientBookingService.BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason,
                                                     boolean consentToShare, boolean whatsappOptIn, String idempotencyKey) {
+        return book(userId, clinicId, doctorId, startAt, reason, consentToShare, whatsappOptIn, idempotencyKey, 0);
+    }
+
+    public PatientBookingService.BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason,
+                                                    boolean consentToShare, boolean whatsappOptIn, String idempotencyKey, int redeemPoints) {
         listedClinic(clinicId);
         requireBookableDoctor(clinicId, doctorId);
         if (!connectedClinics(userId).contains(clinicId)) {
@@ -132,7 +137,7 @@ public class DirectoryService {
         } else if (whatsappOptIn) {
             patientService.connectSelf(userId, clinicId, true);
         }
-        return booking.book(userId, clinicId, doctorId, startAt, reason, idempotencyKey);
+        return booking.book(userId, clinicId, doctorId, startAt, reason, idempotencyKey, redeemPoints);
     }
 
     // ---------------------------------------------------------------------------------------------

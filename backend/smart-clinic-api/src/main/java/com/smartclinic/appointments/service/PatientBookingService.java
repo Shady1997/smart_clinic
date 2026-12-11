@@ -46,6 +46,9 @@ public class PatientBookingService {
         this.repo = repo;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.smartclinic.loyalty.LoyaltyService> loyalty;
+
     public List<ScheduleService.DoctorView> doctors(String userId, String clinicId) {
         requireConnection(userId, clinicId);
         return schedules.doctors(clinicId).stream().filter(ScheduleService.DoctorView::allowPatientBooking).toList();
@@ -61,6 +64,12 @@ public class PatientBookingService {
      * checkout is created; the appointment is confirmed only when the provider confirms the payment.
      */
     public BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason, String idempotencyKey) {
+        return book(userId, clinicId, doctorId, startAt, reason, idempotencyKey, 0);
+    }
+
+    /** redeemPoints: points the patient chose to use as a discount (0 = none). */
+    public BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason, String idempotencyKey,
+                              int redeemPoints) {
         Patient p = requireConnection(userId, clinicId);
         var clinic = clinics.findById(clinicId).orElseThrow();
         var schedule = schedules.find(clinicId, doctorId).orElse(null);
@@ -74,6 +83,22 @@ public class PatientBookingService {
             a.setOnlineDiscountPercent(schedule.getOnlineDiscountPercent());
             a.setPriceMinor(price);
             a.setCurrency(clinic.getCurrency());
+            if (redeemPoints > 0) {
+                var l = loyalty == null ? null : loyalty.getIfAvailable();
+                if (l != null) {
+                    try {
+                        var r = l.redeem(clinic.getOrganizationId(), clinicId, p.getId(), redeemPoints, price, clinic.getCurrency(),
+                                a.getId(), null, userId, true);
+                        price -= r.discountMinor();
+                        a.setPriceMinor(price);
+                        a.setPointsRedeemed(r.points());
+                        a.setPointsDiscountMinor(r.discountMinor());
+                    } catch (RuntimeException e) {
+                        appointments.cancel(userId, a, "POINTS_NOT_USABLE"); // don't keep a slot the patient didn't agree to
+                        throw e;
+                    }
+                }
+            }
             a = repo.save(a);
         }
         if (!prepay) return new BookingResult(a, null, null);

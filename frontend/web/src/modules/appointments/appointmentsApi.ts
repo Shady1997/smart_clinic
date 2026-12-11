@@ -24,8 +24,8 @@ export const appointmentsApi = {
   myAvailability: (clinicId: string, doctorId: string, from: string, to: string) =>
     api<Slot[]>({ url: `/me/clinics/${clinicId}/doctors/${doctorId}/availability`, params: { from, to } }),
   myAppointments: () => api<Appointment[]>({ url: '/me/appointments' }),
-  myBook: (clinicId: string, doctorId: string, startAt: string, reason?: string, idempotencyKey?: string) =>
-    api<BookingResult>({ method: 'POST', url: '/me/appointments', data: { clinicId, doctorId, startAt, reason },
+  myBook: (clinicId: string, doctorId: string, startAt: string, reason?: string, idempotencyKey?: string, redeemPoints = 0) =>
+    api<BookingResult>({ method: 'POST', url: '/me/appointments', data: { clinicId, doctorId, startAt, reason, redeemPoints },
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }),
   myCancel: (id: string) => api<Appointment>({ method: 'POST', url: `/me/appointments/${id}/cancel` }),
 };

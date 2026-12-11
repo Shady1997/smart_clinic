@@ -42,6 +42,9 @@ public class CashEntry extends BaseDocument {
     private String doctorName;
     /** Receipt number for INCOME and REFUND, per clinic: 1, 2, 3… */
     private Long receiptNumber;
+    /** Points the patient used on this payment, and the discount they gave (amountMinor is after the discount). */
+    private Integer pointsRedeemed;
+    private Long pointsDiscountMinor;
     /** The clinic's local date (yyyy-MM-dd) the entry belongs to. */
     private String businessDate;
     private Instant recordedAt;

@@ -34,7 +34,9 @@ export function WelcomeSplash() {
         sx={{
           position: 'fixed', inset: 0, zIndex: 2000, cursor: 'pointer', display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', gap: 2, p: { xs: 2, md: 4 },
-          background: 'radial-gradient(circle at 30% 20%, #FFFFFF 0%, #EAF3FF 45%, #D6E8FF 100%)',
+          background: (th) => th.palette.mode === 'dark'
+            ? 'radial-gradient(circle at 30% 20%, #16305A 0%, #0E2144 45%, #0A1528 100%)'
+            : 'radial-gradient(circle at 30% 20%, #FFFFFF 0%, #EAF3FF 45%, #D6E8FF 100%)',
         }}>
         <BrandLogo size={44} tagline />
         <Box component="picture" sx={{ width: '100%', maxWidth: 1180, display: 'block' }}>

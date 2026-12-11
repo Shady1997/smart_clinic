@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
-  FormGroup, FormLabel, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+  FormGroup, FormLabel, MenuItem, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   TextField, Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { formatDate } from '@/components/format';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { useCan } from '@/permissions/Can';
+import { POSITIONS } from '@/modules/doctors/positions';
 import type { CustomRole, InvitationView, MemberView } from '@/types/api';
 import { CLINIC_ROLES, roleName, rolesApi } from '@/modules/roles/rolesApi';
 import { Link as RouterLink } from 'react-router-dom';
@@ -78,6 +79,7 @@ export function StaffPage() {
                 <TableCell>
                   <Stack sx={{ flexWrap: "wrap", gap: 0.5 }} direction="row">
                     {m.roles.map((r) => <Chip key={r} size="small" label={roleLabel(r)} variant="outlined" />)}
+                    {m.position && <Chip size="small" color="primary" variant="outlined" label={t(`positions.${m.position}`)} />}
                   </Stack>
                 </TableCell>
                 <TableCell>{m.status === 'ACTIVE' ? t('staff.active') : t('staff.suspended')}</TableCell>
@@ -143,8 +145,9 @@ function InviteDialog({ open, clinicId, customRoles, onClose, onInvited }: { ope
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [roles, setRoles] = useState<string[]>(['MEDICAL_ASSISTANT']);
+  const [position, setPosition] = useState('SPECIALIST');
   const invite = useMutation({
-    mutationFn: () => api({ method: 'POST', url: `/clinics/${clinicId}/members`, data: { email, roles } }),
+    mutationFn: () => api({ method: 'POST', url: `/clinics/${clinicId}/members`, data: { email, roles, position: roles.includes('DOCTOR') ? position : undefined } }),
     onSuccess: () => { onInvited(email); setEmail(''); setRoles(['MEDICAL_ASSISTANT']); },
   });
   const toggle = (r: string) => setRoles((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
@@ -157,6 +160,11 @@ function InviteDialog({ open, clinicId, customRoles, onClose, onInvited }: { ope
           <ErrorAlert error={invite.error} />
           <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('staff.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           <RolePicker roles={roles} toggle={toggle} customRoles={customRoles} />
+          {roles.includes('DOCTOR') && (
+            <TextField select label={t('doctors.position')} value={position} onChange={(e) => setPosition(e.target.value)}>
+              {POSITIONS.map((p) => <MenuItem key={p} value={p}>{t(`positions.${p}`)}</MenuItem>)}
+            </TextField>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>

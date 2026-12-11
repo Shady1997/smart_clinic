@@ -159,6 +159,17 @@ app:
     default-email-categories: ${NOTIFY_DEFAULT_EMAIL_CATEGORIES:}
     # Days before in-app notifications are deleted.
     retention-days: ${NOTIFY_RETENTION_DAYS:90}
+  voice:
+    # Voice assistant speech-to-text: the open-source Whisper ASR web service in Docker (COMPOSE_PROFILES=voice).
+    enabled: ${VOICE_ENABLED:false}
+    stt-url: ${VOICE_STT_URL:http://whisper:9000}
+  calls:
+    # Video calls in urgent chat: WebRTC between the two browsers. STUN finds a direct route; TURN relays when
+    # there is none (needs your own coturn server with a public IP — see README).
+    stun-urls: ${CALL_STUN_URLS:stun:stun.l.google.com:19302}
+    turn-urls: ${CALL_TURN_URLS:}
+    turn-secret: ${CALL_TURN_SECRET:}
+    turn-ttl: ${CALL_TURN_TTL:PT6H}
   auth-protection:
     # After MAX failed sign-ins / sign-ups from one public IP within WINDOW, that IP is blocked for BLOCK.
     enabled: ${AUTH_PROTECTION_ENABLED:true}

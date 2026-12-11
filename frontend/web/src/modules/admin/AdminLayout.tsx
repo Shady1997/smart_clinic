@@ -3,6 +3,7 @@ import { AppBar, Box, Button, List, ListItemButton, ListItemText, Toolbar, Typog
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { ThemeModeToggle } from '@/theme/ThemeMode';
 
 const ITEMS = ['overview', 'organizations', 'data-requests', 'ai-quality', 'jobs', 'drug-data', 'system', 'blocked-ips'] as const;
 
@@ -18,12 +19,13 @@ export function AdminLayout() {
           <Typography sx={{ fontWeight: 700 }}>{t('admin.title')}</Typography>
           <Box sx={{ flex: 1 }} />
           <Button color="inherit" component={RouterLink} to="/">{t('admin.toApp')}</Button>
+          <ThemeModeToggle />
           <LanguageToggle />
           <Button color="inherit" onClick={() => void logout()}>{t('admin.signOut')}</Button>
         </Toolbar>
       </AppBar>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '220px 1fr' } }}>
-        <List component="nav" sx={{ p: 1.5 }}>
+        <List component="nav" sx={{ p: 1.5, position: { md: 'sticky' }, top: 64, alignSelf: 'start', maxHeight: { md: 'calc(100vh - 64px)' }, overflowY: 'auto', overscrollBehavior: 'contain' }}>
           {ITEMS.map((i) => (
             <ListItemButton key={i} component={NavLink} to={i === 'overview' ? '/admin' : `/admin/${i}`} end={i === 'overview'}
               sx={{ borderRadius: 1.5, '&.active': { bgcolor: 'action.selected', fontWeight: 600 } }}>

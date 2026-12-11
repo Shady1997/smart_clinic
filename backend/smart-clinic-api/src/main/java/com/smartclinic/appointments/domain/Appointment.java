@@ -54,4 +54,7 @@ public class Appointment extends BaseDocument {
     private Integer onlineDiscountPercent;
     private Long priceMinor;
     private String currency;
+    /** Points the patient used for this appointment, and the discount they gave (already taken off priceMinor). */
+    private Integer pointsRedeemed;
+    private Long pointsDiscountMinor;
 }

@@ -300,7 +300,7 @@ public class ProfileService {
         return new PublicDoctor(userId, c.getTitle(), name, c.getSpecialtyCode(), c.getHeadline(), c.getBio(),
                 c.getEducation(), c.getExperienceYears(), c.getLanguages(), c.getServices(), ProfileImageService.url(c.getPhotoId()),
                 dv != null && dv.allowPatientBooking(), dv == null ? 0 : dv.consultationFeeMinor(), dv == null ? 0 : dv.onlinePriceMinor(),
-                dv == null ? 0 : dv.onlineDiscountPercent(), dv != null && dv.requirePrepayment(), dv == null ? 0 : dv.slotMinutes(), hours);
+                dv == null ? 0 : dv.onlineDiscountPercent(), dv != null && dv.requirePrepayment(), dv == null ? 0 : dv.slotMinutes(), hours, dv == null ? null : dv.position());
     }
 
     private static List<Hours> hours(DoctorSchedule s) {

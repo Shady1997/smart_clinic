@@ -1,6 +1,7 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { CacheProvider } from '@emotion/react';
-import { CssBaseline, ThemeProvider, useMediaQuery } from '@mui/material';
+import { CssBaseline, ThemeProvider } from '@mui/material';
+import { ThemeModeProvider, useThemeMode } from '@/theme/ThemeMode';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/services/api';
@@ -23,11 +24,15 @@ const queryClient = new QueryClient({
 });
 
 export function AppProviders({ children }: { children: ReactNode }) {
+  return <ThemeModeProvider><ThemedProviders>{children}</ThemedProviders></ThemeModeProvider>;
+}
+
+function ThemedProviders({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation();
-  const dark = useMediaQuery('(prefers-color-scheme: dark)');
+  const { mode } = useThemeMode();
   const direction = i18n.language === 'ar' ? 'rtl' : 'ltr';
   useEffect(() => applyDocumentDirection(i18n.language), [i18n.language]);
-  const theme = useMemo(() => buildTheme(direction, dark ? 'dark' : 'light'), [direction, dark]);
+  const theme = useMemo(() => buildTheme(direction, mode), [direction, mode]);
 
   return (
     <CacheProvider value={direction === 'rtl' ? rtlCache : ltrCache}>

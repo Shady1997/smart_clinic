@@ -73,9 +73,9 @@ export interface DuplicateCandidate { id: string; medicalRecordNumber: string; f
 
 export interface MemberView {
   membershipId: string; userId: string; displayName?: string; email?: string;
-  roles: string[]; status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED'; joinedAt?: string;
+  roles: string[]; status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED'; joinedAt?: string; position?: string;
 }
-export interface InvitationView { id: string; email: string; roles: string[]; status: string; expiresAt: string }
+export interface InvitationView { id: string; email: string; roles: string[]; status: string; expiresAt: string; position?: string }
 export interface InvitationPreview { organizationName: string; clinicName: string; email: string; roles: string[] }
 
 export interface CountryProfile { code: string; currency: string; defaultTimezone: string; phonePrefix: string }
@@ -170,11 +170,12 @@ export interface Appointment {
   status: AppointmentStatus; source: 'STAFF' | 'PATIENT_PORTAL'; checkedInAt?: string; cancelReason?: string; visitId?: string;
   /** Online bookings keep the price the patient was shown. */
   feeMinor?: number; onlineDiscountPercent?: number; priceMinor?: number; currency?: string;
+  pointsRedeemed?: number; pointsDiscountMinor?: number;
 }
 export interface DoctorView {
   userId: string; displayName?: string; hasSchedule: boolean; allowPatientBooking: boolean; slotMinutes: number;
   consultationFeeMinor: number; currency?: string; requirePrepayment: boolean;
-  onlineDiscountPercent: number; onlinePriceMinor: number;
+  onlineDiscountPercent: number; onlinePriceMinor: number; position?: string;
 }
 export interface Slot { start: string; end: string }
 export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
@@ -380,7 +381,7 @@ export interface PublicDoctor {
   userId: string; title?: string; name?: string; specialtyCode?: string; headline?: string; bio?: string;
   education?: string[]; experienceYears?: number; languages?: string[]; services?: string[]; photoUrl?: string;
   bookable: boolean; feeMinor: number; onlinePriceMinor: number; onlineDiscountPercent: number; requirePrepayment: boolean;
-  slotMinutes: number; hours?: WeeklyHours[];
+  slotMinutes: number; hours?: WeeklyHours[]; position?: string;
 }
 export interface PublicClinicPage {
   clinicId: string; slug?: string; name: string; organizationName?: string; city?: string; area?: string; street?: string;
@@ -418,6 +419,7 @@ export interface CashEntry {
   id: string; type: CashType; amountMinor: number; currency?: string; method: CashMethod; category: string; description?: string;
   patientId?: string; patientName?: string; medicalRecordNumber?: string; appointmentId?: string; doctorId?: string; doctorName?: string;
   receiptNumber?: number; businessDate: string; recordedAt: string; recordedByName?: string;
+  pointsRedeemed?: number; pointsDiscountMinor?: number;
   voided: boolean; voidReason?: string; voidedAt?: string;
 }
 export interface CashDayClose {
@@ -448,3 +450,35 @@ export interface RoleCatalog {
   systemRoles: { code: string; scope: 'ORGANIZATION' | 'CLINIC'; permissions: Permission[] }[];
   clinicPermissions: Permission[];
 }
+
+// ---- Organization doctors ----
+export interface OrgDoctor {
+  userId: string; name?: string; email?: string; position?: string; specialtyCode?: string; photoUrl?: string;
+  clinics: { clinicId: string; clinicName?: string; membershipId: string; status: 'ACTIVE' | 'SUSPENDED' }[];
+}
+export interface OrgDoctors {
+  doctors: OrgDoctor[];
+  invited: { invitationId: string; email: string; clinicId: string; clinicName?: string; position?: string; expiresAt: string }[];
+}
+
+// ---- Points program ----
+export interface LoyaltyProgram {
+  clinicId?: string; enabled: boolean; pointsPerVisit: number; amountPerPointMinor: number; pointValueMinor: number;
+  minRedeemPoints: number; maxDiscountPercent: number; expiryMonths: number; onlineRedemption: boolean;
+}
+export interface LoyaltyTransaction {
+  id: string; type: 'EARN_VISIT' | 'EARN_PAYMENT' | 'REDEEM' | 'REVERSE' | 'ADJUST'; points: number; discountMinor?: number;
+  currency?: string; appointmentId?: string; note?: string; createdAt: string; expiresAt?: string;
+}
+export interface LoyaltySummary {
+  clinicId: string; clinicName: string; currency?: string; program: LoyaltyProgram; points: number; valueMinor: number;
+  expiringPoints: number; nextExpiry?: string; history: LoyaltyTransaction[];
+}
+
+// ---- Voice assistant ----
+export type VoiceKind = 'SET_HOURS' | 'DAYS_OFF' | 'TIME_OFF' | 'SLOT_MINUTES' | 'FEE' | 'ONLINE_DISCOUNT' | 'ONLINE_BOOKING' | 'INVITE';
+export interface VoiceCommand {
+  kind: VoiceKind; days?: string[]; start?: string; end?: string; from?: string; to?: string; minutes?: number;
+  amountMajor?: number; percent?: number; email?: string; role?: string; on?: boolean;
+}
+export interface VoiceInterpretation { text: string; commands: VoiceCommand[]; notUnderstood: string[] }

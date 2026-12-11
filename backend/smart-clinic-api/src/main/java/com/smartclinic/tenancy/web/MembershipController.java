@@ -20,7 +20,8 @@ import java.util.Set;
 @RestController
 @RequestMapping("/api/v1")
 public class MembershipController {
-    public record InviteRequest(@NotBlank @Email String email, @NotEmpty Set<String> roles) {}
+    public record InviteRequest(@NotBlank @Email String email, @NotEmpty Set<String> roles, String position) {}
+    public record PositionRequest(String position) {}
     public record RolesRequest(@NotEmpty Set<String> roles) {}
     public record StatusRequest(@NotNull MembershipStatus status) {}
     public record TokenRequest(@NotBlank String token) {}
@@ -32,7 +33,17 @@ public class MembershipController {
     @PostMapping("/clinics/{clinicId}/members")
     @RequiresTenant(clinic = true)
     public ApiResponse<Void> invite(@PathVariable String clinicId, @Valid @RequestBody InviteRequest r) {
-        service.invite(TenantContexts.requireClinic(), clinicId, r.email(), r.roles());
+        service.invite(TenantContexts.requireClinic(), clinicId, r.email(), r.roles(), r.position());
+        return ApiResponse.ok(null);
+    }
+
+    /** A doctor's position (Consultant, Specialist…), shown to patients. */
+    @PutMapping("/clinics/{clinicId}/doctors/{userId}/position")
+    @RequiresTenant(clinic = true)
+    public ApiResponse<Void> position(@PathVariable String clinicId, @PathVariable String userId, @RequestBody PositionRequest r) {
+        var ctx = TenantContexts.requireClinic();
+        com.smartclinic.tenancy.service.TenantGuard.sameClinic(ctx, clinicId);
+        service.setDoctorPosition(ctx, userId, r.position());
         return ApiResponse.ok(null);
     }
 

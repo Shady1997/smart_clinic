@@ -233,6 +233,12 @@ docker compose exec mongo mongorestore --drop --gzip --archive=/tmp/db.gz
 ```
 The organization owner can also download all of the organization's data at any time: **Settings → Download all data** (a ZIP of JSON files).
 
+### 4.4d Voice assistant and video calls (open source only)
+
+- **Voice assistant** — the doctor opens **Voice assistant**, presses **Speak** and says, for example, «من السبت للخميس من 5 لـ 10 بالليل والجمعة إجازة», «إجازة من 20 لحد 25 ديسمبر», «مدة الكشف 20 دقيقة», «سعر الكشف 300», «ضيف سكرتيرة sara@gmail.com» or "Sunday to Thursday 9am to 5pm". The list of understood changes appears with tick boxes; nothing is saved until **Apply**. Speech-to-text is **Whisper** (MIT licence) running in your own Docker: set `VOICE_ENABLED=true` and add `voice` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`. The first start downloads the model (~500 MB for `small`). Without it, the doctor can type the same sentences.
+- **Video calls** — in an open urgent chat, the doctor or the patient presses **Video call**; the other side gets a ringing screen with **Answer / Decline**. Video goes directly between the two browsers (WebRTC, encrypted) and isn't recorded; the chat shows "Video call · 5:12". Calls are possible only while the chat is open. If calls connect on Wi-Fi but fail on some mobile networks, run the open-source **coturn** relay: add `turn` to `COMPOSE_PROFILES`, set `CALL_TURN_URLS=turn:<public IP>:3478` and a long `CALL_TURN_SECRET`, and open port 3478 (UDP+TCP) and 49160–49200 (UDP).
+- Camera and microphone work only on **https** pages (the ngrok address) or on `localhost`; the browser asks permission the first time.
+
 ### 4.5 Other settings
 
 All of these are in `.env`:
@@ -308,6 +314,9 @@ A free cloud server with automatic HTTPS is also possible: [documentation/hostin
 ---
 
 ## 7. First steps as a doctor
+
+> **Several doctors in one organization:** the owner opens **Doctors**, presses **Add a doctor**, enters the doctor's email, ticks the clinics and picks a position (Head of department, Consultant, Specialist, General practitioner, Resident, Visiting doctor). The doctor joins from the email. Patients see each doctor with position and specialty and choose the doctor when booking.
+> **Light or dark:** the sun/moon button in the top bar switches between light, dark and "same as device".
 
 1. **Register** at `/register` as *An independent doctor* (or *A medical organization*), then set up your practice: country, organization name and first clinic (e.g. *Cairo*).
 2. **Working hours:** go to **Appointments → Working hours** and add periods for each day. For evening clinics, choose **12:00 AM** as the end time to work until midnight. On the same page:
@@ -394,6 +403,10 @@ A free cloud server with automatic HTTPS is also possible: [documentation/hostin
 6. **No reply:** if the doctor doesn't reply before the chat ends, the patient is **refunded automatically**.
 7. **Muting and blocking:** the doctor can mute a chat (messages still arrive, but silently) or block a patient from new chats. Blocking closes the open chat and refunds it.
 8. Past chats and summaries stay under **My urgent consultations**.
+9. **Video call:** while the chat is open, either side can press **Video call** (see 4.4d).
+
+### 8.5a Points (loyalty discount)
+If the clinic switched on **Points program** (staff menu), the patient earns points for every visit and for payments at the desk, and sees them under **My points**. When booking online, the patient ticks **Use my points** and the price drops immediately; at the desk the receptionist ticks the same box when taking payment, and the receipt shows the discount. Cancelling a booking or voiding a receipt gives the points back. The doctor chooses: points per visit, one point per amount paid, what a point is worth, the smallest number to use, the largest discount (up to 90%) and when points expire.
 
 ### 8.6 After the visit
 - **Prescriptions:** finalized prescriptions appear in the portal and can be printed.

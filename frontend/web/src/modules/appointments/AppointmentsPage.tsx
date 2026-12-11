@@ -183,7 +183,7 @@ export function AppointmentsPage() {
         onBooked={() => { setRescheduling(null); refresh(); setToast(t('appointments.rescheduled')); }} />}
       {collecting && clinic && (
         <EntryDialog currency={collecting.currency ?? clinic.currency} onClose={() => setCollecting(null)}
-          prefill={{ type: 'INCOME', amountMinor: collecting.priceMinor ?? undefined, appointmentId: collecting.id, patientName: collecting.patientName, doctorName: collecting.doctorName }}
+          prefill={{ type: 'INCOME', amountMinor: collecting.priceMinor ?? undefined, appointmentId: collecting.id, patientId: collecting.patientId, patientName: collecting.patientName, doctorName: collecting.doctorName }}
           onSaved={(e) => { setCollecting(null); void qc.invalidateQueries({ queryKey: ['paid-appointments'] }); navigate(`/cash/receipts/${e.id}`); }} />
       )}
       {cancelling && <CancelDialog a={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); refresh(); }} />}

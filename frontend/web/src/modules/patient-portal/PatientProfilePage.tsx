@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MyPoints } from '@/modules/loyalty/MyPoints';
 import { Alert, Box, Button, Card, CardContent, MenuItem, Snackbar, Stack, TextField, Typography } from '@mui/material';
 import { useForm } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
@@ -7,6 +8,7 @@ import { api } from '@/services/api';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { ThemeModeToggle } from '@/theme/ThemeMode';
 import type { Demographics, Gender } from '@/types/api';
 import { Link as RouterLink } from 'react-router-dom';
 import { ClinicConnections, ShareCodeCard } from './ClinicConnections';
@@ -50,7 +52,8 @@ export function PatientProfilePage() {
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
         <Typography variant="h2" component="h1" sx={{ flex: 1 }}>{t('patientPortal.title')}</Typography>
         <NotificationBell color="primary" allHref="/me/notifications" />
-        <LanguageToggle color="primary" />
+        <ThemeModeToggle color="primary" />
+          <LanguageToggle color="primary" />
         <Button component={RouterLink} to="/me/security">{t('nav.security')}</Button>
         <Button onClick={() => void logout()}>{t('common.signOut')}</Button>
       </Box>
@@ -88,6 +91,7 @@ export function PatientProfilePage() {
         <MyFollowUps />
         <MyChats />
         <MyAppointments />
+        <MyPoints />
         <MyPrescriptions />
         <MyPayments />
         <YourDataCard patient />

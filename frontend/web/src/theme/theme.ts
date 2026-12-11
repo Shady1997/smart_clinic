@@ -9,10 +9,10 @@ export function buildTheme(direction: 'rtl' | 'ltr', mode: PaletteMode) {
       mode,
       primary: { main: c.primary, dark: c.primaryDeep, light: tokens.color.primaryLight, contrastText: '#FFFFFF' },
       secondary: { main: tokens.color.accent, contrastText: '#FFFFFF' },
-      info: { main: tokens.color.accent },
-      error: { main: tokens.color.danger },
-      warning: { main: tokens.color.warning },
-      success: { main: tokens.color.success },
+      info: { main: '#0F7FC2', contrastText: '#FFFFFF' },
+      error: { main: mode === 'dark' ? '#F26B5B' : tokens.color.danger, contrastText: '#FFFFFF' },
+      warning: { main: mode === 'dark' ? '#E0A030' : tokens.color.warning, contrastText: mode === 'dark' ? '#1A1200' : '#FFFFFF' },
+      success: { main: mode === 'dark' ? '#3BB273' : tokens.color.success, contrastText: '#FFFFFF' },
       background: { default: c.surface, paper: c.paper },
       text: { primary: c.ink, secondary: c.inkMuted },
       divider: c.line,
@@ -34,10 +34,19 @@ export function buildTheme(direction: 'rtl' | 'ltr', mode: PaletteMode) {
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: { root: { borderRadius: 10 } },
-        variants: mode === 'light' ? [{
+        variants: [{
+          // Blue buttons always have white text, in light and dark mode.
           props: { variant: 'contained', color: 'primary' },
-          style: { backgroundImage: `linear-gradient(135deg, ${tokens.color.primaryLight} -40%, ${c.primary} 60%)` },
-        }] : [],
+          style: {
+            color: '#FFFFFF',
+            backgroundImage: `linear-gradient(135deg, ${mode === 'light' ? tokens.color.primaryLight : c.primary} -40%, ${mode === 'light' ? c.primary : c.primaryDeep} 60%)`,
+            '&:hover': { color: '#FFFFFF' },
+            '&.Mui-disabled': { backgroundImage: 'none' },
+          },
+        }, {
+          props: { variant: 'contained', color: 'info' },
+          style: { color: '#FFFFFF' },
+        }],
       },
       MuiChip: { styleOverrides: { root: { borderRadius: 8 } } },
       MuiPaper: {

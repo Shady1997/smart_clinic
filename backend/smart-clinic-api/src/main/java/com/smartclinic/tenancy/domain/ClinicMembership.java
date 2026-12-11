@@ -26,4 +26,6 @@ public class ClinicMembership extends BaseDocument {
     private Set<String> roles;
     private MembershipStatus status = MembershipStatus.ACTIVE;
     private Instant joinedAt;
+    /** For doctors: position shown to patients (DoctorPositions), e.g. CONSULTANT. */
+    private String position;
 }

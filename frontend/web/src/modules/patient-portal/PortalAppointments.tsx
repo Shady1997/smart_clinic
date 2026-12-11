@@ -9,6 +9,7 @@ import type { BookingResult, ClinicConnection, DoctorView, Slot } from '@/types/
 import { formatMoney } from '@/modules/payments/money';
 import { goToCheckout, paymentsApi } from '@/modules/payments/paymentsApi';
 import { STATUS_COLOR } from '@/modules/payments/PaymentsPage';
+import { loyaltyApi, pointsQuote } from '@/modules/loyalty/loyaltyApi';
 import { appointmentsApi, dateIn, timeIn, todayIn } from '@/modules/appointments/appointmentsApi';
 import { SlotPicker } from '@/modules/appointments/SlotPicker';
 
@@ -30,7 +31,8 @@ export interface BookingTarget {
   offerWhatsapp?: boolean;
   loadDoctors: () => Promise<DoctorView[]>;
   loadAvailability: (doctorId: string, from: string, to: string) => Promise<Slot[]>;
-  book: (doctorId: string, startAt: string, reason: string | undefined, consent: boolean, idempotencyKey: string, whatsapp: boolean) => Promise<BookingResult>;
+  book: (doctorId: string, startAt: string, reason: string | undefined, consent: boolean, idempotencyKey: string, whatsapp: boolean,
+    redeemPoints: number) => Promise<BookingResult>;
 }
 
 /** Fee line: the online price, the regular fee struck through, and the saving. */
@@ -55,7 +57,7 @@ export function DoctorPrice({ d }: { d: DoctorView }) {
 }
 
 export function BookingDialog({ target, onClose, onBooked }: { target: BookingTarget; onClose: () => void; onBooked: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const zone = target.timezone || DEFAULT_ZONE;
   const doctors = useQuery({ queryKey: ['booking-doctors', target.clinicId, target.needsConsent], queryFn: target.loadDoctors });
   const [doctor, setDoctor] = useState(target.initialDoctorId ?? '');
@@ -69,8 +71,14 @@ export function BookingDialog({ target, onClose, onBooked }: { target: BookingTa
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   useEffect(() => { if (!doctor && doctors.data?.length === 1) setDoctor(doctors.data[0].userId); }, [doctors.data, doctor]);
   const selected = doctors.data?.find((d) => d.userId === doctor);
+  // Points the patient has at this clinic (only if they are already its patient and it runs a points program).
+  const points = useQuery({ queryKey: ['my-loyalty'], queryFn: loyaltyApi.mine, retry: false, staleTime: 30_000 });
+  const mine = points.data?.find((x) => x.clinicId === target.clinicId);
+  const [usePoints, setUsePoints] = useState(false);
+  const price = selected ? (selected.onlineDiscountPercent > 0 ? selected.onlinePriceMinor : selected.consultationFeeMinor) : 0;
+  const quote = mine && mine.program.onlineRedemption ? pointsQuote(mine.program, mine.points, mine.points, price) : { points: 0, discountMinor: 0 };
   const m = useMutation({
-    mutationFn: () => target.book(doctor, slot!, reason || undefined, consent, idempotencyKey, whatsapp),
+    mutationFn: () => target.book(doctor, slot!, reason || undefined, consent, idempotencyKey, whatsapp, usePoints ? quote.points : 0),
     onSuccess: (r) => { if (r.checkoutUrl) goToCheckout(r.checkoutUrl); else onBooked(); },
   });
 
@@ -85,12 +93,20 @@ export function BookingDialog({ target, onClose, onBooked }: { target: BookingTa
             <TextField select label={t('appointments.doctor')} value={doctor} onChange={(e) => { setDoctor(e.target.value); setSlot(undefined); }}>
               {doctors.data!.map((d) => (
                 <MenuItem key={d.userId} value={d.userId}>
-                  {d.displayName}{d.onlineDiscountPercent > 0 ? ` · −${d.onlineDiscountPercent}%` : ''}
+                  {d.displayName}{d.position ? ` · ${t(`positions.${d.position}`)}` : ''}{d.onlineDiscountPercent > 0 ? ` · −${d.onlineDiscountPercent}%` : ''}
                 </MenuItem>
               ))}
             </TextField>
           )}
           {selected && <DoctorPrice d={selected} />}
+          {selected && quote.points > 0 && (
+            <FormControlLabel
+              control={<Checkbox checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} />}
+              label={<Typography variant="body2">{t('loyalty.useOnBooking', {
+                points: quote.points, amount: formatMoney(quote.discountMinor, selected.currency ?? mine?.currency ?? 'EGP', i18n.language),
+                pay: formatMoney(price - quote.discountMinor, selected.currency ?? mine?.currency ?? 'EGP', i18n.language),
+              })}</Typography>} />
+          )}
           {doctor && (
             <SlotPicker queryKey={['booking-availability', target.clinicId, doctor]} zone={zone} date={date}
               onDate={(d) => { setDate(d); setSlot(undefined); }} value={slot} onChange={setSlot} minDate={todayIn(zone)}
@@ -126,7 +142,7 @@ export function PortalBookDialog({ clinic, onClose, onBooked }: { clinic: Clinic
       clinicId: clinic.clinicId, clinicName: clinic.clinicName, needsConsent: false,
       loadDoctors: () => appointmentsApi.myDoctors(clinic.clinicId),
       loadAvailability: (doctorId, from, to) => appointmentsApi.myAvailability(clinic.clinicId, doctorId, from, to),
-      book: (doctorId, startAt, reason, _consent, key) => appointmentsApi.myBook(clinic.clinicId, doctorId, startAt, reason, key),
+      book: (doctorId, startAt, reason, _consent, key, _whatsapp, redeem) => appointmentsApi.myBook(clinic.clinicId, doctorId, startAt, reason, key, redeem),
     }} />
   );
 }

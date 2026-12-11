@@ -27,4 +27,6 @@ public class Invitation extends BaseDocument {
     private Instant expiresAt;
     private String invitedBy;
     private String acceptedBy;
+    /** Position the invited doctor will have (DoctorPositions). */
+    private String position;
 }

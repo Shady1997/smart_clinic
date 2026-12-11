@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { VideoCallButton } from '@/modules/calls/VideoCall';
 import { Box, Chip, CircularProgress, IconButton, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import SendRounded from '@mui/icons-material/SendRounded';
 import AttachFileOutlined from '@mui/icons-material/AttachFileOutlined';
@@ -56,11 +57,18 @@ export function ChatConversation({ sessionId, as, header }: Props) {
   return (
     <Stack sx={{ height: '100%', minHeight: 0 }}>
       {header?.(view)}
+      {active && (
+        <Box sx={{ px: 2, pt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
+          <VideoCallButton sessionId={s.id} peerName={doctor ? s.patientName : s.doctorName} />
+        </Box>
+      )}
       <Box sx={{ px: 2, pt: 1.5 }}><EmergencyBanner number={s.emergencyNumber} /></Box>
       <Box sx={{ flex: 1, overflowY: 'auto', px: 2, py: 2, display: 'flex', flexDirection: 'column', gap: 1 }} aria-live="polite">
         {view.messages.map((m) => m.sender === 'SYSTEM' ? (
           <Typography key={m.id} variant="body2" color="text.secondary" sx={{ textAlign: 'center', my: 0.5 }}>
-            {t(`chat.system.${m.systemKey}`, { defaultValue: m.systemKey })}
+            {m.systemKey === 'VIDEO_CALL'
+              ? t('chat.system.VIDEO_CALL', { duration: `${Math.floor(Number(m.text ?? 0) / 60)}:${String(Number(m.text ?? 0) % 60).padStart(2, '0')}` })
+              : t(`chat.system.${m.systemKey}`, { defaultValue: m.systemKey })}
           </Typography>
         ) : (
           <Box key={m.id} sx={{ alignSelf: mine(m) ? 'flex-end' : 'flex-start', maxWidth: '78%' }}>
