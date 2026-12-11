@@ -191,6 +191,9 @@ services:
       ASR_ENGINE: faster_whisper
       ASR_MODEL: ${VOICE_MODEL:-small}
     volumes: [whisper-models:/root/.cache]
+    # Kept small so speech-to-text can never starve the API, database or ClamAV of memory or CPU.
+    mem_limit: ${VOICE_MEMORY_LIMIT:-2g}
+    cpus: ${VOICE_CPUS:-1}
     restart: unless-stopped
 
   # TURN relay for video calls when the two people can't connect directly (open-source coturn).

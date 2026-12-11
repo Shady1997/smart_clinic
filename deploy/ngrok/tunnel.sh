@@ -55,6 +55,12 @@ case "${1:-help}" in
       [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(dc ps -q api)" 2>/dev/null)" == healthy ]] && break; sleep 5
     done
     dc ps
+    if [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(dc ps -q api)" 2>/dev/null)" != healthy ]]; then
+      echo; echo "!! The API is not healthy, so the site will show errors (502). Last API log lines:"
+      dc logs --tail=60 api
+      echo; echo "Memory on this machine:"; free -h 2>/dev/null || true
+      echo "Look for 'APPLICATION FAILED TO START', 'OutOfMemory' or 'Killed' above, and send these lines for help."
+    fi
     echo; echo "Public address:  https://$(env_get APP_DOMAIN)"
     echo "Mail viewer (on this machine, when using Mailpit):  http://localhost:8025"
     ;;
