@@ -1,9 +1,13 @@
-# Add these lines under "scrape_configs:" in /etc/prometheus/prometheus.yml (keep the 2-space indent).
+# Add under "scrape_configs:" in your prometheus.yml (keep the 2-space indent).
+#
+# A) Prometheus runs in Docker (recommended): connect its container to the app's network once
+#      docker network connect smart-clinic-public_default <prometheus-container>
+#    and scrape the API directly — no host port needed:
   - job_name: smart-clinic-api
     metrics_path: /actuator/prometheus
     scrape_interval: 15s
     static_configs:
-      - targets: ["127.0.0.1:9081"]
-        labels:
-          app: smart-clinic
-          env: demo
+      - targets: ["api:8081"]
+        labels: { app: smart-clinic, env: demo }
+#
+# B) Prometheus installed directly on the machine: use targets: ["127.0.0.1:9081"] instead.
