@@ -183,7 +183,7 @@ export function CashDeskPage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setVoiding(null)}>{t('common.cancel')}</Button>
-          <Button color="error" variant="contained" disabled={!reason.trim() || voidM.isPending} onClick={() => voidM.mutate()}>{t('cash.void')}</Button>
+          <Button color="error" variant="contained" disabled={!reason.trim() || voidM.isPending} loading={voidM.isPending} onClick={() => voidM.mutate()}>{t('cash.void')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -204,7 +204,7 @@ export function CashDeskPage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setClosing(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" disabled={counted === '' || !Number.isFinite(countedMinor) || closeM.isPending} onClick={() => closeM.mutate()}>{t('cash.closeDay')}</Button>
+          <Button variant="contained" disabled={counted === '' || !Number.isFinite(countedMinor) || closeM.isPending} loading={closeM.isPending} onClick={() => closeM.mutate()}>{t('cash.closeDay')}</Button>
         </DialogActions>
       </Dialog>
     </Box>

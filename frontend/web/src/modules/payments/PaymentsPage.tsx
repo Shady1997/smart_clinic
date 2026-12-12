@@ -108,7 +108,7 @@ function RefundDialog({ p, onClose, onDone }: { p: PaymentTransaction; onClose: 
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" color="warning" onClick={() => m.mutate()} disabled={!valid || m.isPending}>{t('payments.refund')}</Button>
+        <Button variant="contained" color="warning" onClick={() => m.mutate()} disabled={!valid || m.isPending} loading={m.isPending}>{t('payments.refund')}</Button>
       </DialogActions>
     </Dialog>
   );

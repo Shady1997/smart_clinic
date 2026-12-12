@@ -51,7 +51,7 @@ export function AcceptInvitationPage() {
         <Typography>{t('invitation.body', { org: inv.organizationName, email: inv.email, clinic: inv.clinicName, roles })}</Typography>
         <ErrorAlert error={accept.error} />
         {status === 'authenticated' ? (
-          <Button variant="contained" size="large" onClick={() => accept.mutate()} disabled={accept.isPending}>
+          <Button variant="contained" size="large" onClick={() => accept.mutate()} disabled={accept.isPending} loading={accept.isPending}>
             {t('invitation.accept')}
           </Button>
         ) : (

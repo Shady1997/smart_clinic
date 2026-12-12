@@ -53,7 +53,7 @@ export function ShareCodeCard({ hasProfile, locked = false }: { hasProfile: bool
             <Typography variant="body2">{t('connect.consentNote')}</Typography>
           </Stack>
         ) : (
-          <Button variant="contained" disabled={!hasProfile || locked || issue.isPending} onClick={() => issue.mutate()}>
+          <Button variant="contained" disabled={!hasProfile || locked || issue.isPending} loading={issue.isPending} onClick={() => issue.mutate()}>
             {code ? t('connect.newCode') : t('connect.showCode')}
           </Button>
         )}

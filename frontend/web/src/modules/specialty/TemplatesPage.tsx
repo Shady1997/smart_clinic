@@ -74,7 +74,7 @@ function CreateDialog({ cloneFromId, sourceName, onClose, onCreated }: { cloneFr
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" disabled={!code || (!en && !ar) || m.isPending} onClick={() => m.mutate()}>{t('templates.createDraft')}</Button>
+        <Button variant="contained" disabled={!code || (!en && !ar) || m.isPending} loading={m.isPending} onClick={() => m.mutate()}>{t('templates.createDraft')}</Button>
       </DialogActions>
     </Dialog>
   );

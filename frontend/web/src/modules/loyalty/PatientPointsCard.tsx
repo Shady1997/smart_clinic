@@ -44,7 +44,7 @@ export function PatientPointsCard({ patientId }: { patientId: string }) {
             <TextField size="small" label={t('loyalty.adjustPoints')} value={points} onChange={(e) => setPoints(e.target.value)}
               helperText={t('loyalty.adjustHint')} slotProps={{ htmlInput: { inputMode: 'numeric', dir: 'ltr' } }} />
             <TextField size="small" label={t('loyalty.reason')} value={note} onChange={(e) => setNote(e.target.value)} sx={{ flex: 1 }} />
-            <Button variant="outlined" disabled={!points || !Number.isInteger(Number(points)) || Number(points) === 0 || !note.trim() || adjust.isPending}
+            <Button variant="outlined" disabled={!points || !Number.isInteger(Number(points)) || Number(points) === 0 || !note.trim() || adjust.isPending} loading={adjust.isPending}
               onClick={() => adjust.mutate()}>{t('common.save')}</Button>
           </Stack>
         </Collapse>

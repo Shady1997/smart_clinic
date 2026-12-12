@@ -117,7 +117,7 @@ function ItemRow({ s, it, onChanged }: { s: AiSuggestion; it: AiItem; onChanged:
               </TextField>
             )}
             {(it.kind !== 'MEDICATION' || it.options.length > 0) && (
-              <Button size="small" variant="contained" color={blocking.length ? 'warning' : 'primary'} disabled={accept.isPending} onClick={() => accept.mutate()}>
+              <Button size="small" variant="contained" color={blocking.length ? 'warning' : 'primary'} disabled={accept.isPending} loading={accept.isPending} onClick={() => accept.mutate()}>
                 {t(`ai.accept.${it.kind}`)}
               </Button>
             )}
@@ -126,7 +126,7 @@ function ItemRow({ s, it, onChanged }: { s: AiSuggestion; it: AiItem; onChanged:
             ) : (
               <>
                 <TextField size="small" placeholder={t('ai.rejectReason')} value={reason} onChange={(e) => setReason(e.target.value)} sx={{ minWidth: 220 }} fullWidth={false} />
-                <Button size="small" color="error" onClick={() => reject.mutate()} disabled={reject.isPending}>{t('ai.confirmReject')}</Button>
+                <Button size="small" color="error" onClick={() => reject.mutate()} disabled={reject.isPending} loading={reject.isPending}>{t('ai.confirmReject')}</Button>
               </>
             )}
           </Box>

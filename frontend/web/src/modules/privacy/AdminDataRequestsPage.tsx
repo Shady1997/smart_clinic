@@ -54,7 +54,7 @@ export function AdminDataRequestsPage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setActing(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" color={acting?.complete ? 'error' : 'primary'} disabled={note.trim().length < 5 || m.isPending} onClick={() => m.mutate()}>{t('admin.confirm')}</Button>
+          <Button variant="contained" color={acting?.complete ? 'error' : 'primary'} disabled={note.trim().length < 5 || m.isPending} loading={m.isPending} onClick={() => m.mutate()}>{t('admin.confirm')}</Button>
         </DialogActions>
       </Dialog>
     </>

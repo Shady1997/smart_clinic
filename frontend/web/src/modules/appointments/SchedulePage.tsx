@@ -181,7 +181,7 @@ export function SchedulePage() {
             </CardContent>
           </Card>
 
-          {canEdit && <Box><Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || !Number.isFinite(feeMinor) || problems.size > 0 || discountInvalid}>{t('common.save')}</Button></Box>}
+          {canEdit && <Box><Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || !Number.isFinite(feeMinor) || problems.size > 0 || discountInvalid} loading={save.isPending}>{t('common.save')}</Button></Box>}
           <Typography variant="body2" color="text.secondary">{t('schedule.zoneNote', { zone: clinic?.timezone })}</Typography>
         </Stack>
       )}

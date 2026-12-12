@@ -89,7 +89,7 @@ function StartDialog({ visitId, defaultInstructions, onClose }: { visitId: strin
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" disabled={!instructions.trim() || days.length === 0 || m.isPending} onClick={() => m.mutate()}>{t('followup.start')}</Button>
+        <Button variant="contained" disabled={!instructions.trim() || days.length === 0 || m.isPending} loading={m.isPending} onClick={() => m.mutate()}>{t('followup.start')}</Button>
       </DialogActions>
     </Dialog>
   );

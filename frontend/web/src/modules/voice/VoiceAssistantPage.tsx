@@ -151,7 +151,7 @@ export function VoiceAssistantPage() {
             <ErrorAlert error={apply.error} />
             {done && <Alert severity="success" sx={{ mb: 1 }}>{done.join(' · ')}</Alert>}
             {result.commands.length > 0 && (
-              <Button variant="contained" disabled={!chosen.some(Boolean) || apply.isPending || !!done} onClick={() => apply.mutate()}>{t('voice.apply')}</Button>
+              <Button variant="contained" disabled={!chosen.some(Boolean) || apply.isPending || !!done} loading={apply.isPending} onClick={() => apply.mutate()}>{t('voice.apply')}</Button>
             )}
           </CardContent>
         </Card>

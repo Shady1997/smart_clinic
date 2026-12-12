@@ -219,7 +219,7 @@ function ActionDialog({ orgId, action, onClose, onDone }: { orgId: string; actio
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" color={action === 'suspend' ? 'error' : 'primary'} disabled={reason.trim().length < 5 || m.isPending} onClick={() => m.mutate()}>
+        <Button variant="contained" color={action === 'suspend' ? 'error' : 'primary'} disabled={reason.trim().length < 5 || m.isPending} loading={m.isPending} onClick={() => m.mutate()}>
           {t('admin.confirm')}
         </Button>
       </DialogActions>
@@ -329,7 +329,7 @@ export function AdminJobsPage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setDismissing(null)}>{t('common.cancel')}</Button>
-          <Button color="error" variant="contained" disabled={reason.trim().length < 5 || dismiss.isPending} onClick={() => dismiss.mutate()}>{t('admin.dismiss')}</Button>
+          <Button color="error" variant="contained" disabled={reason.trim().length < 5 || dismiss.isPending} loading={dismiss.isPending} onClick={() => dismiss.mutate()}>{t('admin.dismiss')}</Button>
         </DialogActions>
       </Dialog>
     </>
@@ -393,7 +393,7 @@ export function AdminDrugDataPage() {
               {t('admin.importResult', { imported: m.data.imported, deactivated: m.data.deactivated, errors: m.data.errors.length })}
               {m.data.errors.slice(0, 5).map((e) => <div key={e}>{e}</div>)}
             </Alert>}
-            <Box><Button variant="contained" disabled={!file || !source || !version || m.isPending} onClick={() => m.mutate()}>{t('admin.import')}</Button></Box>
+            <Box><Button variant="contained" disabled={!file || !source || !version || m.isPending} loading={m.isPending} onClick={() => m.mutate()}>{t('admin.import')}</Button></Box>
           </Stack>
         </CardContent>
       </Card>

@@ -42,7 +42,7 @@ export function VisitAiPanel({ patientId, visitId, clinicId }: { patientId: stri
       <Can perform="AI_ANALYSIS_REQUEST">
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
           {(['HISTORY_SUMMARY', 'EXAM_SUGGESTIONS', 'MEDICATION_SUGGESTIONS'] as AiTask[]).map((task) => (
-            <Button key={task} variant="outlined" disabled={!ready || run.isPending} onClick={() => run.mutate(task)}>{t(`ai.run.${task}`)}</Button>
+            <Button key={task} variant="outlined" disabled={!ready || run.isPending} loading={run.isPending} onClick={() => run.mutate(task)}>{t(`ai.run.${task}`)}</Button>
           ))}
           {run.isPending && <><CircularProgress size={20} /><Typography color="text.secondary">{t('ai.working')}</Typography></>}
         </Box>
@@ -68,7 +68,7 @@ export function PatientAiSummary({ patientId, clinicId }: { patientId: string; c
       <Blocked reason={status.data?.blockedReason} />
       <Can perform="AI_ANALYSIS_REQUEST">
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-          <Button variant="outlined" disabled={!status.data || !!status.data.blockedReason || run.isPending} onClick={() => run.mutate()}>
+          <Button variant="outlined" disabled={!status.data || !!status.data.blockedReason || run.isPending} loading={run.isPending} onClick={() => run.mutate()}>
             {list.data?.length ? t('ai.refreshSummary') : t('ai.run.HISTORY_SUMMARY')}
           </Button>
           {run.isPending && <CircularProgress size={20} />}

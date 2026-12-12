@@ -73,7 +73,7 @@ export function DocumentViewerDialog({ doc, onClose, onChanged }: { doc: Medical
           {retiring && (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <TextField label={t('documents.removeReason')} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus sx={{ flex: 1 }} />
-              <Button color="error" variant="contained" disabled={!reason.trim() || retire.isPending} onClick={() => retire.mutate()}>
+              <Button color="error" variant="contained" disabled={!reason.trim() || retire.isPending} loading={retire.isPending} onClick={() => retire.mutate()}>
                 {t('documents.markError')}
               </Button>
             </Stack>
@@ -85,7 +85,7 @@ export function DocumentViewerDialog({ doc, onClose, onChanged }: { doc: Medical
           <Button color="error" onClick={() => setRetiring(true)} sx={{ mr: 'auto' }}>{t('documents.markError')}</Button>
         )}
         <Button onClick={onClose}>{t('common.close')}</Button>
-        {canOpen && <Button variant="contained" onClick={() => download.mutate()} disabled={download.isPending}>{t('documents.download')}</Button>}
+        {canOpen && <Button variant="contained" onClick={() => download.mutate()} disabled={download.isPending} loading={download.isPending}>{t('documents.download')}</Button>}
       </DialogActions>
     </Dialog>
   );
@@ -118,7 +118,7 @@ function ExtractedText({ doc, onChanged }: { doc: MedicalDocument; onChanged: ()
           </Button>
         )}
         {canRetry && (doc.extractionStatus === 'FAILED' || doc.extractionStatus === 'UNAVAILABLE') && !retry.isSuccess && (
-          <Button size="small" onClick={() => retry.mutate()} disabled={retry.isPending}>{t('common.retry')}</Button>
+          <Button size="small" onClick={() => retry.mutate()} disabled={retry.isPending} loading={retry.isPending}>{t('common.retry')}</Button>
         )}
       </Box>
       <ErrorAlert error={q.error ?? retry.error} />

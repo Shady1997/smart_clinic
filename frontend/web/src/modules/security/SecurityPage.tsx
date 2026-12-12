@@ -76,7 +76,7 @@ function SetupPanel({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
             <Chip label={t('mfa.off')} size="small" />
             <Typography>{t('mfa.offBody')}</Typography>
             <ErrorAlert error={start.error} />
-            <Button variant="contained" onClick={() => start.mutate()} disabled={start.isPending}>{t('mfa.turnOn')}</Button>
+            <Button variant="contained" onClick={() => start.mutate()} disabled={start.isPending} loading={start.isPending}>{t('mfa.turnOn')}</Button>
           </Stack>
         </CardContent>
       </Card>
@@ -102,7 +102,7 @@ function SetupPanel({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
           <Box component="form" onSubmit={(e) => { e.preventDefault(); enable.mutate(); }} sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
             <TextField slotProps={{ htmlInput: codeInput }} label={t('mfa.code')} value={code} onChange={(e) => setCode(digitsOnly(e.target.value))}
               sx={{ maxWidth: 200 }} autoFocus />
-            <Button type="submit" variant="contained" disabled={code.length !== 6 || enable.isPending}>{t('mfa.confirm')}</Button>
+            <Button type="submit" variant="contained" disabled={code.length !== 6 || enable.isPending} loading={enable.isPending}>{t('mfa.confirm')}</Button>
           </Box>
         </Stack>
       </CardContent>

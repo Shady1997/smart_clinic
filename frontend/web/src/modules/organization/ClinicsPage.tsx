@@ -141,7 +141,7 @@ export function ClinicsPage() {
         )}
         <DialogActions>
           <Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" disabled={!dialog || dialog.form.name.trim().length < 2 || save.isPending} onClick={() => dialog && save.mutate(dialog)}>
+          <Button variant="contained" disabled={!dialog || dialog.form.name.trim().length < 2 || save.isPending} loading={save.isPending} onClick={() => dialog && save.mutate(dialog)}>
             {t('common.save')}
           </Button>
         </DialogActions>

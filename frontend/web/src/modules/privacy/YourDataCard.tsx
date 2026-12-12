@@ -26,12 +26,12 @@ export function YourDataCard({ patient }: { patient: boolean }) {
         <Typography color="text.secondary" sx={{ mb: 2 }}>{t('privacy.intro')} <Link component={RouterLink} to="/privacy">{t('privacy.policyLink')}</Link></Typography>
         <ErrorAlert error={dl.error ?? del.error ?? cancel.error ?? requests.error} />
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-          <Button variant="outlined" onClick={() => dl.mutate()} disabled={dl.isPending}>{t('privacy.download')}</Button>
+          <Button variant="outlined" onClick={() => dl.mutate()} disabled={dl.isPending} loading={dl.isPending}>{t('privacy.download')}</Button>
           <Button color="error" onClick={() => setOpen(true)} disabled={!!pending}>{t('privacy.delete')}</Button>
         </Stack>
         {pending && (
           <Alert severity="info" sx={{ mt: 2 }}
-            action={<Button color="inherit" size="small" onClick={() => cancel.mutate()} disabled={cancel.isPending}>{t('privacy.cancelRequest')}</Button>}>
+            action={<Button color="inherit" size="small" onClick={() => cancel.mutate()} disabled={cancel.isPending} loading={cancel.isPending}>{t('privacy.cancelRequest')}</Button>}>
             {t('privacy.pending', { date: formatDate(pending.dueBy, i18n.language) })}
           </Alert>
         )}
@@ -54,7 +54,7 @@ export function YourDataCard({ patient }: { patient: boolean }) {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
-          <Button color="error" variant="contained" onClick={() => del.mutate()} disabled={del.isPending}>{t('privacy.confirmDelete')}</Button>
+          <Button color="error" variant="contained" onClick={() => del.mutate()} disabled={del.isPending} loading={del.isPending}>{t('privacy.confirmDelete')}</Button>
         </DialogActions>
       </Dialog>
     </Card>

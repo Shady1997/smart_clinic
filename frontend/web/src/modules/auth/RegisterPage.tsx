@@ -93,7 +93,7 @@ export function RegisterPage() {
         <TextField label={t('auth.password')} type="password" autoComplete="new-password"
           error={!!err.password} helperText={t('auth.passwordHint')} {...register('password')} />
         {captcha && <Recaptcha ref={captchaRef} siteKey={captcha} onToken={setCaptchaToken} />}
-        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting || config.isLoading || (!!captcha && !captchaToken)}>{t('auth.register')}</Button>
+        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting || config.isLoading || (!!captcha && !captchaToken)} loading={formState.isSubmitting}>{t('auth.register')}</Button>
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
           {t('privacy.agreePrefix')} <Link component={RouterLink} to="/terms">{t('privacy.termsLink')}</Link> {t('privacy.and')}{' '}
           <Link component={RouterLink} to="/privacy">{t('privacy.policyLink')}</Link>.

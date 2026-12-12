@@ -84,7 +84,7 @@ export function PatientProfilePage() {
           <TextField label={t('patients.emergencyName')} {...register('emergencyContactName')} />
           <TextField slotProps={{ htmlInput: { dir: 'ltr' } }} label={t('patients.emergencyPhone')} type="tel" {...register('emergencyContactPhone')} />
         </Box>
-        <Box><Button type="submit" variant="contained" disabled={formState.isSubmitting || deletionPending}>{t('common.save')}</Button></Box>
+        <Box><Button type="submit" variant="contained" disabled={formState.isSubmitting || deletionPending} loading={formState.isSubmitting}>{t('common.save')}</Button></Box>
         </Box>
       </Stack>
       <Stack spacing={3} sx={{ mt: 5 }}>

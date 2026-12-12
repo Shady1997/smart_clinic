@@ -133,7 +133,7 @@ function AddDoctorDialog({ orgId, clinics, onClose, onAdded }: {
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" disabled={!emailOk || chosen.length === 0 || add.isPending} onClick={() => add.mutate()}>{t('doctors.send')}</Button>
+        <Button variant="contained" disabled={!emailOk || chosen.length === 0 || add.isPending} loading={add.isPending} onClick={() => add.mutate()}>{t('doctors.send')}</Button>
       </DialogActions>
     </Dialog>
   );

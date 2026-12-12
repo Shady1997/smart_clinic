@@ -75,7 +75,7 @@ export function BookAppointmentDialog({ onClose, onBooked, patient, doctorId, in
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!patientId || !doctor || !slot || m.isPending}>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={!patientId || !doctor || !slot || m.isPending} loading={m.isPending}>
           {reschedule ? t('appointments.confirmReschedule') : t('appointments.confirmBook')}
         </Button>
       </DialogActions>

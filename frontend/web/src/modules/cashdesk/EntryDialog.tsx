@@ -101,7 +101,7 @@ export function EntryDialog({ currency, prefill, onClose, onSaved }: {
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => save.mutate()} disabled={!amount || amountBad || needsDescription || save.isPending}>
+        <Button variant="contained" onClick={() => save.mutate()} disabled={!amount || amountBad || needsDescription || save.isPending} loading={save.isPending}>
           {type === 'INCOME' ? t('cash.saveAndReceipt') : t('cash.save')}
         </Button>
       </DialogActions>

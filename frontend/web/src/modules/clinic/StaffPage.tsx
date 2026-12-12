@@ -88,7 +88,7 @@ export function StaffPage() {
                     {m.userId !== user?.id && (
                       <>
                         <Button size="small" onClick={() => setEditing(m)}>{t('staff.changeRoles')}</Button>
-                        <Button size="small" color={m.status === 'ACTIVE' ? 'error' : 'primary'} disabled={status.isPending} onClick={() => status.mutate(m)}>
+                        <Button size="small" color={m.status === 'ACTIVE' ? 'error' : 'primary'} disabled={status.isPending} loading={status.isPending} onClick={() => status.mutate(m)}>
                           {m.status === 'ACTIVE' ? t('staff.suspend') : t('staff.reactivate')}
                         </Button>
                       </>
@@ -113,7 +113,7 @@ export function StaffPage() {
                     {i.roles.map(roleLabel).join(i18n.language === 'ar' ? '، ' : ', ')} · {t('staff.expires', { date: formatDate(i.expiresAt, i18n.language) })}
                   </Typography>
                 </Box>
-                <Button color="error" size="small" onClick={() => revoke.mutate(i.id)} disabled={revoke.isPending}>{t('staff.revoke')}</Button>
+                <Button color="error" size="small" onClick={() => revoke.mutate(i.id)} disabled={revoke.isPending} loading={revoke.isPending}>{t('staff.revoke')}</Button>
               </Box>
             ))}
           </Paper>
@@ -169,7 +169,7 @@ function InviteDialog({ open, clinicId, customRoles, onClose, onInvited }: { ope
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => invite.mutate()} disabled={!email || roles.length === 0 || invite.isPending}>
+        <Button variant="contained" onClick={() => invite.mutate()} disabled={!email || roles.length === 0 || invite.isPending} loading={invite.isPending}>
           {t('staff.invite')}
         </Button>
       </DialogActions>
@@ -222,7 +222,7 @@ function MemberRolesDialog({ member, clinicId, customRoles, onClose, onSaved }: 
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" disabled={roles.length === 0 || save.isPending} onClick={() => save.mutate()}>{t('common.save')}</Button>
+        <Button variant="contained" disabled={roles.length === 0 || save.isPending} loading={save.isPending} onClick={() => save.mutate()}>{t('common.save')}</Button>
       </DialogActions>
     </Dialog>
   );

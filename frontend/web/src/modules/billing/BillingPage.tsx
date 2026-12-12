@@ -199,7 +199,7 @@ function QuoteDialog({ orgId, plan, cycle, onClose, onDone }: { orgId: string; p
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" disabled={!x || m.isPending} onClick={() => m.mutate()}>
+        <Button variant="contained" disabled={!x || m.isPending} loading={m.isPending} onClick={() => m.mutate()}>
           {x?.scheduled ? t('billing.scheduleChange') : t('billing.payNow')}
         </Button>
       </DialogActions>

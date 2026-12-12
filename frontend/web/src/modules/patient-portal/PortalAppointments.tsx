@@ -127,7 +127,7 @@ export function BookingDialog({ target, onClose, onBooked }: { target: BookingTa
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!doctor || !slot || m.isPending || (needsConsent && !consent)}>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={!doctor || !slot || m.isPending || (needsConsent && !consent)} loading={m.isPending}>
           {selected?.requirePrepayment ? t('payments.payAndBook') : t('appointments.confirmBook')}
         </Button>
       </DialogActions>
@@ -181,10 +181,10 @@ export function MyAppointments() {
               </Box>
               <Chip size="small" variant="outlined" color={a.status === 'PENDING_PAYMENT' ? 'warning' : 'default'} label={t(`appointments.status.${a.status}`)} />
               {a.status === 'PENDING_PAYMENT' && (
-                <Button size="small" variant="contained" onClick={() => pay.mutate(a.id)} disabled={pay.isPending}>{t('payments.payNow')}</Button>
+                <Button size="small" variant="contained" onClick={() => pay.mutate(a.id)} disabled={pay.isPending} loading={pay.isPending}>{t('payments.payNow')}</Button>
               )}
               {(a.status === 'BOOKED' || a.status === 'PENDING_PAYMENT') && (
-                <Button size="small" color="error" onClick={() => cancel.mutate(a.id)} disabled={cancel.isPending}>{t('appointments.cancel')}</Button>
+                <Button size="small" color="error" onClick={() => cancel.mutate(a.id)} disabled={cancel.isPending} loading={cancel.isPending}>{t('appointments.cancel')}</Button>
               )}
             </Box>
           ))}

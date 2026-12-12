@@ -101,7 +101,7 @@ export function DoctorProfilePage() {
               <ListField label={t('profiles.languages')} value={form.languages} onChange={(x) => set({ languages: x })} max={10}
                 suggestions={i18n.language === 'ar' ? LANGUAGES_AR : LANGUAGES_EN} />
               <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1 }}>
-                <Button onClick={() => save.mutate(undefined, { onSuccess: () => setDone(t('profiles.draftSaved')) })} disabled={save.isPending || yearsBad}>
+                <Button onClick={() => save.mutate(undefined, { onSuccess: () => setDone(t('profiles.draftSaved')) })} disabled={save.isPending || yearsBad} loading={save.isPending}>
                   {t('profiles.saveDraft')}
                 </Button>
                 <Button variant="contained" startIcon={<VisibilityOutlined />} onClick={openPreview} disabled={save.isPending || yearsBad}>
@@ -122,7 +122,7 @@ export function DoctorProfilePage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setPreview(false)}>{t('profiles.keepEditing')}</Button>
-          <Button variant="contained" onClick={() => publish.mutate()} disabled={publish.isPending || !card.data}>{t('profiles.publish')}</Button>
+          <Button variant="contained" onClick={() => publish.mutate()} disabled={publish.isPending || !card.data} loading={publish.isPending}>{t('profiles.publish')}</Button>
         </DialogActions>
       </Dialog>
       <Snackbar open={!!done} autoHideDuration={4000} onClose={() => setDone(null)} message={done} />

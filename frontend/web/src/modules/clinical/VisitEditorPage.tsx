@@ -296,14 +296,14 @@ export function VisitEditorPage() {
             <>
               <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>{dirty ? t('visits.unsaved') : t('visits.draftSaved')}</Typography>
               <Button color="error" onClick={() => setConfirmDiscard(true)}>{t('visits.discard')}</Button>
-              <Button variant="outlined" onClick={() => save.mutate()} disabled={!dirty || save.isPending}>{t('visits.saveDraft')}</Button>
-              {canFinalize && <Button variant="contained" onClick={() => setConfirmFinalize(true)} disabled={finalize.isPending}>{t('visits.finalize')}</Button>}
+              <Button variant="outlined" onClick={() => save.mutate()} disabled={!dirty || save.isPending} loading={save.isPending}>{t('visits.saveDraft')}</Button>
+              {canFinalize && <Button variant="contained" onClick={() => setConfirmFinalize(true)} disabled={finalize.isPending} loading={finalize.isPending}>{t('visits.finalize')}</Button>}
             </>
           ) : (
             <>
               <TextField label={t('visits.amendReason')} value={reason} onChange={(e) => setReason(e.target.value)} sx={{ flex: 1, minWidth: 220 }} required />
               <Button onClick={() => { setMode('view'); setContent({ ...emptyContent(), ...visit.content }); setReason(''); }}>{t('common.cancel')}</Button>
-              <Button variant="contained" onClick={() => amend.mutate()} disabled={!reason.trim() || !dirty || amend.isPending}>{t('visits.saveAmendment')}</Button>
+              <Button variant="contained" onClick={() => amend.mutate()} disabled={!reason.trim() || !dirty || amend.isPending} loading={amend.isPending}>{t('visits.saveAmendment')}</Button>
             </>
           )}
         </Box>
@@ -314,7 +314,7 @@ export function VisitEditorPage() {
         <DialogContent><DialogContentText>{t('visits.finalizeBody')}</DialogContentText></DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmFinalize(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={() => finalize.mutate()} disabled={finalize.isPending}>{t('visits.finalize')}</Button>
+          <Button variant="contained" onClick={() => finalize.mutate()} disabled={finalize.isPending} loading={finalize.isPending}>{t('visits.finalize')}</Button>
         </DialogActions>
       </Dialog>
       <Dialog open={confirmDiscard} onClose={() => setConfirmDiscard(false)}>

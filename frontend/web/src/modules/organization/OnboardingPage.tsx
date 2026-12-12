@@ -104,7 +104,7 @@ export function OnboardingPage() {
             <SpecialtyField label={t('onboarding.specialty')} value={field.value ?? ''} onChange={field.onChange} />
           )} />
         )}
-        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting}>{t('onboarding.create')}</Button>
+        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting} loading={formState.isSubmitting}>{t('onboarding.create')}</Button>
       </Stack>
     </AuthLayout>
   );

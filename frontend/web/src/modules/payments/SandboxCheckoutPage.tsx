@@ -28,10 +28,10 @@ export function SandboxCheckoutPage() {
               <>
                 <Typography variant="h3" component="h1">{formatMoney(p.amountMinor, p.currency, i18n.language, p.currencyDigits)}</Typography>
                 <Typography color="text.secondary">{p.description}</Typography>
-                <Button variant="contained" size="large" disabled={m.isPending || p.status !== 'PENDING'} onClick={() => m.mutate(true)}>
+                <Button variant="contained" size="large" disabled={m.isPending || p.status !== 'PENDING'} loading={m.isPending} onClick={() => m.mutate(true)}>
                   {t('payments.sandboxPay')}
                 </Button>
-                <Button color="error" disabled={m.isPending || p.status !== 'PENDING'} onClick={() => m.mutate(false)}>
+                <Button color="error" disabled={m.isPending || p.status !== 'PENDING'} loading={m.isPending} onClick={() => m.mutate(false)}>
                   {t('payments.sandboxFail')}
                 </Button>
               </>

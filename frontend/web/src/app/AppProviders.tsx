@@ -2,7 +2,9 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { CacheProvider } from '@emotion/react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { ThemeModeProvider, useThemeMode } from '@/theme/ThemeMode';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { reportError } from '@/services/activity';
+import { GlobalFeedback } from '@/components/GlobalFeedback';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/services/api';
 import { applyDocumentDirection } from '@/localization/i18n';
@@ -13,6 +15,9 @@ import { WorkspaceProvider } from '@/modules/organization/WorkspaceContext';
 import { RealtimeProvider } from '@/modules/realtime/RealtimeProvider';
 
 const queryClient = new QueryClient({
+  // Any failed request that its screen doesn't show still gets a message (GlobalFeedback).
+  queryCache: new QueryCache({ onError: (err, query) => { if (query.meta?.silent !== true) reportError(err); } }),
+  mutationCache: new MutationCache({ onError: (err, _v, _c, mutation) => { if (mutation.meta?.silent !== true) reportError(err); } }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
@@ -39,6 +44,7 @@ function ThemedProviders({ children }: { children: ReactNode }) {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <QueryClientProvider client={queryClient}>
+          <GlobalFeedback />
           <AuthProvider>
             <RealtimeProvider>
               <WorkspaceProvider>{children}</WorkspaceProvider>

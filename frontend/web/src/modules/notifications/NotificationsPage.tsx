@@ -91,7 +91,7 @@ function EmailPreferences({ patient }: { patient: boolean }) {
                 control={<Checkbox checked={cats.includes(c)} onChange={(e) => setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))} />} />
             ))}
           </FormGroup>
-          <Box><Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || !q.data}>{t('common.save')}</Button></Box>
+          <Box><Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || !q.data} loading={save.isPending}>{t('common.save')}</Button></Box>
         </Stack>
       </CardContent>
       <Snackbar open={saved} autoHideDuration={3000} onClose={() => setSaved(false)} message={t('notifications.saved')} />

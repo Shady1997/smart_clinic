@@ -146,7 +146,7 @@ function HistoryDialog({ patientId, category, entry, onClose, onSaved }: {
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => save.mutate()} disabled={!form.title.trim() || save.isPending}>{t('common.save')}</Button>
+        <Button variant="contained" onClick={() => save.mutate()} disabled={!form.title.trim() || save.isPending} loading={save.isPending}>{t('common.save')}</Button>
       </DialogActions>
     </Dialog>
   );

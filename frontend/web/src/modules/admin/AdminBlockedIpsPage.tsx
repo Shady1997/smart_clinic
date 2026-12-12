@@ -40,7 +40,7 @@ export function AdminBlockedIpsPage() {
                   <TableCell>{formatDateTime(r.until, i18n.language)}</TableCell>
                   <TableCell>{r.attempts}</TableCell>
                   <TableCell align="right">
-                    <Button size="small" disabled={unblock.isPending} onClick={() => unblock.mutate(r.ip)}>{t('admin.blockedIps.unblock')}</Button>
+                    <Button size="small" disabled={unblock.isPending} loading={unblock.isPending} onClick={() => unblock.mutate(r.ip)}>{t('admin.blockedIps.unblock')}</Button>
                   </TableCell>
                 </TableRow>
               ))}

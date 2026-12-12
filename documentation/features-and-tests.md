@@ -74,6 +74,8 @@ Moved here from the README so the README can focus on installing, configuring an
 - **Voice assistant** — Whisper speech-to-text (`voice` profile) plus an offline Arabic/English rule parser (`VoiceCommandParser`) for hours, days off, vacations, slot length, fee, online discount, online booking on/off and inviting assistants; the doctor confirms each change.
 - **Points program** — per clinic, FIFO lots with expiry, earned on visits and desk payments, used at the desk or in online booking, reversed on void/cancel, manual adjustments with a reason (`LoyaltyService`).
 - **Light and dark mode**, white text on every blue button, side menu that scrolls on its own.
+- **Feedback on every action** — loading bar at the top and a spinner on the pressed button while saving; errors are brought into view, and any error a screen doesn't show appears as a message at the bottom (`GlobalFeedback`).
+- **Arabic error messages from the server** — with `Accept-Language: ar` the API answers in Arabic (`ServerMessages`, texts generated from the app's translations into `i18n/server-messages-ar.json`; a frontend test fails if they drift).
 
 ## How tenant isolation works
 
@@ -98,7 +100,7 @@ Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X
 
 ## Verification status of this drop
 
-- **Frontend:** type-checked, production-built; 68 unit/component tests pass (new: points discount, voice changes, light/dark toggle). They cover money and dates, legal pages, specialty forms, safety alerts, AI citations, the follow-up conversation, Arabic error messages (every server explanation has Arabic wording, checked against the backend source), the patient-only portal guard, the Clinics page, working-hours checks, remembered view switches, mobile-safe downloads, and translation parity.
+- **Frontend:** type-checked, production-built; 73 unit/component tests pass (new: points discount, voice changes, light/dark toggle, loading bar and error messages, server Arabic messages in sync). They cover money and dates, legal pages, specialty forms, safety alerts, AI citations, the follow-up conversation, Arabic error messages (every server explanation has Arabic wording, checked against the backend source), the patient-only portal guard, the Clinics page, working-hours checks, remembered view switches, mobile-safe downloads, and translation parity.
 - **Docker setups:** `docker compose config` validated for local, ngrok, cloud and production with the single `.env` file; `scripts/configure.sh` tested (secret generation, re-runs, migration of older `.env.ngrok` keys).
 - **Backend:** run `docker compose -f docker-compose.test.yml run --rm backend-tests` — the authoritative check. New in this drop:
   - `MultiClinicIT`: one doctor with clinics in Cairo and Alexandria, separate patients and hours, plan limit;

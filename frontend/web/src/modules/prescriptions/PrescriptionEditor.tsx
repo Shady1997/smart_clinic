@@ -30,7 +30,7 @@ export function VisitPrescriptions({ visitId }: { visitId: string }) {
         : <PrescriptionSummary key={p.id} rx={p} />)}
       {q.isSuccess && q.data.length === 0 && <Typography color="text.secondary">{t('rx.none')}</Typography>}
       <Can perform="PRESCRIPTION_CREATE">
-        <Box><Button variant="outlined" onClick={() => create.mutate()} disabled={create.isPending}>{t('rx.new')}</Button></Box>
+        <Box><Button variant="outlined" onClick={() => create.mutate()} disabled={create.isPending} loading={create.isPending}>{t('rx.new')}</Button></Box>
       </Can>
     </Stack>
   );
@@ -125,9 +125,9 @@ function DraftEditor({ rx, onChanged }: { rx: Prescription; onChanged: () => voi
           <SafetyAlerts alerts={current.safety?.alerts ?? []} demo={current.safety?.demoData} />
           <ErrorAlert error={save.error ?? (finalize.error instanceof ApiError && finalize.error.code === 'SAFETY_ACKNOWLEDGEMENT_REQUIRED' ? null : finalize.error) ?? cancel.error} />
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-            <Button variant="outlined" onClick={() => save.mutate()} disabled={save.isPending}>{t('rx.saveAndCheck')}</Button>
+            <Button variant="outlined" onClick={() => save.mutate()} disabled={save.isPending} loading={save.isPending}>{t('rx.saveAndCheck')}</Button>
             {canApprove ? (
-              <Button variant="contained" disabled={rows.length === 0 || finalize.isPending}
+              <Button variant="contained" disabled={rows.length === 0 || finalize.isPending} loading={finalize.isPending}
                 onClick={() => (blocking.length && !dirty ? setAcking(blocking) : finalize.mutate([]))}>{t('rx.finalize')}</Button>
             ) : (
               <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center' }}>{t('rx.doctorApproves')}</Typography>
@@ -262,7 +262,7 @@ export function PrescriptionSummary({ rx, printHref }: { rx: Prescription; print
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setCancelling(false)}>{t('common.back')}</Button>
-          <Button color="error" variant="contained" disabled={!reason.trim() || cancel.isPending} onClick={() => cancel.mutate()}>{t('rx.cancel')}</Button>
+          <Button color="error" variant="contained" disabled={!reason.trim() || cancel.isPending} loading={cancel.isPending} onClick={() => cancel.mutate()}>{t('rx.cancel')}</Button>
         </DialogActions>
       </Dialog>
     </Card>

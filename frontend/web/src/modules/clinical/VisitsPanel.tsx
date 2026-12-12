@@ -97,7 +97,7 @@ function StartVisitDialog({ patientId, onClose, onStarted }: { patientId: string
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={m.isPending}>{t('visits.startShort')}</Button>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={m.isPending} loading={m.isPending}>{t('visits.startShort')}</Button>
       </DialogActions>
     </Dialog>
   );

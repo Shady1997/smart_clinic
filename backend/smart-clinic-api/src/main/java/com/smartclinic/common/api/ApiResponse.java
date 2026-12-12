@@ -14,7 +14,7 @@ public record ApiResponse<T>(boolean success, T data, ApiErrorBody error, Meta m
     }
 
     public static ApiResponse<Void> error(String code, String message, Object details) {
-        return new ApiResponse<>(false, null, new ApiErrorBody(code, message, details),
+        return new ApiResponse<>(false, null, new ApiErrorBody(code, ServerMessages.localize(code, message, details), details),
                 new Meta(MDC.get(RequestIdFilter.MDC_KEY)));
     }
 }

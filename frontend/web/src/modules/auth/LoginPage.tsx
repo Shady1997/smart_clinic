@@ -98,7 +98,7 @@ export function LoginPage() {
         <TextField label={t('auth.password')} type="password" autoComplete="current-password"
           error={!!formState.errors.password} {...register('password')} />
         {captcha && <Recaptcha ref={captchaRef} siteKey={captcha} onToken={setCaptchaToken} />}
-        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting || config.isLoading || (!!captcha && !captchaToken)}>
+        <Button type="submit" variant="contained" size="large" disabled={formState.isSubmitting || config.isLoading || (!!captcha && !captchaToken)} loading={formState.isSubmitting}>
           {t('auth.signIn')}
         </Button>
         <Box>

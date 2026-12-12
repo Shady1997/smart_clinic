@@ -79,8 +79,8 @@ export function UploadDocumentDialog({ patientId, visitId, orderId, defaultType 
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} disabled={m.isPending}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!file || tooBig || m.isPending}>{t('documents.uploadShort')}</Button>
+        <Button onClick={onClose} disabled={m.isPending} loading={m.isPending}>{t('common.cancel')}</Button>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={!file || tooBig || m.isPending} loading={m.isPending}>{t('documents.uploadShort')}</Button>
       </DialogActions>
     </Dialog>
   );

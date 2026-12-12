@@ -80,7 +80,7 @@ export function LoyaltySettingsPage() {
               })}</Alert>
             )}
             <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <Button variant="contained" disabled={save.isPending} onClick={() => save.mutate()}>{t('common.save')}</Button>
+              <Button variant="contained" disabled={save.isPending} loading={save.isPending} onClick={() => save.mutate()}>{t('common.save')}</Button>
             </Box>
           </Stack>
         </CardContent>

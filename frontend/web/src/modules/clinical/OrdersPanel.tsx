@@ -158,7 +158,7 @@ function PlaceOrderDialog({ visitId, onClose, onDone }: { visitId: string; onClo
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!f.testName.trim() || m.isPending}>{t('orders.placeShort')}</Button>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={!f.testName.trim() || m.isPending} loading={m.isPending}>{t('orders.placeShort')}</Button>
       </DialogActions>
     </Dialog>
   );
@@ -182,7 +182,7 @@ function ResultDialog({ order, onClose, onDone }: { order: ExamOrder; onClose: (
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!summary.trim() || m.isPending}>{t('common.save')}</Button>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={!summary.trim() || m.isPending} loading={m.isPending}>{t('common.save')}</Button>
       </DialogActions>
     </Dialog>
   );
@@ -203,7 +203,7 @@ function CancelDialog({ order, onClose, onDone }: { order: ExamOrder; onClose: (
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.back')}</Button>
-        <Button color="error" variant="contained" onClick={() => m.mutate()} disabled={!reason.trim() || m.isPending}>{t('orders.cancel')}</Button>
+        <Button color="error" variant="contained" onClick={() => m.mutate()} disabled={!reason.trim() || m.isPending} loading={m.isPending}>{t('orders.cancel')}</Button>
       </DialogActions>
     </Dialog>
   );

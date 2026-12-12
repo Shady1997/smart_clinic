@@ -72,7 +72,7 @@ export function PatientFollowUpPage() {
             <ErrorAlert error={fieldErrors.length ? null : submit.error} />
             <SpecialtyFields template={v.form} values={answers} editing onChange={setAnswers} errors={fieldErrors} requiredHint={t('followup.required')} />
             <TextField slotProps={{ htmlInput: { dir: 'auto' } }} sx={{ mt: 2 }} label={t('followup.anythingElse')} value={note} onChange={(e) => setNote(e.target.value)} multiline minRows={2} />
-            <Button sx={{ mt: 1.5 }} variant="contained" disabled={submit.isPending} onClick={() => submit.mutate()}>{t('followup.send')}</Button>
+            <Button sx={{ mt: 1.5 }} variant="contained" disabled={submit.isPending} loading={submit.isPending} onClick={() => submit.mutate()}>{t('followup.send')}</Button>
           </CardContent>
         </Card>
       )}
@@ -91,7 +91,7 @@ export function PatientFollowUpPage() {
             <ErrorAlert error={ask.error} />
             <Box sx={{ display: 'flex', gap: 1 }}>
               <TextField slotProps={{ htmlInput: { dir: 'auto', maxLength: 1000 } }} placeholder={t('followup.askPh')} value={question} onChange={(e) => setQuestion(e.target.value)} multiline maxRows={4} />
-              <Button variant="contained" disabled={!question.trim() || ask.isPending} onClick={() => ask.mutate()}>{t('followup.ask')}</Button>
+              <Button variant="contained" disabled={!question.trim() || ask.isPending} loading={ask.isPending} onClick={() => ask.mutate()}>{t('followup.ask')}</Button>
             </Box>
             <Typography variant="caption" color="text.secondary">{t('followup.askNote')}</Typography>
           </Stack>

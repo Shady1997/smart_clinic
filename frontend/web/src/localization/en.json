@@ -342,7 +342,9 @@
     "CAPTCHA_FAILED": "Please tick “I'm not a robot” again and retry.",
     "CAPTCHA_UNAVAILABLE": "The robot check isn't available right now. Try again in a minute.",
     "VOICE_UNAVAILABLE": "Voice typing isn't available right now. Type your instruction instead.",
-    "CALL_NOT_ALLOWED": "Video calls are possible only while the chat is open."
+    "CALL_NOT_ALLOWED": "Video calls are possible only while the chat is open.",
+    "TIMEOUT": "The server is taking too long to answer. Check your connection and try again.",
+    "SERVER_UNAVAILABLE": "The server isn't answering right now. Try again in a minute."
   },
   "mfa": {
     "title": "Two-step verification",

@@ -72,8 +72,8 @@ export function TemplateEditorPage() {
       {problems.length > 1 && <Alert severity="error" sx={{ mt: 1 }}><Box component="ul" sx={{ m: 0, pl: 2 }}>{problems.map((p) => <li key={p}>{p}</li>)}</Box></Alert>}
 
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', my: 2 }}>
-        {editable && <Button variant="outlined" onClick={() => save.mutate()} disabled={save.isPending}>{t('templates.saveDraft')}</Button>}
-        {editable && <Button variant="contained" onClick={() => publish.mutate()} disabled={publish.isPending}>{t('templates.publish')}</Button>}
+        {editable && <Button variant="outlined" onClick={() => save.mutate()} disabled={save.isPending} loading={save.isPending}>{t('templates.saveDraft')}</Button>}
+        {editable && <Button variant="contained" onClick={() => publish.mutate()} disabled={publish.isPending} loading={publish.isPending}>{t('templates.publish')}</Button>}
         {editable && <Button color="error" onClick={() => discard.mutate()}>{t('templates.discard')}</Button>}
         {!platform && tpl.status === 'PUBLISHED' && <Button variant="contained" onClick={() => newVersion.mutate()}>{t('templates.newVersion')}</Button>}
         {!platform && tpl.status === 'PUBLISHED' && <Button color="error" onClick={() => retire.mutate()}>{t('templates.retire')}</Button>}

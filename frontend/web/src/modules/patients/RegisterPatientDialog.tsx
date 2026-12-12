@@ -111,7 +111,7 @@ export function RegisterPatientDialog({ open, onClose, onCreated, onOpenExisting
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={close}>{t('common.cancel')}</Button>
-        <Button type="submit" form="register-patient" variant="contained" disabled={formState.isSubmitting}>
+        <Button type="submit" form="register-patient" variant="contained" disabled={formState.isSubmitting} loading={formState.isSubmitting}>
           {t('patients.register')}
         </Button>
       </DialogActions>

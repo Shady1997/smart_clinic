@@ -72,7 +72,7 @@ export function RolesPage() {
                     <Button size="small" onClick={() => { save.reset(); setDraft({ id: r.id, name: r.name, description: r.description ?? '', clinicOnly: !!r.clinicId, permissions: r.permissions }); }}>
                       {t('common.edit')}
                     </Button>
-                    <Button size="small" color="error" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>{t('rolesPage.delete')}</Button>
+                    <Button size="small" color="error" disabled={remove.isPending} loading={remove.isPending} onClick={() => remove.mutate(r.id)}>{t('rolesPage.delete')}</Button>
                   </>
                 )}
               </Box>
@@ -137,7 +137,7 @@ export function RolesPage() {
         )}
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setDraft(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" disabled={!draft || draft.name.trim().length < 2 || draft.permissions.length === 0 || save.isPending}
+          <Button variant="contained" disabled={!draft || draft.name.trim().length < 2 || draft.permissions.length === 0 || save.isPending} loading={save.isPending}
             onClick={() => draft && save.mutate(draft)}>{t('common.save')}</Button>
         </DialogActions>
       </Dialog>

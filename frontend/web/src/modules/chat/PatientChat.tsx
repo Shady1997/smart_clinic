@@ -61,7 +61,7 @@ export function StartChatDialog({ clinic, onClose }: { clinic: ClinicConnection;
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!doctor || !message.trim() || m.isPending}>
+        <Button variant="contained" onClick={() => m.mutate()} disabled={!doctor || !message.trim() || m.isPending} loading={m.isPending}>
           {selected && selected.priceMinor > 0 ? t('chat.payAndStart') : t('chat.start')}
         </Button>
       </DialogActions>

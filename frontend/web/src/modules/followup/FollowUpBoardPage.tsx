@@ -96,7 +96,7 @@ function PlanPane({ id, onBack }: { id: string; onBack?: () => void }) {
       {canManage && p.status === 'ACTIVE' && (
         <Box sx={{ display: 'flex', gap: 1, mt: 2 }}>
           <TextField slotProps={{ htmlInput: { dir: 'auto' } }} placeholder={t('followup.replyPh')} value={text} onChange={(e) => setText(e.target.value)} multiline maxRows={4} />
-          <Button variant="contained" disabled={!text.trim() || reply.isPending} onClick={() => reply.mutate()}>{t('chat.send')}</Button>
+          <Button variant="contained" disabled={!text.trim() || reply.isPending} loading={reply.isPending} onClick={() => reply.mutate()}>{t('chat.send')}</Button>
         </Box>
       )}
     </Paper>

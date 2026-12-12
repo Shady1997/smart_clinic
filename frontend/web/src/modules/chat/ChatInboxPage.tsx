@@ -122,7 +122,7 @@ function DoctorHeader({ session: s, onBack, onChanged }: { session: ChatSession;
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setClosing(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={() => close.mutate()} disabled={close.isPending}>{t('chat.close')}</Button>
+          <Button variant="contained" onClick={() => close.mutate()} disabled={close.isPending} loading={close.isPending}>{t('chat.close')}</Button>
         </DialogActions>
       </Dialog>
       <Dialog open={blocking} onClose={() => setBlocking(false)} maxWidth="xs" fullWidth>
@@ -136,7 +136,7 @@ function DoctorHeader({ session: s, onBack, onChanged }: { session: ChatSession;
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setBlocking(false)}>{t('common.cancel')}</Button>
-          <Button color="error" variant="contained" onClick={() => block.mutate()} disabled={block.isPending}>{t('chat.block')}</Button>
+          <Button color="error" variant="contained" onClick={() => block.mutate()} disabled={block.isPending} loading={block.isPending}>{t('chat.block')}</Button>
         </DialogActions>
       </Dialog>
     </Box>
@@ -179,7 +179,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.close')}</Button>
-        <Button variant="contained" onClick={() => save.mutate()} disabled={!s || save.isPending || !Number.isFinite(priceMinor)}>{t('common.save')}</Button>
+        <Button variant="contained" onClick={() => save.mutate()} disabled={!s || save.isPending || !Number.isFinite(priceMinor)} loading={save.isPending}>{t('common.save')}</Button>
       </DialogActions>
       <Snackbar open={saved} autoHideDuration={2500} onClose={() => setSaved(false)} message={t('chat.saved')} />
     </Dialog>

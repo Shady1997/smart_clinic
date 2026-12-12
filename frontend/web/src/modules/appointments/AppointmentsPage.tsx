@@ -207,7 +207,7 @@ function CancelDialog({ a, onClose, onDone }: { a: Appointment; onClose: () => v
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.back')}</Button>
-        <Button color="error" variant="contained" onClick={() => m.mutate()} disabled={m.isPending}>{t('appointments.cancel')}</Button>
+        <Button color="error" variant="contained" onClick={() => m.mutate()} disabled={m.isPending} loading={m.isPending}>{t('appointments.cancel')}</Button>
       </DialogActions>
     </Dialog>
   );

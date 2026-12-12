@@ -117,7 +117,7 @@ export function ClinicPageEditor() {
                   <TextField label={t('clinicPage.slug')} value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} sx={{ flex: 1, minWidth: 260 }}
                     error={slugBad} helperText={slugBad ? t('clinicPage.slugRules') : t('clinicPage.slugHint')}
                     slotProps={{ htmlInput: { dir: 'ltr', maxLength: 40 }, input: { startAdornment: <InputAdornment position="start"><bdi dir="ltr">{window.location.host}/c/</bdi></InputAdornment> } }} />
-                  <Button variant="outlined" sx={{ mt: 1 }} disabled={slugBad || !slug || slug === v.slug || saveSlug.isPending} onClick={() => saveSlug.mutate()}>{t('common.save')}</Button>
+                  <Button variant="outlined" sx={{ mt: 1 }} disabled={slugBad || !slug || slug === v.slug || saveSlug.isPending} loading={saveSlug.isPending} onClick={() => saveSlug.mutate()}>{t('common.save')}</Button>
                 </Box>
                 <ErrorAlert error={saveSlug.error} />
                 {url && (
@@ -189,7 +189,7 @@ export function ClinicPageEditor() {
           </Card>
 
           <Stack direction="row" sx={{ justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', position: 'sticky', bottom: 0, bgcolor: 'background.default', py: 1.5 }}>
-            <Button onClick={() => save.mutate(undefined, { onSuccess: () => setDone(t('profiles.draftSaved')) })} disabled={save.isPending || invalid}>{t('profiles.saveDraft')}</Button>
+            <Button onClick={() => save.mutate(undefined, { onSuccess: () => setDone(t('profiles.draftSaved')) })} disabled={save.isPending || invalid} loading={save.isPending}>{t('profiles.saveDraft')}</Button>
             <Button variant="contained" startIcon={<VisibilityOutlined />} onClick={openPreview} disabled={save.isPending || invalid}>{t('profiles.previewAndPublish')}</Button>
           </Stack>
         </Stack>
@@ -205,7 +205,7 @@ export function ClinicPageEditor() {
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
           <Button onClick={() => setPreview(false)}>{t('profiles.keepEditing')}</Button>
-          <Button variant="contained" onClick={() => publish.mutate()} disabled={publish.isPending || !page.data}>{t('profiles.publish')}</Button>
+          <Button variant="contained" onClick={() => publish.mutate()} disabled={publish.isPending || !page.data} loading={publish.isPending}>{t('profiles.publish')}</Button>
         </DialogActions>
       </Dialog>
 

@@ -57,7 +57,7 @@ export function ConsentsCard({ patientId, clinicId }: { patientId: string; clini
                 label={t(`consent.status.${c.status}`)} />
               {c.status === 'GRANTED' && c.type !== 'CLINIC_CONNECTION' && (
                 <Can perform="PATIENT_UPDATE">
-                  <Button size="small" color="error" onClick={() => withdraw.mutate(c.id)} disabled={withdraw.isPending}>
+                  <Button size="small" color="error" onClick={() => withdraw.mutate(c.id)} disabled={withdraw.isPending} loading={withdraw.isPending}>
                     {t('consent.withdraw')}
                   </Button>
                 </Can>
@@ -83,7 +83,7 @@ export function ConsentsCard({ patientId, clinicId }: { patientId: string; clini
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={() => record.mutate()} disabled={record.isPending}>{t('consent.save')}</Button>
+          <Button variant="contained" onClick={() => record.mutate()} disabled={record.isPending} loading={record.isPending}>{t('consent.save')}</Button>
         </DialogActions>
       </Dialog>
     </Card>
