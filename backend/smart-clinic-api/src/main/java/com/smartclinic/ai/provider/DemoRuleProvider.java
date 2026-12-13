@@ -34,6 +34,7 @@ public class DemoRuleProvider implements AiModelProvider {
             case EXAM_SUGGESTIONS -> exams(ctx, ar);
             case MEDICATION_SUGGESTIONS -> meds(ctx, ar);
             case FOLLOWUP_ANSWER -> followUp(ctx, ar);
+            case VISIT_SCRIBE -> DemoScribe.note(ctx, ar);
         };
         try {
             return new Completion(mapper.writeValueAsString(out), modelName(), 0, 0);

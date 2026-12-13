@@ -22,13 +22,15 @@ import { useCan } from '@/permissions/Can';
 import { DocumentsPanel } from '@/modules/documents/DocumentsPanel';
 import { PatientPrescriptionsTab } from '@/modules/prescriptions/PatientPrescriptions';
 import { PatientAiSummary } from '@/modules/ai/AiPanel';
+import { Patient360Panel } from '@/modules/clinical/Patient360Panel';
+import { PatientInsuranceCard } from '@/modules/insurance/PatientInsuranceCard';
 import { BookAppointmentDialog } from '@/modules/appointments/BookAppointmentDialog';
 import { appointmentsApi, dateIn, timeIn } from '@/modules/appointments/appointmentsApi';
 import { Can } from '@/permissions/Can';
 import { Chip, Stack } from '@mui/material';
 import { useState } from 'react';
 
-const TABS = ['overview', 'timeline', 'visits', 'history', 'prescriptions', 'orders', 'documents'] as const;
+const TABS = ['overview', 'p360', 'timeline', 'visits', 'history', 'prescriptions', 'orders', 'documents'] as const;
 type TabKey = typeof TABS[number];
 
 /** Renders a dash when the value is missing; ltr values (phones, emails, IDs) are isolated with <bdi>. */
@@ -96,6 +98,7 @@ export function PatientDetailPage() {
           {allowed.map((k) => <Tab key={k} value={k} label={t(`patientTabs.${k}`)} />)}
         </Tabs>
       )}
+      {tab === 'p360' && <Patient360Panel patientId={p.id} clinicId={clinic?.id} />}
       {tab === 'timeline' && <TimelinePanel patientId={p.id} clinicId={clinic?.id} />}
       {tab === 'visits' && <VisitsPanel patientId={p.id} clinicId={clinic?.id} />}
       {tab === 'history' && <HistoryPanel patientId={p.id} clinicId={clinic?.id} />}
@@ -136,6 +139,7 @@ export function PatientDetailPage() {
         </Card>
       </Box>
       <Box sx={{ mt: 2 }}><PatientPointsCard patientId={p.id} /></Box>
+      <Box sx={{ mt: 2 }}><PatientInsuranceCard patientId={p.id} /></Box>
       {(apptQ.data ?? []).some((a) => (a.status === 'BOOKED' || a.status === 'CHECKED_IN') && new Date(a.endAt) > new Date()) && (
         <Card sx={{ mt: 2 }}>
           <CardContent>

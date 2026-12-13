@@ -99,6 +99,8 @@ public enum ErrorCode {
     CAPTCHA_FAILED(HttpStatus.BAD_REQUEST),
     CAPTCHA_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
     CASH_ENTRY_NOT_FOUND(HttpStatus.NOT_FOUND),
+    /** Generic: a record of a newer module (medicine set, lab test, stock item, insurance company…) wasn't found. */
+    RECORD_NOT_FOUND(HttpStatus.NOT_FOUND),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final HttpStatus status;

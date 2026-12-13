@@ -75,6 +75,16 @@ Moved here from the README so the README can focus on installing, configuring an
 - **Points program** — per clinic, FIFO lots with expiry, earned on visits and desk payments, used at the desk or in online booking, reversed on void/cancel, manual adjustments with a reason (`LoyaltyService`).
 - **Light and dark mode**, white text on every blue button, side menu that scrolls on its own.
 - **Feedback on every action** — loading bar at the top and a spinner on the pressed button while saving; errors are brought into view, and any error a screen doesn't show appears as a message at the bottom (`GlobalFeedback`).
+- **Clinic dashboard** — today's appointments, waiting room with wait time and *Start visit*, income today vs yesterday, new patients this month, follow-up alerts, 14-day charts (appointments, income); light/dark, RTL.
+- **Week calendar** on Appointments (day/week toggle, Saturday-first week, now-line, overlapping appointments side by side, click an empty hour to book).
+- **Patient search in the top bar** (Ctrl+K or /).
+- **Patient 360** — allergies, chronic conditions, current medicines, last vital signs, and one filterable dated stream of visits, tests, prescriptions, documents and appointments.
+- **Saved prescription sets** — one-click medicines with dose/frequency; safety checks still run; most used first (`RxSetController`).
+- **AI visit scribe** — record the consultation with the patient's agreement (45-second pieces → Whisper), or type; the clinic's own model drafts complaint, history, findings, impression, plan, ICD-10 diagnoses, questions and medicine ideas; the doctor applies each part; the conversation is not stored; external models refused (`ScribeService`).
+- **Lab & imaging worklist** with structured values, reference ranges and automatic low/high flags (Arabic digits understood) (`LabValues`, `GET /orders`).
+- **Stock** — items in batches with expiry, earliest-expiry-first dispensing, expired stock never used, low-stock and 60-day expiry warnings, full stock card (`InventoryService`).
+- **Insurance** — companies, patient coverage (member number, plan, share, validity), claims DRAFT → SUBMITTED → APPROVED / PARTIALLY_APPROVED / REJECTED → PAID with company/patient split and history (`InsuranceService`).
+- New permissions INVENTORY_VIEW/MANAGE and INSURANCE_VIEW/MANAGE on the built-in roles.
 - **Arabic error messages from the server** — with `Accept-Language: ar` the API answers in Arabic (`ServerMessages`, texts generated from the app's translations into `i18n/server-messages-ar.json`; a frontend test fails if they drift).
 
 ## How tenant isolation works
@@ -100,7 +110,7 @@ Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X
 
 ## Verification status of this drop
 
-- **Frontend:** type-checked, production-built; 73 unit/component tests pass (new: points discount, voice changes, light/dark toggle, loading bar and error messages, server Arabic messages in sync). They cover money and dates, legal pages, specialty forms, safety alerts, AI citations, the follow-up conversation, Arabic error messages (every server explanation has Arabic wording, checked against the backend source), the patient-only portal guard, the Clinics page, working-hours checks, remembered view switches, mobile-safe downloads, and translation parity.
+- **Frontend:** type-checked, production-built; 77 unit/component tests pass (new: points discount, voice changes, light/dark toggle, loading bar and error messages, server Arabic messages in sync). They cover money and dates, legal pages, specialty forms, safety alerts, AI citations, the follow-up conversation, Arabic error messages (every server explanation has Arabic wording, checked against the backend source), the patient-only portal guard, the Clinics page, working-hours checks, remembered view switches, mobile-safe downloads, and translation parity.
 - **Docker setups:** `docker compose config` validated for local, ngrok, cloud and production with the single `.env` file; `scripts/configure.sh` tested (secret generation, re-runs, migration of older `.env.ngrok` keys).
 - **Backend:** run `docker compose -f docker-compose.test.yml run --rm backend-tests` — the authoritative check. New in this drop:
   - `MultiClinicIT`: one doctor with clinics in Cairo and Alexandria, separate patients and hours, plan limit;
@@ -110,4 +120,6 @@ Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X
   - `DataRightsIT`: account locked while deletion is pending;
   - `VoiceCommandParserTest`, `LoyaltyMathTest`;
   - `PointsDoctorsAndVoiceIT`: organization doctors and positions, desk earn/use/void/adjust, online booking with points and refund of points on cancel, voice interpret;
-  - `ChatIT`: video call messages relayed only while the chat is open, and logged.
+  - `ChatIT`: video call messages relayed only while the chat is open, and logged;
+  - `ClinicModulesIT`: lab values flagged against ranges and the worklist, prescription sets, stock earliest-expiry-first, insurance claim steps and split, AI scribe (consent, AI switch, draft, applied parts);
+  - `ScribeParserTest`, `ServerMessagesTest`.

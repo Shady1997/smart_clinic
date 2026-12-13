@@ -26,6 +26,7 @@ export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
     'DOCUMENT_VIEW', 'DOCUMENT_DOWNLOAD', 'PRESCRIPTION_CREATE', 'PRESCRIPTION_EDIT', 'AI_ANALYSIS_REQUEST', 'AI_ANALYSIS_VIEW'] },
   { key: 'communication', permissions: ['CHAT_VIEW', 'CHAT_REPLY', 'CHAT_MUTE', 'CHAT_BLOCK', 'FOLLOWUP_VIEW', 'FOLLOWUP_MANAGE'] },
   { key: 'payments', permissions: ['PAYMENT_VIEW', 'PAYMENT_REFUND', 'CASH_VIEW', 'CASH_MANAGE', 'REPORTS_VIEW'] },
+  { key: 'stock', permissions: ['INVENTORY_VIEW', 'INVENTORY_MANAGE', 'INSURANCE_VIEW', 'INSURANCE_MANAGE'] },
   { key: 'admin', permissions: ['CLINIC_SETTINGS_UPDATE', 'CLINIC_MEMBER_MANAGE', 'ASSISTANT_MANAGE', 'ROLE_MANAGE'] },
 ];
 

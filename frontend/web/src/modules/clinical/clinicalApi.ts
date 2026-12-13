@@ -1,5 +1,5 @@
 import { api } from '@/services/api';
-import type {
+import type { LabValue, WorklistRow,
   ExamOrder, HistoryCategory, HistoryEntry, MedicalVisit, OrderCategory, PageResult, TimelineItem,
   VisitAmendment, VisitContent, VisitSummary, VisitType,
 } from '@/types/api';
@@ -46,6 +46,9 @@ export const clinicalApi = {
     api<ExamOrder>({ method: 'POST', url: `/visits/${visitId}/orders`, data: blankToUndefined(o) }),
   resultOrder: (orderId: string, resultSummary: string, abnormal: boolean) =>
     api<ExamOrder>({ method: 'POST', url: `/orders/${orderId}/result`, data: { resultSummary, abnormal } }),
+  resultValues: (orderId: string, resultSummary: string, values: LabValue[]) =>
+    api<ExamOrder>({ method: 'POST', url: `/orders/${orderId}/result`, data: { resultSummary: resultSummary || undefined, values } }),
+  worklist: (resulted: boolean) => api<WorklistRow[]>({ url: '/orders', params: { resulted } }),
   cancelOrder: (orderId: string, reason: string) =>
     api<ExamOrder>({ method: 'POST', url: `/orders/${orderId}/cancel`, data: { reason } }),
 };

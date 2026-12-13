@@ -8,7 +8,7 @@ import java.util.List;
  */
 public record PatientContext(String ageText, String sex, String language, boolean deidentified, String specialtyGuidance,
                              List<Source> sources) {
-    public enum SourceType { CURRENT_VISIT, VISIT, ALLERGY, CONDITION, MEDICATION, PRESCRIPTION, RESULT, DOCUMENT, HISTORY, INSTRUCTION, QUESTION }
+    public enum SourceType { CURRENT_VISIT, VISIT, ALLERGY, CONDITION, MEDICATION, PRESCRIPTION, RESULT, DOCUMENT, HISTORY, INSTRUCTION, QUESTION, TRANSCRIPT }
 
     /** label is what the doctor sees on the citation chip; text is what the model sees. */
     public record Source(String ref, SourceType type, String recordId, String label, String text) {}

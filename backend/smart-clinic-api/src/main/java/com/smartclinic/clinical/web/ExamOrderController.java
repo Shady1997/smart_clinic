@@ -20,7 +20,7 @@ public class ExamOrderController {
     public record OrderRequest(@NotNull ExamOrder.Category category, @NotBlank @Size(max = 200) String testName,
                                ExamOrder.Priority priority, @Size(max = 1000) String clinicalIndication,
                                @Size(max = 1000) String instructions) {}
-    public record ResultRequest(@NotBlank @Size(max = 5000) String resultSummary, Boolean abnormal) {}
+    public record ResultRequest(@Size(max = 5000) String resultSummary, Boolean abnormal, List<com.smartclinic.clinical.domain.ExamOrder.ResultValue> values) {}
     public record CancelRequest(@NotBlank @Size(max = 500) String reason) {}
 
     private final ExamOrderService orders;
@@ -46,10 +46,17 @@ public class ExamOrderController {
         return ApiResponse.ok(orders.forPatient(TenantContexts.requireClinic(), patientId));
     }
 
+    /** The clinic's lab/imaging worklist: open orders, or results of the last 30 days. */
+    @GetMapping("/orders")
+    @RequiresPermission(Permission.MEDICAL_HISTORY_VIEW)
+    public ApiResponse<List<ExamOrderService.WorklistRow>> worklist(@RequestParam(defaultValue = "false") boolean resulted) {
+        return ApiResponse.ok(orders.worklist(TenantContexts.requireClinic(), resulted));
+    }
+
     @PostMapping("/orders/{orderId}/result")
     @RequiresPermission(Permission.MEDICAL_HISTORY_UPDATE)
     public ApiResponse<ExamOrder> result(@PathVariable String orderId, @Valid @RequestBody ResultRequest r) {
-        return ApiResponse.ok(orders.recordResult(TenantContexts.requireClinic(), orderId, r.resultSummary(), r.abnormal()));
+        return ApiResponse.ok(orders.recordResult(TenantContexts.requireClinic(), orderId, r.resultSummary(), r.abnormal(), r.values()));
     }
 
     @PostMapping("/orders/{orderId}/cancel")

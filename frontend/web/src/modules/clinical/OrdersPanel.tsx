@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import {
-  Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem,
+  Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
   Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { LabResultDialog, LabValuesTable } from '@/modules/lab/LabResultDialog';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { formatDateTime } from '@/components/format';
 import { Can } from '@/permissions/Can';
@@ -75,7 +76,8 @@ export function OrdersPanel({ orders, patientId, clinicId, visitId, onChanged, s
           </Typography>
           {o.status === 'RESULTED' && (
             <Box sx={{ mt: 1, p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
-              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{o.resultSummary}</Typography>
+              {o.resultValues && o.resultValues.length > 0 ? <LabValuesTable values={o.resultValues} />
+                : <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{o.resultSummary}</Typography>}
               <Typography variant="body2" color="text.secondary">
                 {t('orders.resultedBy', { name: o.resultedByName ?? '—', date: formatDateTime(o.resultedAt, i18n.language) })}
               </Typography>
@@ -115,7 +117,7 @@ export function OrdersPanel({ orders, patientId, clinicId, visitId, onChanged, s
       )}
       {viewing && <DocumentViewerDialog doc={viewing} onClose={() => setViewing(null)} onChanged={() => void refreshDocs()} />}
       {placing && visitId && <PlaceOrderDialog visitId={visitId} onClose={() => setPlacing(false)} onDone={() => { setPlacing(false); onChanged(); }} />}
-      {resulting && <ResultDialog order={resulting} onClose={() => setResulting(null)} onDone={() => { setResulting(null); onChanged(); }} />}
+      {resulting && <LabResultDialog order={resulting} onClose={() => setResulting(null)} onDone={() => { setResulting(null); onChanged(); }} />}
       {cancelling && <CancelDialog order={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); onChanged(); }} />}
     </Stack>
   );
@@ -159,30 +161,6 @@ function PlaceOrderDialog({ visitId, onClose, onDone }: { visitId: string; onClo
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button variant="contained" onClick={() => m.mutate()} disabled={!f.testName.trim() || m.isPending} loading={m.isPending}>{t('orders.placeShort')}</Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
-
-function ResultDialog({ order, onClose, onDone }: { order: ExamOrder; onClose: () => void; onDone: () => void }) {
-  const { t } = useTranslation();
-  const [summary, setSummary] = useState('');
-  const [abnormal, setAbnormal] = useState(false);
-  const m = useMutation({ mutationFn: () => clinicalApi.resultOrder(order.id, summary, abnormal), onSuccess: onDone });
-  return (
-    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{t('orders.recordResult')}: {order.testName}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <ErrorAlert error={m.error} />
-          <TextField label={t('orders.resultSummary')} value={summary} onChange={(e) => setSummary(e.target.value)} multiline minRows={4} autoFocus />
-          <FormControlLabel control={<Checkbox checked={abnormal} onChange={(e) => setAbnormal(e.target.checked)} />} label={t('orders.markAbnormal')} />
-          <Typography variant="body2" color="text.secondary">{t('orders.attachLater')}</Typography>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={() => m.mutate()} disabled={!summary.trim() || m.isPending} loading={m.isPending}>{t('common.save')}</Button>
       </DialogActions>
     </Dialog>
   );

@@ -26,6 +26,7 @@ import { VisitPrescriptions } from '@/modules/prescriptions/PrescriptionEditor';
 import { VisitSpecialtySection } from '@/modules/specialty/VisitSpecialtySection';
 import { VisitAiPanel } from '@/modules/ai/AiPanel';
 import { VisitFollowUp } from '@/modules/followup/VisitFollowUp';
+import { ScribePanel } from '@/modules/ai/ScribePanel';
 import { useCan as useCanAi } from '@/permissions/Can';
 
 type Mode = 'view' | 'edit' | 'amend';
@@ -169,6 +170,19 @@ export function VisitEditorPage() {
       </Stack>
 
       <Stack spacing={2}>
+        {editing && canAi && visit.status === 'DRAFT' && (
+          <ScribePanel visitId={visitId} onApply={(patch, dx) => setContent((c) => {
+            const next = { ...c };
+            for (const [k, v] of Object.entries(patch) as [keyof VisitContent, string][]) {
+              if (!v) continue;
+              const cur = (c[k] as string | undefined)?.trim();
+              (next as Record<string, unknown>)[k] = cur && !cur.includes(v) ? `${cur}\n${v}` : v;
+            }
+            if (dx?.length) next.diagnoses = [...c.diagnoses, ...dx.filter((d) => !c.diagnoses.some((x) => x.description === d.description))]
+              .map((d, i) => ({ ...d, kind: i === 0 && !c.diagnoses.some((x) => x.kind === 'PRIMARY') ? 'PRIMARY' : d.kind === 'PRIMARY' && i > 0 && c.diagnoses.some((x) => x.kind === 'PRIMARY') ? 'SECONDARY' : d.kind }));
+            return next;
+          })} />
+        )}
         <Section title={t('visits.sectionComplaint')}>
           {editing && mode === 'edit' && (
             <TextField select label={t('visits.typeLabel')} value={visitType} onChange={(e) => setVisitType(e.target.value as VisitType)} sx={{ maxWidth: 260, mb: 2 }}>

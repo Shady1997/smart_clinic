@@ -233,6 +233,18 @@ docker compose exec mongo mongorestore --drop --gzip --archive=/tmp/db.gz
 ```
 The organization owner can also download all of the organization's data at any time: **Settings → Download all data** (a ZIP of JSON files).
 
+### 4.4c What's on each page (December 2026 update)
+
+- **Today (dashboard):** today's appointments, the waiting room with how long each patient has waited and a *Start visit* button, today's income, new patients this month, follow-up alerts, and charts of the last 14 days.
+- **Appointments:** switch between *Day* and *Week*. In the week view, click an empty hour to book, or an appointment to check in, start the visit, reschedule or open the patient.
+- **Search:** the box in the top bar finds a patient from any page (press Ctrl+K).
+- **Patient → Patient 360:** allergies, conditions, current medicines and last vital signs, with everything else in one dated list you can filter.
+- **Visit → AI scribe:** tick that the patient agreed, press *Start recording*, talk normally, press *Finish*, then *Draft the note*. Add each part you agree with to the visit. Needs AI switched on (Settings) and the patient's AI consent; speech needs the `voice` service (4.4d). You can also type or paste notes.
+- **Prescription → Saved sets:** *Save as set* keeps the current medicines; one click adds a set to the next prescription.
+- **Lab & imaging:** everything waiting for a result. *Enter result* → pick a panel (CBC, diabetes, lipids…) → type values; high/low are marked automatically.
+- **Stock:** add items, *Receive* deliveries with batch and expiry, *Give out* (earliest expiry first), correct after counting, see the stock card. Cards at the top show low, expiring and expired stock.
+- **Insurance:** add companies (usual share %), add each patient's insurance on their page (member number, plan, dates), create a claim there, then follow it: submitted → approved / partly / rejected → paid.
+
 ### 4.4d Voice assistant and video calls (open source only)
 
 - **Voice assistant** — the doctor opens **Voice assistant**, presses **Speak** and says, for example, «من السبت للخميس من 5 لـ 10 بالليل والجمعة إجازة», «إجازة من 20 لحد 25 ديسمبر», «مدة الكشف 20 دقيقة», «سعر الكشف 300», «ضيف سكرتيرة sara@gmail.com» or "Sunday to Thursday 9am to 5pm". The list of understood changes appears with tick boxes; nothing is saved until **Apply**. Speech-to-text is **Whisper** (MIT licence) running in your own Docker: set `VOICE_ENABLED=true` and add `voice` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`. The first start downloads the model (~500 MB for `small`). Without it, the doctor can type the same sentences.

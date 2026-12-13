@@ -25,6 +25,9 @@ import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import AccountBoxOutlined from '@mui/icons-material/AccountBoxOutlined';
 import WebOutlined from '@mui/icons-material/WebOutlined';
 import MedicalServicesOutlined from '@mui/icons-material/MedicalServicesOutlined';
+import ScienceOutlined from '@mui/icons-material/ScienceOutlined';
+import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
+import HealthAndSafetyOutlined from '@mui/icons-material/HealthAndSafetyOutlined';
 import LoyaltyOutlined from '@mui/icons-material/LoyaltyOutlined';
 import RecordVoiceOverOutlined from '@mui/icons-material/RecordVoiceOverOutlined';
 import { Alert } from '@mui/material';
@@ -36,6 +39,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { PatientSearchBox } from '@/components/PatientSearchBox';
 import { ThemeModeToggle } from '@/theme/ThemeMode';
 import { tokens } from '@/theme/tokens';
 import { alpha } from '@mui/material/styles';
@@ -61,6 +65,9 @@ export function AppLayout() {
     { to: '/chat', label: t('nav.chat'), icon: <ForumOutlined />, perm: 'CHAT_VIEW' },
     { to: '/follow-ups', label: t('nav.followUps'), icon: <MonitorHeartOutlined />, perm: 'FOLLOWUP_VIEW' },
     { to: '/patients', label: t('nav.patients'), icon: <PeopleAltOutlined />, perm: 'PATIENT_VIEW' },
+    { to: '/lab', label: t('nav.lab'), icon: <ScienceOutlined />, perm: 'MEDICAL_HISTORY_VIEW' },
+    { to: '/inventory', label: t('nav.inventory'), icon: <Inventory2Outlined />, perm: 'INVENTORY_VIEW' },
+    { to: '/insurance', label: t('nav.insurance'), icon: <HealthAndSafetyOutlined />, perm: 'INSURANCE_VIEW' },
     { to: '/doctors', label: t('nav.doctors'), icon: <MedicalServicesOutlined />, perm: 'ORG_MEMBER_MANAGE' },
     { to: '/staff', label: t('nav.staff'), icon: <BadgeOutlined /> },
     { to: '/cash', label: t('nav.cash'), icon: <PointOfSaleOutlined />, perm: 'CASH_VIEW' },
@@ -141,7 +148,8 @@ export function AppLayout() {
 function ContextBand({ onMenu, showMenu }: { onMenu: () => void; showMenu: boolean }) {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
-  const { workspaces, organization, clinic, clinicRoles, select } = useWorkspace();
+  const { workspaces, organization, clinic, clinicRoles, select, permissions } = useWorkspace();
+  const canSearchPatients = permissions.has('PATIENT_VIEW');
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [userAnchor, setUserAnchor] = useState<HTMLElement | null>(null);
@@ -197,6 +205,7 @@ function ContextBand({ onMenu, showMenu }: { onMenu: () => void; showMenu: boole
       </Menu>
 
       <Box sx={{ flex: 1 }} />
+      {canSearchPatients && <PatientSearchBox />}
       {user?.platformAdmin && <Button color="inherit" size="small" component={RouterLink} to="/admin">{t('admin.short')}</Button>}
       <NotificationBell />
       <ThemeModeToggle />

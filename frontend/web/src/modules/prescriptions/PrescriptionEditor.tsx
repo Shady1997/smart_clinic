@@ -15,6 +15,7 @@ import { Can, useCan } from '@/permissions/Can';
 import type { Medication, Prescription, RxAlert } from '@/types/api';
 import { FREQUENCIES, ROUTES, rxApi, type RxItemInput } from './prescriptionsApi';
 import { SafetyAlerts, alertText } from './SafetyAlerts';
+import { RxSetsBar } from './RxSets';
 
 /** Prescriptions of one visit: drafts are editable; finalized ones are read-only with print. */
 export function VisitPrescriptions({ visitId }: { visitId: string }) {
@@ -114,6 +115,11 @@ function DraftEditor({ rx, onChanged }: { rx: Prescription; onChanged: () => voi
               </Box>
             </Box>
           ))}
+          <RxSetsBar current={rows.map((r) => ({ ...strip(r), label: r.label }))} onApply={(items) => setRows((prev) => [...prev, ...items
+            .filter((it) => !prev.some((p) => (it.medicationId && p.medicationId === it.medicationId) || (!it.medicationId && p.label === it.label)))
+            .map((it) => ({ key: crypto.randomUUID(), label: it.label ?? '', medicationId: it.medicationId, displayName: it.medicationId ? undefined : it.label,
+              verified: !!it.medicationId, dose: it.dose ?? '', route: it.route ?? '', frequency: it.frequency ?? '', duration: it.duration ?? '',
+              quantity: it.quantity ?? '', instructions: it.instructions ?? '', asNeeded: it.asNeeded }))])} />
           <MedicationPicker onPick={(m) => setRows([...rows, {
             key: crypto.randomUUID(), label: m ? m.brandName : '', medicationId: m?.id, verified: !!m, controlled: m?.controlled,
             ingredientsText: m?.ingredients.map((x) => x.name).join(' + '), route: m?.defaultRoute ?? '', dose: '', frequency: '', duration: '', asNeeded: false,

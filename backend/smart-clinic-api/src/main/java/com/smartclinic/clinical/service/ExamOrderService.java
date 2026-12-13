@@ -77,10 +77,36 @@ public class ExamOrderService {
         return orders.findByClinicIdAndVisitIdOrderByOrderedAtAsc(ctx.clinicId(), visitId);
     }
 
+    public record WorklistRow(ExamOrder order, String patientName, String medicalRecordNumber) {}
+
+    /** Lab/imaging worklist of the clinic: open orders (oldest first, urgent first) or results of the last 30 days. */
+    public List<WorklistRow> worklist(TenantContext ctx, boolean resulted) {
+        List<ExamOrder> list = resulted
+                ? orders.findTop200ByClinicIdAndStatusAndResultedAtAfterOrderByResultedAtDesc(ctx.clinicId(), ExamOrder.Status.RESULTED, Instant.now().minus(java.time.Duration.ofDays(30)))
+                : orders.findTop200ByClinicIdAndStatusOrderByOrderedAtAsc(ctx.clinicId(), ExamOrder.Status.ORDERED).stream()
+                    .sorted(java.util.Comparator.comparing((ExamOrder o) -> o.getPriority() != ExamOrder.Priority.URGENT)).toList();
+        java.util.Map<String, String[]> names = new java.util.HashMap<>();
+        return list.stream().map(o -> {
+            String[] n = names.computeIfAbsent(o.getPatientId(), id -> links.findByClinicIdAndPatientId(ctx.clinicId(), id)
+                    .map(l -> new String[]{l.getDemographics().getFullName(), l.getMedicalRecordNumber()}).orElse(new String[]{null, null}));
+            return new WorklistRow(o, n[0], n[1]);
+        }).toList();
+    }
+
     public ExamOrder recordResult(TenantContext ctx, String orderId, String summary, Boolean abnormal) {
+        return recordResult(ctx, orderId, summary, abnormal, List.of());
+    }
+
+    public ExamOrder recordResult(TenantContext ctx, String orderId, String summary, Boolean abnormal, List<ExamOrder.ResultValue> values) {
         var o = requireOpen(ctx, orderId);
+        List<ExamOrder.ResultValue> clean = LabValues.clean(values);
+        String text = summary == null ? "" : summary.trim();
+        if (text.isEmpty()) text = LabValues.summary(clean);
+        if (text.isEmpty()) throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Enter the result or at least one value.");
+        if (abnormal == null && !clean.isEmpty()) abnormal = clean.stream().anyMatch(v -> v.getFlag() == ExamOrder.ResultValue.Flag.LOW || v.getFlag() == ExamOrder.ResultValue.Flag.HIGH);
         o.setStatus(ExamOrder.Status.RESULTED);
-        o.setResultSummary(summary.trim());
+        o.setResultSummary(text.length() > 5000 ? text.substring(0, 5000) : text);
+        o.setResultValues(new java.util.ArrayList<>(clean));
         o.setResultAbnormal(abnormal);
         o.setResultedBy(ctx.userId());
         o.setResultedByName(access.displayName(ctx.userId()));

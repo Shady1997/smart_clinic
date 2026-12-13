@@ -46,6 +46,20 @@ public final class PromptLibrary {
                     JSON format:
                     {"suggestions": [{"genericName": "...", "rationale": "short reason with citations", "sources": ["C"]}], "gaps": ["..."]}
                     At most 5 suggestions. Every suggestion will be checked for allergies and interactions by a separate system.""");
+            case VISIT_SCRIBE -> new PromptSpec("visit-scribe", 1, RULES + "\nWrite the note in " + lang + "; ICD-10 codes and generic medicine names in English.", user + """
+                    [T] is a transcript of the conversation in the consultation room (speech recognition, may contain errors).
+                    Turn it into a clinical note draft for the doctor to review. Use only what was said in [T] plus the record.
+                    In the note fields write plain text without citation brackets; [T] is their source.
+                    Do not add findings, vital signs or results that were not said. If something is unclear, put it under "gaps".
+                    JSON format:
+                    {"chiefComplaint": "one line", "subjective": "history as told by the patient",
+                     "objective": "examination findings and measurements the doctor said aloud, or empty",
+                     "assessment": "the doctor's impression as discussed, or empty", "plan": "what was agreed, or empty",
+                     "diagnoses": [{"description": "...", "icd10": "e.g. J06.9 or empty", "certainty": "PROVISIONAL|DIFFERENTIAL", "sources": ["T"]}],
+                     "questions": ["a question the doctor may still ask"],
+                     "medications": [{"genericName": "...", "rationale": "short reason"}],
+                     "gaps": ["..."]}
+                    At most 5 diagnoses, 5 questions and 5 medications. Medicines: generic (INN) names only, no doses.""");
             case FOLLOWUP_ANSWER -> throw new IllegalArgumentException("Follow-up prompts are built by FollowUpAnswerer from the doctor's instructions only");
         };
     }

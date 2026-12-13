@@ -62,6 +62,7 @@ public final class OutputParser {
                     items.add(new Item("EXAM", limit(name, 200), cat, pr, why, src, src.isEmpty()));
                 }
             }
+            case VISIT_SCRIBE, FOLLOWUP_ANSWER -> throw new InvalidOutputException("parsed elsewhere");
             case MEDICATION_SUGGESTIONS -> {
                 for (JsonNode s : root.path("suggestions")) {
                     if (items.size() >= 5) break;

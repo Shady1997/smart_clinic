@@ -51,6 +51,9 @@ import { ReportsPage } from '@/modules/reports/ReportsPage';
 import { DoctorsPage } from '@/modules/doctors/DoctorsPage';
 import { LoyaltySettingsPage } from '@/modules/loyalty/LoyaltySettingsPage';
 import { VoiceAssistantPage } from '@/modules/voice/VoiceAssistantPage';
+import { LabPage } from '@/modules/lab/LabPage';
+import { InventoryPage } from '@/modules/inventory/InventoryPage';
+import { InsurancePage } from '@/modules/insurance/InsurancePage';
 
 function RequireAuth() {
   const { status, signedOut } = useAuth();
@@ -150,6 +153,9 @@ export const router = createBrowserRouter([
           { path: '/doctors', element: <DoctorsPage /> },
           { path: '/settings/loyalty', element: <LoyaltySettingsPage /> },
           { path: '/voice', element: <VoiceAssistantPage /> },
+          { path: '/lab', element: <LabPage /> },
+          { path: '/inventory', element: <InventoryPage /> },
+          { path: '/insurance', element: <InsurancePage /> },
           { path: '/security', element: <SecurityPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/payments', element: <PaymentsPage /> },

@@ -18,8 +18,13 @@ import { EntryDialog } from '@/modules/cashdesk/EntryDialog';
 import { patientApi } from '@/modules/patients/patientApi';
 import { waLink } from '@/services/whatsapp';
 import type { Appointment, AppointmentStatus } from '@/types/api';
-import { addDays, appointmentsApi, dateIn, timeIn, todayIn } from './appointmentsApi';
+import { addDays, appointmentsApi, dateIn, dayKey, timeIn, todayIn } from './appointmentsApi';
 import { BookAppointmentDialog } from './BookAppointmentDialog';
+import { WeekCalendar, weekStartFor } from './WeekCalendar';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import ViewDayOutlined from '@mui/icons-material/ViewDayOutlined';
+import CalendarViewWeekOutlined from '@mui/icons-material/CalendarViewWeekOutlined';
 import { formatMoney } from '@/modules/payments/money';
 
 const STATUS_COLOR: Record<AppointmentStatus, 'default' | 'primary' | 'success' | 'warning' | 'error'> = {
@@ -38,12 +43,16 @@ export function AppointmentsPage() {
     return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : todayIn(zone);
   });
   const [doctorId, setDoctorId] = useState('');
-  const [booking, setBooking] = useState(false);
+  const [view, setView] = useState<'day' | 'week'>(() => (params.get('view') === 'week' ? 'week' : (localStorage.getItem('sc.apptView') as 'day' | 'week' | null) ?? 'day'));
+  const changeView = (v: 'day' | 'week') => { setView(v); try { localStorage.setItem('sc.apptView', v); } catch { /* private mode */ } };
+  const [booking, setBooking] = useState(() => params.get('book') === '1');
+  const [picked, setPicked] = useState<{ el: HTMLElement; a: Appointment } | null>(null);
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   const [menu, setMenu] = useState<{ el: HTMLElement; a: Appointment } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const canUpdate = useCan('APPOINTMENT_UPDATE');
+  const canCreate = useCan('APPOINTMENT_CREATE');
   const canStartVisit = useCan('MEDICAL_HISTORY_CREATE');
   const canCash = useCan('CASH_MANAGE');
   const canSeeCash = useCan('CASH_VIEW');
@@ -52,10 +61,14 @@ export function AppointmentsPage() {
   const { organization } = useWorkspace();
 
   const doctors = useQuery({ queryKey: ['doctors', clinic?.id], queryFn: () => appointmentsApi.doctors(clinic!.id), enabled: !!clinic });
+  const { organization: org } = useWorkspace();
+  const weekStart = weekStartFor(date, org?.countryCode ?? 'EG');
+  const range = view === 'week' ? [weekStart, addDays(weekStart, 6)] : [date, date];
   const agenda = useQuery({
-    queryKey: ['agenda', clinic?.id, date, doctorId], queryFn: () => appointmentsApi.agenda(date, date, doctorId), enabled: !!clinic,
+    queryKey: ['agenda', clinic?.id, range[0], range[1], doctorId], queryFn: () => appointmentsApi.agenda(range[0], range[1], doctorId), enabled: !!clinic,
     refetchInterval: 30_000,
   });
+  const step = view === 'week' ? 7 : 1;
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['agenda', clinic?.id] }); void qc.invalidateQueries({ queryKey: ['availability'] }); };
 
   const action = useMutation({
@@ -102,23 +115,51 @@ export function AppointmentsPage() {
       </Box>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center', mb: 2 }}>
-        <IconButton aria-label={t('appointments.prevDay')} onClick={() => setDate(addDays(date, -1))}><ChevronLeft sx={flip} /></IconButton>
+        <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, v) => v && changeView(v)} aria-label={t('appointments.view')}>
+          <ToggleButton value="day" aria-label={t('appointments.dayView')}><ViewDayOutlined fontSize="small" sx={{ me: 0.75 }} />{t('appointments.dayView')}</ToggleButton>
+          <ToggleButton value="week" aria-label={t('appointments.weekView')}><CalendarViewWeekOutlined fontSize="small" sx={{ me: 0.75 }} />{t('appointments.weekView')}</ToggleButton>
+        </ToggleButtonGroup>
+        <IconButton aria-label={t('appointments.prevDay')} onClick={() => setDate(addDays(date, -step))}><ChevronLeft sx={flip} /></IconButton>
         <TextField type="date" fullWidth={false} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} sx={{ width: 180 }} />
-        <IconButton aria-label={t('appointments.nextDay')} onClick={() => setDate(addDays(date, 1))}><ChevronRight sx={flip} /></IconButton>
+        <IconButton aria-label={t('appointments.nextDay')} onClick={() => setDate(addDays(date, step))}><ChevronRight sx={flip} /></IconButton>
         <Button onClick={() => setDate(todayIn(zone))}>{t('appointments.today')}</Button>
         <TextField slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }} select fullWidth={false} label={t('appointments.doctor')} value={doctorId} onChange={(e) => setDoctorId(e.target.value)}
           sx={{ minWidth: 220 }}>
           <MenuItem value="">{t('appointments.allDoctors')}</MenuItem>
           {(doctors.data ?? []).map((d) => <MenuItem key={d.userId} value={d.userId}>{d.displayName}</MenuItem>)}
         </TextField>
-        <Typography color="text.secondary" sx={{ ml: 'auto' }}>{dateIn(`${date}T12:00:00Z`, 'UTC', i18n.language)}</Typography>
+        <Typography color="text.secondary" sx={{ ml: 'auto' }}>
+          {view === 'week'
+            ? `${dateIn(`${range[0]}T12:00:00Z`, 'UTC', i18n.language)} – ${dateIn(`${range[1]}T12:00:00Z`, 'UTC', i18n.language)}`
+            : dateIn(`${date}T12:00:00Z`, 'UTC', i18n.language)}
+        </Typography>
       </Box>
 
       <ErrorAlert error={agenda.error ?? action.error} onRetry={() => agenda.refetch()} />
-      {agenda.isSuccess && rows.length === 0 && (
+      {view === 'week' && (
+        <WeekCalendar weekStart={weekStart} appointments={rows} zone={zone}
+          onPick={(a, el) => setPicked({ el, a })}
+          onEmpty={(d) => { setDate(d); if (canCreate) setBooking(true); }} />
+      )}
+      <Menu anchorEl={picked?.el} open={!!picked} onClose={() => setPicked(null)}>
+        {picked && <MenuItem disabled sx={{ opacity: '1 !important', display: 'block' }}>
+          <Typography sx={{ fontWeight: 700 }}>{picked.a.patientName}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            <bdi>{timeIn(picked.a.startAt, zone, i18n.language)}</bdi> · {picked.a.doctorName} · {t(`appointments.status.${picked.a.status}`)}
+          </Typography>
+        </MenuItem>}
+        {picked && canSeePatient && <MenuItem onClick={() => navigate(`/patients/${picked.a.patientId}`)}>{t('appointments.openPatient')}</MenuItem>}
+        {picked?.a.status === 'BOOKED' && canUpdate && <MenuItem onClick={() => { action.mutate({ kind: 'checkIn', a: picked.a }); setPicked(null); }}>{t('appointments.checkIn')}</MenuItem>}
+        {picked && (picked.a.status === 'BOOKED' || picked.a.status === 'CHECKED_IN') && canStartVisit && (
+          <MenuItem onClick={() => { action.mutate({ kind: 'startVisit', a: picked.a }); setPicked(null); }}>{t('appointments.startVisit')}</MenuItem>)}
+        {picked?.a.status === 'COMPLETED' && picked.a.visitId && <MenuItem onClick={() => navigate(`/patients/${picked.a.patientId}/visits/${picked.a.visitId}`)}>{t('appointments.openVisit')}</MenuItem>}
+        {picked?.a.status === 'BOOKED' && canUpdate && <MenuItem onClick={() => { setRescheduling(picked.a); setPicked(null); }}>{t('appointments.reschedule')}</MenuItem>}
+        {picked && <MenuItem onClick={() => { setDate(dayKey(picked.a.startAt, zone)); changeView('day'); setPicked(null); }}>{t('appointments.showDay')}</MenuItem>}
+      </Menu>
+      {view === 'day' && agenda.isSuccess && rows.length === 0 && (
         <Paper variant="outlined" sx={{ p: 4, borderRadius: 2.5, color: 'text.secondary' }}>{t('appointments.emptyDay')}</Paper>
       )}
-      <Stack spacing={1}>
+      <Stack spacing={1} sx={{ display: view === 'day' ? undefined : 'none' }}>
         {rows.map((a) => (
           <Paper key={a.id} variant="outlined" sx={{ p: 1.5, borderRadius: 2, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap',
             opacity: a.status === 'CANCELLED' || a.status === 'NO_SHOW' ? 0.6 : 1 }}>

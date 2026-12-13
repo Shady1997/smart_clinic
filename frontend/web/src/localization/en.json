@@ -136,7 +136,10 @@
     "clinicPage": "Clinic web page",
     "doctors": "Doctors",
     "loyalty": "Points program",
-    "voice": "Voice assistant"
+    "voice": "Voice assistant",
+    "lab": "Lab & imaging",
+    "inventory": "Stock",
+    "insurance": "Insurance"
   },
   "context": {
     "organization": "Organization",
@@ -162,7 +165,38 @@
     "findPatient": "Find a patient",
     "findPatientBody": "Search by name, mobile number or MRN.",
     "appointments": "Today's appointments",
-    "appointmentsBody": "Check in patients and start their visits."
+    "appointmentsBody": "Check in patients and start their visits.",
+    "newAppointment": "New appointment",
+    "kpiAppointments": "Appointments today",
+    "kpiAppointmentsSub": "{{done}} seen · {{left}} to go",
+    "kpiWaiting": "Waiting now",
+    "kpiWaitingSub": "Longest wait {{minutes}} min",
+    "kpiWaitingNone": "Waiting room is empty",
+    "kpiIncome": "Income today",
+    "kpiIncomeSub": "Desk and online, after refunds",
+    "trendUp": "▲ {{percent}}% vs yesterday",
+    "trendDown": "▼ {{percent}}% vs yesterday",
+    "kpiNewPatients": "New patients",
+    "kpiNewPatientsSub": "This month",
+    "kpiEscalations": "Follow-up alerts",
+    "kpiEscalationsSub": "Need your review",
+    "waitingRoom": "Waiting room",
+    "allAppointments": "All appointments",
+    "nobodyWaiting": "Nobody is waiting. Patients appear here when they're checked in.",
+    "startVisit": "Start visit",
+    "waitingFor": "{{minutes}} min",
+    "todayStatus": "Today's appointments",
+    "appointmentsWord": "appointments",
+    "appointmentsTrend": "Appointments",
+    "incomeTrend": "Income",
+    "lastDays": "Last {{days}} days",
+    "completed": "Seen",
+    "notCompleted": "Booked / not seen",
+    "desk": "Desk",
+    "online": "Online",
+    "nextUp": "Next up today",
+    "openCalendar": "Week calendar",
+    "noMoreToday": "No more appointments today."
   },
   "patients": {
     "title": "Patients",
@@ -344,7 +378,8 @@
     "VOICE_UNAVAILABLE": "Voice typing isn't available right now. Type your instruction instead.",
     "CALL_NOT_ALLOWED": "Video calls are possible only while the chat is open.",
     "TIMEOUT": "The server is taking too long to answer. Check your connection and try again.",
-    "SERVER_UNAVAILABLE": "The server isn't answering right now. Try again in a minute."
+    "SERVER_UNAVAILABLE": "The server isn't answering right now. Try again in a minute.",
+    "RECORD_NOT_FOUND": "This item wasn't found. It may have been deleted."
   },
   "mfa": {
     "title": "Two-step verification",
@@ -456,7 +491,8 @@
     "history": "Medical history",
     "orders": "Examinations",
     "documents": "Documents",
-    "prescriptions": "Prescriptions"
+    "prescriptions": "Prescriptions",
+    "p360": "Patient 360"
   },
   "clinical": {
     "allergies": "Allergies",
@@ -763,12 +799,17 @@
     "upcoming": "Upcoming appointments",
     "myUpcoming": "My upcoming appointments",
     "noUpcoming": "No upcoming appointments.",
-    "bookAt": "Book at {{clinic}}",
+    "bookAt": "Book at this time",
     "noOnlineBooking": "This clinic doesn't offer online booking yet. Please call the clinic.",
     "onlinePrice": "{{price}} · −{{percent}}% online",
     "waReminder": "Hello {{name}}, this is a reminder of your appointment with {{doctor}} at {{clinic}} on {{when}}. Reply to confirm or to change the time.",
     "noPhone": "This patient has no valid phone number.",
-    "whatsappRemind": "Send a reminder on WhatsApp"
+    "whatsappRemind": "Send a reminder on WhatsApp",
+    "view": "View",
+    "dayView": "Day",
+    "weekView": "Week",
+    "openPatient": "Open patient",
+    "showDay": "Show this day"
   },
   "schedule": {
     "title": "Working hours",
@@ -1732,7 +1773,8 @@
     "communication": "Chat and follow-up",
     "payments": "Money and reports",
     "admin": "Clinic administration",
-    "other": "Other"
+    "other": "Other",
+    "stock": "Stock and insurance"
   },
   "permissions": {
     "ORG_SETTINGS_UPDATE": {
@@ -1894,6 +1936,22 @@
     "REPORTS_VIEW": {
       "label": "See reports",
       "hint": "Income, expenses and numbers of visits and appointments."
+    },
+    "INVENTORY_VIEW": {
+      "label": "See stock",
+      "hint": "Medicines and supplies, quantities, expiry dates and history."
+    },
+    "INVENTORY_MANAGE": {
+      "label": "Manage stock",
+      "hint": "Add items, receive deliveries, give out and correct quantities."
+    },
+    "INSURANCE_VIEW": {
+      "label": "See insurance",
+      "hint": "Insurance companies, patients' coverage and claims."
+    },
+    "INSURANCE_MANAGE": {
+      "label": "Manage insurance",
+      "hint": "Add companies and coverage, create claims and update their status."
     }
   },
   "specialtyPicker": {
@@ -2268,5 +2326,261 @@
     "failed": "The call couldn't connect. Check your internet connection and try again.",
     "cameraBlocked": "The camera or microphone is blocked. Allow them in the browser (the page must be opened with https).",
     "couldNotStart": "The call couldn't start."
+  },
+  "search": {
+    "placeholder": "Search patients…",
+    "typeMore": "Type at least 2 letters",
+    "none": "No patients found"
+  },
+  "p360": {
+    "title": "Everything, by date",
+    "allergies": "Allergies",
+    "noAllergies": "No known allergies recorded.",
+    "conditions": "Chronic conditions",
+    "none": "None recorded.",
+    "medicines": "Current medicines",
+    "noMedicines": "No medicines in the last 90 days.",
+    "vitals": "Last vital signs",
+    "noVitals": "No vital signs recorded yet.",
+    "bp": "Blood pressure",
+    "hr": "Pulse",
+    "temp": "Temperature",
+    "spo2": "Oxygen",
+    "weight": "Weight",
+    "prescription": "Prescription",
+    "draft": "draft",
+    "empty": "Nothing here yet.",
+    "flag": {
+      "abnormal": "Abnormal",
+      "pending": "Waiting for result"
+    },
+    "filter": {
+      "ALL": "All",
+      "VISIT": "Visits",
+      "LAB": "Tests",
+      "MEDICATION": "Medicines",
+      "DOCUMENT": "Documents",
+      "APPOINTMENT": "Appointments"
+    }
+  },
+  "rxSets": {
+    "title": "Saved sets",
+    "none": "None yet — save a prescription as a set to reuse it.",
+    "saveAs": "Save as set",
+    "apply": "Add to prescription",
+    "delete": "Delete set",
+    "saveTitle": "Save these medicines as a set",
+    "saveHint": "{{count}} medicines with their dose and instructions. Everyone who prescribes in this clinic can use it.",
+    "name": "Set name",
+    "namePh": "e.g. Diabetes — first line"
+  },
+  "scribe": {
+    "title": "AI scribe",
+    "intro": "Record the consultation (or type/paste notes) and get a draft note: complaint, history, findings, impression, plan and possible diagnoses with ICD-10 codes. You apply what's right — nothing is saved until you save the visit.",
+    "consent": "The patient agreed to recording this consultation",
+    "record": "Start recording",
+    "resume": "Continue",
+    "pause": "Pause",
+    "stop": "Finish",
+    "transcribing": "Turning {{count}} part(s) into text…",
+    "micBlocked": "The microphone is blocked. Allow it in the browser (the page must be opened with https).",
+    "chunkFailed": "One part of the recording couldn't be turned into text. You can type what was missed.",
+    "noSpeech": "Voice recording isn't set up on this server. Type or paste the conversation or your notes instead.",
+    "transcript": "Conversation (you can edit)",
+    "transcriptPh": "Doctor: What brings you in today?\nPatient: A headache since three days…",
+    "generate": "Draft the note",
+    "notStored": "The conversation text isn't stored; only the draft and what you apply are logged.",
+    "demo": "Demo rules — not an AI model",
+    "apply": "Add to visit",
+    "addDiagnoses": "Add diagnoses",
+    "applied": "Added",
+    "medsHint": "Ideas only. Add medicines in the prescription, where allergy and interaction checks run.",
+    "part": {
+      "chiefComplaint": "Chief complaint",
+      "subjective": "History (subjective)",
+      "objective": "Findings (objective)",
+      "assessment": "Impression (assessment)",
+      "plan": "Plan",
+      "diagnoses": "Possible diagnoses",
+      "questions": "Questions to consider",
+      "medications": "Medicine ideas"
+    },
+    "certainty": {
+      "PROVISIONAL": "provisional",
+      "DIFFERENTIAL": "to rule out"
+    }
+  },
+  "lab": {
+    "title": "Lab & imaging",
+    "intro": "Tests ordered in visits. Enter results with their values — anything outside the normal range is flagged and the ordering doctor is told.",
+    "open": "Waiting for results",
+    "done": "Results (last 30 days)",
+    "noneOpen": "Nothing is waiting for a result.",
+    "noneDone": "No results in the last 30 days.",
+    "normal": "Normal",
+    "openVisit": "Open visit",
+    "addPanel": "Add values (common tests with typical adult ranges — check the lab's own ranges):",
+    "addRow": "Other value",
+    "test": "Test",
+    "value": "Value",
+    "unit": "Unit",
+    "range": "Normal range",
+    "low": "From",
+    "high": "To",
+    "rangeHint": "Ranges depend on the lab, age and sex — use the ones on the lab report.",
+    "commentOptional": "Comment (optional)",
+    "flag": {
+      "LOW": "Low",
+      "NORMAL": "Normal",
+      "HIGH": "High"
+    },
+    "panel": {
+      "cbc": "CBC",
+      "diabetes": "Diabetes",
+      "lipids": "Lipids",
+      "kidney": "Kidney",
+      "liver": "Liver",
+      "thyroid": "Thyroid",
+      "other": "CRP · Vit D · Ferritin"
+    }
+  },
+  "stock": {
+    "title": "Stock",
+    "add": "Add item",
+    "edit": "Edit item",
+    "search": "Search items",
+    "item": "Item",
+    "available": "Usable",
+    "nextExpiry": "Next expiry",
+    "status": "Status",
+    "card": {
+      "all": "All items",
+      "low": "Low or out",
+      "expiring": "Expiring in 60 days",
+      "expired": "Expired in stock"
+    },
+    "kind": {
+      "MEDICINE": "Medicine",
+      "SUPPLY": "Supply",
+      "EQUIPMENT": "Equipment"
+    },
+    "kindLabel": "Type",
+    "name": "Name",
+    "unit": "Unit",
+    "unitPh": "box, strip, piece…",
+    "reorderLevel": "Warn when it falls to",
+    "reorderHint": "Shown as low stock at this quantity or below.",
+    "reorderAt": "warn at {{n}}",
+    "out": "Out of stock",
+    "low": "Low",
+    "ok": "OK",
+    "expiringN": "{{n}} expiring soon",
+    "expiredN": "{{n}} expired",
+    "receive": "Receive",
+    "dispense": "Give out",
+    "adjust": "Correct quantity",
+    "history": "Stock card",
+    "removeExpired": "Remove expired",
+    "archive": "Remove item",
+    "nowAvailable": "Usable now: {{n}}",
+    "quantity": "Quantity",
+    "adjustQty": "Units to add (+) or remove (−)",
+    "adjustHint": "e.g. 5 or -3 after counting",
+    "dispenseHint": "Taken from the batch that expires first.",
+    "batchNo": "Batch number (optional)",
+    "expiry": "Expiry date",
+    "dispenseReason": "For (optional)",
+    "batches": "Batches",
+    "noBatch": "no batch",
+    "noExpiry": "no expiry",
+    "when": "When",
+    "what": "What",
+    "balance": "Balance",
+    "by": "By",
+    "empty": "No items yet. Add the medicines and supplies you keep.",
+    "noMatch": "No items match.",
+    "move": {
+      "RECEIVED": "Received",
+      "DISPENSED": "Given out",
+      "ADJUSTED": "Corrected",
+      "EXPIRED_REMOVED": "Expired, removed"
+    }
+  },
+  "ins": {
+    "title": "Insurance",
+    "claims": "Claims",
+    "companies": "Companies",
+    "addCompany": "Add company",
+    "edit": "Edit",
+    "all": "All",
+    "card": {
+      "awaiting": "Waiting for the company",
+      "approvedUnpaid": "Approved, not paid yet",
+      "paidMonth": "Paid this month",
+      "rejected": "Rejected"
+    },
+    "claimsN": "{{n}} claims",
+    "thisMonth": "this month",
+    "toResubmit": "check and resubmit",
+    "newFromPatient": "Create a new claim from the patient's page, under Insurance.",
+    "number": "Claim",
+    "patient": "Patient",
+    "company": "Company",
+    "claimed": "Claimed",
+    "statusLabel": "Status",
+    "noClaims": "No claims.",
+    "noCompanies": "No companies yet.",
+    "pays": "Usually pays {{percent}}%",
+    "inactive": "Inactive",
+    "companyName": "Company name",
+    "defaultPercent": "Share the company pays (%)",
+    "defaultPercentHint": "Can be changed for each patient.",
+    "active": "Active",
+    "serviceDate": "Service date",
+    "total": "Total",
+    "companyShare": "Company ({{percent}}%)",
+    "patientShare": "Patient pays",
+    "approved": "Approved",
+    "paid": "Paid",
+    "rejectedBecause": "Rejected: {{reason}}",
+    "history": "History",
+    "paidAmount": "Amount received",
+    "paidHint": "Leave empty if the full approved amount was paid.",
+    "approvedAmount": "Approved amount",
+    "rejectReason": "Reason the company gave",
+    "note": "Note (optional)",
+    "status": {
+      "DRAFT": "Draft",
+      "SUBMITTED": "Submitted",
+      "APPROVED": "Approved",
+      "PARTIALLY_APPROVED": "Partly approved",
+      "REJECTED": "Rejected",
+      "PAID": "Paid"
+    },
+    "to": {
+      "SUBMITTED": "Mark as submitted",
+      "APPROVED": "Approved in full",
+      "PARTIALLY_APPROVED": "Partly approved",
+      "REJECTED": "Rejected",
+      "PAID": "Payment received"
+    },
+    "patientTitle": "Insurance",
+    "addCoverage": "Add insurance",
+    "noCoverage": "No insurance recorded.",
+    "until": "until {{date}}",
+    "newClaim": "New claim",
+    "memberNumber": "Member (card) number",
+    "plan": "Plan (optional)",
+    "percentOverride": "Share for this patient (%) — optional",
+    "percentOverrideHint": "Leave empty to use the company's usual share.",
+    "from": "From",
+    "to_": "To",
+    "addCompanyFirst": "Add the insurance company first on the Insurance page.",
+    "consultation": "Consultation",
+    "service": "Service",
+    "amount": "Amount",
+    "addService": "Add service",
+    "splitHint": "The company's share and the patient's share are calculated from the coverage.",
+    "createClaim": "Create claim"
   }
 }

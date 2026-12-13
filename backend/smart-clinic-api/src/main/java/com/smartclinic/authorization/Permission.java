@@ -59,7 +59,17 @@ public enum Permission {
     /** Take payments, record expenses, void entries and close the day. */
     CASH_MANAGE(CLINIC),
     /** Income and visit reports. */
-    REPORTS_VIEW(CLINIC);
+    REPORTS_VIEW(CLINIC),
+
+    // Stock and insurance
+    /** See medicines and supplies in stock, expiry dates and movements. */
+    INVENTORY_VIEW(CLINIC),
+    /** Add items, receive stock, dispense and correct quantities. */
+    INVENTORY_MANAGE(CLINIC),
+    /** See insurance companies, patients' coverage and claims. */
+    INSURANCE_VIEW(CLINIC),
+    /** Add insurance companies and coverage, create and update claims. */
+    INSURANCE_MANAGE(CLINIC);
 
     private final PermissionScope scope;
     Permission(PermissionScope scope) { this.scope = scope; }

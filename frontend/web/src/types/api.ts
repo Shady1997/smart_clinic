@@ -49,7 +49,8 @@ export type Permission =
   | 'AI_ANALYSIS_REQUEST' | 'AI_ANALYSIS_VIEW' | 'AI_RECOMMENDATION_APPROVE'
   | 'APPOINTMENT_VIEW' | 'APPOINTMENT_CREATE' | 'APPOINTMENT_UPDATE'
   | 'CHAT_VIEW' | 'CHAT_REPLY' | 'CHAT_MUTE' | 'CHAT_BLOCK' | 'PAYMENT_VIEW' | 'PAYMENT_REFUND'
-  | 'FOLLOWUP_VIEW' | 'FOLLOWUP_MANAGE' | 'CASH_VIEW' | 'CASH_MANAGE' | 'REPORTS_VIEW';
+  | 'FOLLOWUP_VIEW' | 'FOLLOWUP_MANAGE' | 'CASH_VIEW' | 'CASH_MANAGE' | 'REPORTS_VIEW'
+  | 'INVENTORY_VIEW' | 'INVENTORY_MANAGE' | 'INSURANCE_VIEW' | 'INSURANCE_MANAGE';
 
 export interface TenantContextView {
   organizationId: string; clinicId?: string; countryCode: string;
@@ -141,7 +142,10 @@ export interface ExamOrder {
   priority: 'ROUTINE' | 'URGENT'; clinicalIndication?: string; instructions?: string;
   status: 'ORDERED' | 'RESULTED' | 'CANCELLED'; origin: string; orderedByName?: string; orderedAt: string;
   resultSummary?: string; resultAbnormal?: boolean; resultedByName?: string; resultedAt?: string; cancelReason?: string;
+  resultValues?: LabValue[];
 }
+export interface LabValue { name: string; value: string; unit?: string; refLow?: number; refHigh?: number; flag?: 'LOW' | 'NORMAL' | 'HIGH' }
+export interface WorklistRow { order: ExamOrder; patientName?: string; medicalRecordNumber?: string }
 export interface TimelineItem {
   kind: 'VISIT' | 'ORDER' | 'RESULT'; id: string; visitId?: string; at: string; title?: string; subtitle?: string; status: string;
 }
@@ -482,3 +486,14 @@ export interface VoiceCommand {
   amountMajor?: number; percent?: number; email?: string; role?: string; on?: boolean;
 }
 export interface VoiceInterpretation { text: string; commands: VoiceCommand[]; notUnderstood: string[] }
+
+// ---- Saved prescription sets ----
+export interface RxSetItem { medicationId?: string; label?: string; dose?: string; route?: string; frequency?: string; duration?: string; quantity?: string; instructions?: string; asNeeded: boolean }
+export interface RxSet { id: string; name: string; items: RxSetItem[]; createdBy: string; createdByName?: string; timesUsed: number }
+
+// ---- AI visit scribe ----
+export interface ScribeResult {
+  id: string; chiefComplaint: string; subjective: string; objective: string; assessment: string; plan: string;
+  diagnoses: { description: string; icd10?: string; certainty: 'PROVISIONAL' | 'DIFFERENTIAL' }[];
+  questions: string[]; medications: { genericName: string; rationale: string }[]; gaps: string[]; model: string; demo: boolean;
+}

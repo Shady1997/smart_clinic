@@ -47,9 +47,23 @@ public class ExamOrder extends BaseDocument {
     private Instant orderedAt;
     private String resultSummary;
     private Boolean resultAbnormal;
+    /** Structured lab values with their reference range and flag (low/high/normal). Optional; the summary is always kept. */
+    private java.util.List<ResultValue> resultValues = new java.util.ArrayList<>();
     private String resultedBy;
     private String resultedByName;
     private Instant resultedAt;
     private String cancelReason;
     private Instant cancelledAt;
+
+    @Getter
+    @Setter
+    public static class ResultValue {
+        public enum Flag { LOW, NORMAL, HIGH }
+        private String name;
+        private String value;
+        private String unit;
+        private Double refLow;
+        private Double refHigh;
+        private Flag flag;
+    }
 }
