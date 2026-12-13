@@ -13,6 +13,7 @@ import type { FollowUpEscalation, FollowUpView } from '@/types/api';
 import { followUpApi } from './followUpApi';
 import { Conversation } from './Conversation';
 import { useRememberedToggle } from '@/services/useRememberedToggle';
+import { StartFollowUpDialog } from './StartFollowUpDialog';
 
 export function FollowUpBoardPage() {
   const { t, i18n } = useTranslation();
@@ -22,18 +23,28 @@ export function FollowUpBoardPage() {
   const [params, setParams] = useSearchParams();
   const selected = params.get('plan');
   const [finished, setFinished] = useRememberedToggle('followups.showFinished');
+  const canStart = useCan('FOLLOWUP_MANAGE');
+  const [starting, setStarting] = useState(false);
   const q = useQuery({ queryKey: ['followup', 'board', clinic?.id, finished], queryFn: () => followUpApi.list(finished), enabled: !!clinic, refetchInterval: 60_000 });
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, flexWrap: 'wrap' }}>
         <Typography variant="h2" component="h1" sx={{ flex: 1 }}>{t('followup.title')}</Typography>
         <FormControlLabel label={t('followup.showFinished')} control={<Switch checked={finished} onChange={(e) => setFinished(e.target.checked)} />} />
+        {canStart && <Button variant="contained" onClick={() => setStarting(true)}>{t('followup.startNew')}</Button>}
       </Box>
+      <StartFollowUpDialog open={starting} onClose={() => setStarting(false)} />
       <ErrorAlert error={q.error} />
       <Box sx={{ display: 'grid', gridTemplateColumns: wide ? '340px 1fr' : '1fr', gap: 2, alignItems: 'start' }}>
         {(wide || !selected) && (
           <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
-            {q.isSuccess && q.data.length === 0 && <Typography color="text.secondary" sx={{ p: 3 }}>{t('followup.none')}</Typography>}
+            {q.isSuccess && q.data.length === 0 && (
+              <Box sx={{ p: 3 }}>
+                <Typography sx={{ fontWeight: 600 }}>{t('followup.none')}</Typography>
+                <Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>{t('followup.howItWorks')}</Typography>
+                {canStart && <Button sx={{ mt: 1.5 }} variant="outlined" onClick={() => setStarting(true)}>{t('followup.startNew')}</Button>}
+              </Box>
+            )}
             <List disablePadding>
               {(q.data ?? []).map((p) => (
                 <ListItemButton key={p.id} selected={p.id === selected} divider onClick={() => setParams({ plan: p.id })} sx={{ gap: 1, alignItems: 'flex-start' }}>
@@ -52,7 +63,7 @@ export function FollowUpBoardPage() {
           </Paper>
         )}
         {selected ? <PlanPane key={selected} id={selected} onBack={wide ? undefined : () => setParams({})} /> : wide && (
-          <Paper variant="outlined" sx={{ borderRadius: 2.5, p: 4, color: 'text.secondary' }}>{t('followup.pick')}</Paper>
+          <Paper variant="outlined" sx={{ borderRadius: 2.5, p: 4, color: 'text.secondary' }}>{q.data?.length ? t('followup.pick') : t('followup.pickEmpty')}</Paper>
         )}
       </Box>
     </>

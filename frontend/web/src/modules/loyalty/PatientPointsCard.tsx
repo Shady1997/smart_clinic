@@ -19,9 +19,10 @@ export function PatientPointsCard({ patientId }: { patientId: string }) {
   const [points, setPoints] = useState('');
   const [note, setNote] = useState('');
   const adjust = useMutation({
-    mutationFn: () => loyaltyApi.adjust(patientId, Number(points), note.trim()),
+    mutationFn: () => loyaltyApi.adjust(patientId, Number(points.trim()), note.trim()),
     onSuccess: () => { setPoints(''); setNote(''); setOpen(false); void qc.invalidateQueries({ queryKey: ['patient-points', patientId] }); },
   });
+  const pointsOk = /^-?\d+$/.test(points.trim()) && Number(points) !== 0;
   const s = q.data;
   if (!s || (!s.program.enabled && s.history.length === 0)) return null;
   return (
@@ -40,12 +41,15 @@ export function PatientPointsCard({ patientId }: { patientId: string }) {
         <PointsHistory items={s.history} />
         {canAdjust && <Button size="small" sx={{ mt: 1 }} onClick={() => setOpen((x) => !x)}>{t('loyalty.adjust')}</Button>}
         <Collapse in={open}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 1 }}>
-            <TextField size="small" label={t('loyalty.adjustPoints')} value={points} onChange={(e) => setPoints(e.target.value)}
-              helperText={t('loyalty.adjustHint')} slotProps={{ htmlInput: { inputMode: 'numeric', dir: 'ltr' } }} />
-            <TextField size="small" label={t('loyalty.reason')} value={note} onChange={(e) => setNote(e.target.value)} sx={{ flex: 1 }} />
-            <Button variant="outlined" disabled={!points || !Number.isInteger(Number(points)) || Number(points) === 0 || !note.trim() || adjust.isPending} loading={adjust.isPending}
-              onClick={() => adjust.mutate()}>{t('common.save')}</Button>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 1.5, alignItems: { sm: 'flex-start' } }}>
+            <TextField label={t('loyalty.adjustPoints')} value={points} onChange={(e) => setPoints(e.target.value.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace('−', '-'))}
+              error={!!points && !pointsOk} helperText={t('loyalty.adjustHint')}
+              sx={{ width: { sm: 170 }, flexShrink: 0 }} slotProps={{ htmlInput: { inputMode: 'numeric', dir: 'ltr' } }} />
+            <TextField label={t('loyalty.reason')} value={note} onChange={(e) => setNote(e.target.value)}
+              required helperText={pointsOk && !note.trim() ? t('loyalty.reasonNeeded') : t('loyalty.reasonHint')}
+              sx={{ flex: 1, minWidth: { sm: 220 } }} />
+            <Button variant="contained" disabled={!pointsOk || !note.trim() || adjust.isPending} loading={adjust.isPending}
+              sx={{ flexShrink: 0, minWidth: 110, height: 40 }} onClick={() => adjust.mutate()}>{t('common.save')}</Button>
           </Stack>
         </Collapse>
       </CardContent>

@@ -68,6 +68,12 @@ export function VisitEditorPage() {
   });
 
   const visit = visitQ.data;
+  // Coming from "Start a follow-up": jump to the follow-up section once the visit is shown.
+  useEffect(() => {
+    if (visit && window.location.hash === '#followup') {
+      window.setTimeout(() => document.getElementById('followup')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 300);
+    }
+  }, [visit?.id]);
   const isAuthor = visit?.doctorId === user?.id;
   const [mode, setMode] = useState<Mode>('view');
   const [content, setContent] = useState<VisitContent>(emptyContent());
@@ -241,9 +247,9 @@ export function VisitEditorPage() {
         )}
 
         {canFollowUp && visit.status === 'FINALIZED' && (
-          <Section title={t('followup.sectionTitle')}>
+          <Box id="followup" sx={{ scrollMarginTop: 80 }}><Section title={t('followup.sectionTitle')}>
             <VisitFollowUp visitId={visitId} patientId={patientId} plan={visit.content.plan} clinicId={clinic?.id} />
-          </Section>
+          </Section></Box>
         )}
 
         <Section title={t('rx.title')}>

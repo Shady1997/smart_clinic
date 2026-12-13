@@ -1289,7 +1289,7 @@
     "title": "Follow-ups",
     "sectionTitle": "Follow-up",
     "start": "Start follow-up",
-    "startTitle": "Start a follow-up",
+    "startTitle": "Start a follow-up — choose the patient",
     "instructions": "Instructions for the patient",
     "instructionsHint": "One instruction per line. The assistant answers patient questions only from these lines; anything else is sent to you.",
     "checkInDays": "Check-ins on",
@@ -1297,7 +1297,7 @@
     "questions": "Questions",
     "questionsHint": "\"How do you feel compared with the visit?\" is always asked. Hover a question to see when it alerts you.",
     "alertsWhen": "Alerts you when: {{rule}}",
-    "howItWorks": "Emergency words in any message (chest pain, fainting, «ضيق تنفس» …) show emergency instructions to the patient at once and alert you as urgent. Feeling worse, unanswered questions and two missed check-ins also reach you.",
+    "howItWorks": "A follow-up lets you check on a patient for some days after a visit: they get check-in questions, can ask you, and you're alerted if something is wrong. Start one with the button, or from the Follow-up section of a finished visit.",
     "status": {
       "ACTIVE": "Active",
       "COMPLETED": "Completed",
@@ -1377,7 +1377,16 @@
       "UNABLE_TO_DRINK": "Can't keep fluids down"
     },
     "shownToPatient": "Shown to the patient:",
-    "required": "Please answer"
+    "required": "Please answer",
+    "startNew": "Start a follow-up",
+    "startFor": "Follow-up for {{name}} — choose the visit",
+    "searchPatient": "Search by name, phone or file number",
+    "noPatients": "No patients found.",
+    "chooseVisit": "A follow-up continues a finished visit: its instructions and check-in days come from that visit.",
+    "finishVisitFirst": "Finish this visit first, then start the follow-up from it.",
+    "noVisits": "This patient has no visits yet. Start a visit from the patient's page.",
+    "openPatient": "Open patient",
+    "pickEmpty": "Patients appear here when you start a follow-up for them."
   },
   "billing": {
     "title": "Subscription and billing",
@@ -2205,7 +2214,9 @@
       "REDEEM": "Used as a discount",
       "REVERSE": "Given back / undone",
       "ADJUST": "Correction by the clinic"
-    }
+    },
+    "reasonHint": "e.g. gift, correction, compensation",
+    "reasonNeeded": "Write a reason to save."
   },
   "voice": {
     "title": "Voice assistant",
