@@ -103,10 +103,10 @@ class BillingAndReceptionIT extends IntegrationTestBase {
 
         String csv = "Name,Phone,Date of birth,Gender,Tags\n\"Omar, Junior\",01009998887,25/03/2015,male,Child;Asthma\n,0100,,,\nSalma Hassan,01001112223,,,\n";
         var file = new MockMultipartFile("file", "patients.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
-        mvc.perform(scoped(multipart("/api/v1/imports/patients").file(file), clinic))
+        mvc.perform(multipart("/api/v1/imports/patients").file(file).header("Authorization", "Bearer " + clinic.token()).header("X-Organization-Id", clinic.orgId()).header("X-Clinic-Id", clinic.clinicId()))
                 .andExpect(jsonPath("$.data.committed").value(false)).andExpect(jsonPath("$.data.rows").value(3))
                 .andExpect(jsonPath("$.data.errors").value(1));
-        mvc.perform(scoped(multipart("/api/v1/imports/patients").file(file).param("commit", "true"), clinic))
+        mvc.perform(multipart("/api/v1/imports/patients").file(file).param("commit", "true").header("Authorization", "Bearer " + clinic.token()).header("X-Organization-Id", clinic.orgId()).header("X-Clinic-Id", clinic.clinicId()))
                 .andExpect(jsonPath("$.data.ok").value(1)).andExpect(jsonPath("$.data.skipped").value(1));
         mvc.perform(scoped(get("/api/v1/patients").param("tag", "Asthma"), clinic)).andExpect(jsonPath("$.data.items[0].fullName").value("Omar, Junior"));
     }
