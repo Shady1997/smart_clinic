@@ -46,8 +46,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             }
             // Copies of the API tell each other which users are connected where, and hand over pushes for
             // users they don't have. Clients can't subscribe to these (RealtimeAuthInterceptor allows /user/queue/** only).
-            registry.setUserRegistryBroadcast("/topic/simp-user-registry");
-            registry.setUserDestinationBroadcast("/topic/unresolved-user-destination");
+            relay.setUserRegistryBroadcast("/topic/simp-user-registry");
+            relay.setUserDestinationBroadcast("/topic/unresolved-user-destination");
         } else {
             registry.enableSimpleBroker("/queue").setHeartbeatValue(new long[]{20_000, 20_000})
                     .setTaskScheduler(new org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler() {{
