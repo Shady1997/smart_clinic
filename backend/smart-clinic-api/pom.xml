@@ -38,6 +38,8 @@
     <!-- JSON log lines in production (no patient data is logged; see documentation/operations.md). -->
     <dependency><groupId>net.logstash.logback</groupId><artifactId>logstash-logback-encoder</artifactId><version>9.0</version></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-websocket</artifactId></dependency>
+    <!-- TCP client for the STOMP broker relay to RabbitMQ (REALTIME_BROKER=relay, several API copies). Version from Spring Boot. -->
+    <dependency><groupId>io.projectreactor.netty</groupId><artifactId>reactor-netty-core</artifactId></dependency>
     <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>${springdoc.version}</version></dependency>
 
     <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-api</artifactId><version>${jjwt.version}</version></dependency>
@@ -45,6 +47,8 @@
     <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
 
     <!-- PDF text-layer extraction and page rendering for OCR of scanned PDFs. -->
+    <!-- Reading Excel files for patient and appointment imports (Apache 2.0). -->
+    <dependency><groupId>org.apache.poi</groupId><artifactId>poi-ooxml</artifactId><version>5.4.1</version></dependency>
     <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.8</version></dependency>
 
     <!-- S3-compatible object storage (AWS S3, MinIO, Cloudflare R2, ...) for medical documents. -->

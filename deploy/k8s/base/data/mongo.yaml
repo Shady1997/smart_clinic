@@ -1,0 +1,129 @@
+# MongoDB replica set "rs0" (transactions need a replica set). 1 member on a test machine, 3 on a server
+# (overlays/server). Sign-in is required: a root user for maintenance and an "app" user that can only read and
+# write the smart_clinic_db database. Passwords: secret "mongo", created by k8s.sh from .env (K8S_MONGO_*).
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: smart-clinic-data
+  labels: { app: mongo }
+spec:
+  clusterIP: None                  # each member gets its own name: mongo-0.mongo.smart-clinic-data.svc.cluster.local
+  publishNotReadyAddresses: true   # members must find each other before they are "ready"
+  selector: { app: mongo }
+  ports:
+    - { name: mongo, port: 27017 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+  namespace: smart-clinic-data
+  labels: { app: mongo }
+spec:
+  serviceName: mongo
+  replicas: 1
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: { app: mongo }
+  template:
+    metadata:
+      labels: { app: mongo }
+    spec:
+      terminationGracePeriodSeconds: 30
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: { matchLabels: { app: mongo } }
+      initContainers:
+        # mongod accepts the shared member key only if it belongs to its own user and nobody else can read it.
+        - name: keyfile
+          image: mongo:7.0
+          command: ["sh", "-c", "cp /src/keyfile /keyfile/keyfile && chown 999:999 /keyfile/keyfile && chmod 400 /keyfile/keyfile"]
+          volumeMounts:
+            - { name: keyfile-src, mountPath: /src, readOnly: true }
+            - { name: keyfile, mountPath: /keyfile }
+      containers:
+        - name: mongo
+          image: mongo:7.0
+          args: ["--replSet", "rs0", "--bind_ip_all", "--keyFile", "/keyfile/keyfile"]
+          env:
+            - { name: MONGO_INITDB_ROOT_USERNAME, value: root }
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: mongo, key: root-password } }
+          ports:
+            - { name: mongo, containerPort: 27017 }
+          readinessProbe:
+            exec: { command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"] }
+            periodSeconds: 10
+            timeoutSeconds: 8
+          livenessProbe:
+            exec: { command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"] }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          volumeMounts:
+            - { name: data, mountPath: /data/db }
+            - { name: keyfile, mountPath: /keyfile, readOnly: true }
+      volumes:
+        - name: keyfile-src
+          secret:
+            secretName: mongo
+            items: [{ key: keyfile, path: keyfile }]
+        - name: keyfile
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 10Gi } }
+---
+# Starts the replica set (or adds new members), then creates/updates the app user. Safe to run again:
+# k8s.sh runs it on every deploy.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mongo-init
+  namespace: smart-clinic-data
+spec:
+  backoffLimit: 40
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: { app: mongo-init }
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: mongo:7.0
+          env:
+            - { name: MEMBERS, value: "1" }
+            - { name: APP_DB, value: smart_clinic_db }
+            - { name: APP_USER, value: app }
+            - name: ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: mongo, key: root-password } }
+            - name: APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: mongo, key: app-password } }
+          command:
+            - mongosh
+            - --quiet
+            - "mongodb://mongo-0.mongo.smart-clinic-data.svc.cluster.local:27017/admin?directConnection=true"
+            - --username=root
+            - --password=$(ROOT_PASSWORD)
+            - --authenticationDatabase=admin
+            - --file=/scripts/mongo-init.js
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+      volumes:
+        - name: scripts
+          configMap: { name: mongo-init-script }

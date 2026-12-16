@@ -22,6 +22,11 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private final com.smartclinic.ops.errors.ErrorReporter reporter;
+
+    public GlobalExceptionHandler(org.springframework.beans.factory.ObjectProvider<com.smartclinic.ops.errors.ErrorReporter> reporter) {
+        this.reporter = reporter.getIfAvailable();
+    }
 
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ApiResponse<Void>> business(BusinessException ex) {
@@ -79,8 +84,9 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<ApiResponse<Void>> unexpected(Exception ex) {
+    ResponseEntity<ApiResponse<Void>> unexpected(Exception ex, jakarta.servlet.http.HttpServletRequest request) {
         log.error("Unhandled error", ex);
+        if (reporter != null) reporter.report(ex, request.getMethod(), request.getRequestURI());
         return ResponseEntity.internalServerError().body(ApiResponse.error(
                 ErrorCode.INTERNAL_ERROR.name(), "An unexpected error occurred.", null));
     }

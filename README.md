@@ -245,6 +245,14 @@ The organization owner can also download all of the organization's data at any t
 - **Stock:** add items, *Receive* deliveries with batch and expiry, *Give out* (earliest expiry first), correct after counting, see the stock card. Cards at the top show low, expiring and expired stock.
 - **Insurance:** add companies (usual share %), add each patient's insurance on their page (member number, plan, dates), create a claim there, then follow it: submitted → approved / partly / rejected → paid.
 
+### 4.4c-2 Added in Phases 2–5 (December 2026)
+
+- **Billing:** service catalog and price lists, patient invoices with balances and instalments, printable A4 invoices, ETA e-receipts (off until you register — `ETA_ENABLED`).
+- **Reception:** queue numbers, TV board and QR self check-in, online intake forms, family/guardian accounts, CSV/Excel import, patient merge and tags.
+- **Growth:** automations (reminders, recalls, tasks) and staff tasks, SMS (off until you choose a gateway), surveys and public reviews, clinic website with your own domain and an assistant, WhatsApp check-in buttons.
+- **Clinical:** dental chart, growth percentiles, vaccinations, body diagram, referral letters, lab trends and critical-result alerts, suppliers / purchase orders / transfers between branches, AI history, patient header card and diagnosis timeline — see [documentation/clinical-charts.md](documentation/clinical-charts.md) (install the official WHO growth tables and check the example vaccine schedule and critical limits before clinical use).
+- **Integrations and platform:** API keys, webhooks, FHIR R4, single sign-on (OpenID Connect / Keycloak), emergency (break-glass) access, DICOM viewer (Orthanc + OHIF), clinic insights, knowledge base, help tickets, feature flags — see [documentation/integrations.md](documentation/integrations.md).
+
 ### 4.4d Voice assistant and video calls (open source only)
 
 - **Voice assistant** — the doctor opens **Voice assistant**, presses **Speak** and says, for example, «من السبت للخميس من 5 لـ 10 بالليل والجمعة إجازة», «إجازة من 20 لحد 25 ديسمبر», «مدة الكشف 20 دقيقة», «سعر الكشف 300», «ضيف سكرتيرة sara@gmail.com» or "Sunday to Thursday 9am to 5pm". The list of understood changes appears with tick boxes; nothing is saved until **Apply**. Speech-to-text is **Whisper** (MIT licence) running in your own Docker: set `VOICE_ENABLED=true` and add `voice` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`. The first start downloads the model (~500 MB for `small`). Without it, the doctor can type the same sentences.
@@ -322,6 +330,21 @@ It prints your address: open `https://<your-domain>` on any device. The first vi
 - **Keep your token private:** if it was ever shared, reset it on the ngrok dashboard and update `NGROK_AUTHTOKEN` in `.env`.
 
 A free cloud server with automatic HTTPS is also possible: [documentation/hosting-oracle-free.md](documentation/hosting-oracle-free.md).
+
+### 6.1 Kubernetes (K3s) — several copies of the app, open-source parts only
+
+The same app can run on Kubernetes: two or more API copies, a MongoDB replica set with sign-in, RabbitMQ for live
+updates between copies, SeaweedFS for files, Valkey, ClamAV and a daily backup. It uses the same `.env`, and your
+paid-service settings are passed on unchanged. On the WSL VM:
+
+```bash
+bash deploy/ngrok/tunnel.sh down     # stop the Docker setup first (data kept)
+bash deploy/k8s/k8s.sh install       # once
+bash deploy/k8s/k8s.sh deploy        # build and start; same ngrok address
+bash deploy/k8s/k8s.sh migrate       # optional: copy the Docker data in (Docker must be running for this)
+```
+
+Full guide, settings and troubleshooting: [deploy/k8s/README.md](deploy/k8s/README.md).
 
 ---
 
@@ -466,6 +489,8 @@ A list of what each test covers is in [documentation/features-and-tests.md](docu
 | [documentation/hosting-ngrok.md](documentation/hosting-ngrok.md) | ngrok details and troubleshooting |
 | [documentation/hosting-oracle-free.md](documentation/hosting-oracle-free.md) | Free always-on cloud server with HTTPS |
 | [documentation/deployment.md](documentation/deployment.md) | Production deployment |
+| [documentation/clinical-charts.md](documentation/clinical-charts.md) | Dental, growth, vaccines, body diagram, referrals, lab trends, purchasing |
+| [documentation/integrations.md](documentation/integrations.md) | API keys, webhooks, FHIR, single sign-on, emergency access, DICOM, insights |
 | [documentation/security.md](documentation/security.md), [documentation/operations.md](documentation/operations.md) | Security model, backups, monitoring |
 | `documentation/adr/` | Architecture decisions |
 

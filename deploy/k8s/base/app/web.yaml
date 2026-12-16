@@ -1,0 +1,80 @@
+# The React app on nginx. nginx also forwards /api and /ws to the api Service, adds the security headers and
+# works out the visitor's real IP (same config as Docker: infrastructure/nginx/web.conf).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: smart-clinic
+  labels: { app: web }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: { matchLabels: { app: web } }
+      containers:
+        - name: web
+          image: smart-clinic-web
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 80 }
+          env:
+            # nginx needs the full name: it doesn't use the cluster's short-name search list.
+            - { name: API_UPSTREAM, value: "api.smart-clinic.svc.cluster.local:8080" }
+            # The image archive's viewers (only answers when DICOM_ENABLED=true added the dicom component).
+            - { name: ORTHANC_UPSTREAM, value: "orthanc.smart-clinic.svc.cluster.local:8042" }
+            # The cluster's DNS address and the pod network (trusted to pass on the visitor's IP); k8s.sh reads both
+            # from the cluster into this ConfigMap.
+            - name: NGINX_RESOLVER
+              valueFrom: { configMapKeyRef: { name: cluster-info, key: DNS_IP } }
+            - name: REAL_IP_FROM
+              valueFrom: { configMapKeyRef: { name: cluster-info, key: POD_CIDR } }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: smart-clinic
+  labels: { app: web }
+spec:
+  selector: { app: web }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+  namespace: smart-clinic
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app: web }

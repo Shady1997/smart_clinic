@@ -22,6 +22,11 @@ public class CloudApiWhatsAppSender implements WhatsAppSender {
 
     @Override
     public void sendTemplate(String to, String template, String language, List<String> bodyValues) {
+        sendTemplateWithButtons(to, template, language, bodyValues, List.of());
+    }
+
+    @Override
+    public void sendTemplateWithButtons(String to, String template, String language, List<String> bodyValues, List<String> buttonPayloads) {
         if (props.phoneNumberId() == null || props.phoneNumberId().isBlank() || props.accessToken() == null || props.accessToken().isBlank()) {
             throw new IllegalStateException("WhatsApp is enabled but WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_ACCESS_TOKEN are empty");
         }
@@ -33,12 +38,22 @@ public class CloudApiWhatsAppSender implements WhatsAppSender {
                 "template", Map.of(
                         "name", template,
                         "language", Map.of("code", language),
-                        "components", List.of(Map.of("type", "body", "parameters", parameters))));
+                        "components", components(parameters, buttonPayloads)));
         http.post().uri("/{v}/{id}/messages", props.version(), props.phoneNumberId())
                 .header("Authorization", "Bearer " + props.accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    static List<Object> components(List<?> bodyParameters, List<String> buttonPayloads) {
+        List<Object> out = new java.util.ArrayList<>();
+        out.add(Map.of("type", "body", "parameters", bodyParameters));
+        for (int i = 0; i < buttonPayloads.size(); i++) {
+            out.add(Map.of("type", "button", "sub_type", "quick_reply", "index", String.valueOf(i),
+                    "parameters", List.of(Map.of("type", "payload", "payload", buttonPayloads.get(i)))));
+        }
+        return out;
     }
 }

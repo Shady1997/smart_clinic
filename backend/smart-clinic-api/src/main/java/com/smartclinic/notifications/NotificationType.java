@@ -28,7 +28,15 @@ public enum NotificationType {
     SUBSCRIPTION_ACTIVATED(Category.BILLING, null),
     SUBSCRIPTION_RENEWAL_DUE(Category.BILLING, "staff-update"),
     SUBSCRIPTION_PAST_DUE(Category.BILLING, "staff-update"),
-    SUBSCRIPTION_EXPIRED(Category.BILLING, "staff-update");
+    SUBSCRIPTION_EXPIRED(Category.BILLING, "staff-update"),
+    /** A message from the clinic (automation): shown in the app; email/SMS/WhatsApp are sent separately, consent-checked. */
+    CLINIC_MESSAGE(Category.APPOINTMENTS, null),
+    STAFF_TASK_ASSIGNED(Category.CLINICAL, "staff-update"),
+    SURVEY_REQUEST(Category.APPOINTMENTS, null),
+    REVIEW_LOW_SCORE(Category.CLINICAL, "staff-update"),
+    CRITICAL_RESULT(Category.CLINICAL, "staff-update"),
+    BREAK_GLASS_USED(Category.ACCOUNT, "staff-update"),
+    SUPPORT_REPLY(Category.ACCOUNT, "staff-update");
 
     public enum Category { APPOINTMENTS, CLINICAL, ACCOUNT, BILLING, CHAT, FOLLOWUP }
 

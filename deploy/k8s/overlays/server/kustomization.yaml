@@ -1,0 +1,30 @@
+# Real servers (3 machines or more): 3 database members on different machines, API copies added automatically
+# under load (2 to 4), 2 web copies. k8s.sh adds your domain and the Let's Encrypt certificate from .env (APP_DOMAIN).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - hpa.yaml
+patches:
+  - target: { kind: StatefulSet, name: mongo }
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 3
+  - target: { kind: Job, name: mongo-init }
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: "3"
+  - target: { kind: Deployment, name: web }
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: { kind: Deployment, name: api }
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: 500m, memory: 1Gi }
+          limits: { memory: 2Gi }

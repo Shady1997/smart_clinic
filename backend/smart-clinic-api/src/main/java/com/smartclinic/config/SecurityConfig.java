@@ -26,7 +26,7 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, JwtAuthFilter jwtFilter, ObjectMapper mapper,
+    SecurityFilterChain filterChain(HttpSecurity http, JwtAuthFilter jwtFilter, com.smartclinic.integrations.ApiKeyFilter apiKeyFilter, ObjectMapper mapper,
                                     @org.springframework.beans.factory.annotation.Qualifier("corsConfigurationSource") CorsConfigurationSource cors) throws Exception {
         http
             // Stateless bearer tokens for API calls. The refresh cookie is SameSite=Strict and
@@ -49,6 +49,9 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/prometheus").permitAll() // internal management port only in production (application-prod.yml)
                 .requestMatchers("/actuator/health/**", "/api/v1/openapi/**", "/api/v1/docs/**",
                         "/swagger-ui/**").permitAll()
+                .requestMatchers("/fhir/r4/metadata", "/api/v1/dicom/authorize", "/api/v1/auth/sso/**").permitAll()
+                // Other systems, with an API key (ApiKeyFilter); staff sign-in tokens don't work here.
+                .requestMatchers("/api/integration/**", "/fhir/**").hasRole("INTEGRATION")
                 .anyRequest().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> {
                 res.setStatus(HttpStatus.UNAUTHORIZED.value());
@@ -56,7 +59,8 @@ public class SecurityConfig {
                 mapper.writeValue(res.getOutputStream(), ApiResponse.error(
                         ErrorCode.UNAUTHENTICATED.name(), "Sign in to continue.", null));
             }))
-            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(apiKeyFilter, com.smartclinic.identity.service.JwtAuthFilter.class);
         return http.build();
     }
 
@@ -71,7 +75,7 @@ public class SecurityConfig {
         var cfg = new CorsConfiguration();
         cfg.setAllowedOrigins(props.security().allowedOrigins());
         cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        cfg.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Organization-Id", "X-Clinic-Id",
+        cfg.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Organization-Id", "X-Clinic-Id", "X-Api-Key",
                 "X-Request-Id", "Accept-Language"));
         cfg.setExposedHeaders(List.of("X-Request-Id"));
         cfg.setAllowCredentials(true);

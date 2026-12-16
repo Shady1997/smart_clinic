@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ngrok
+  namespace: smart-clinic
+  labels: { app: ngrok }
+spec:
+  replicas: 1                 # the free plan allows one agent online for a domain
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: ngrok }
+  template:
+    metadata:
+      labels: { app: ngrok }
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ngrok
+          image: ngrok/ngrok:3
+          args: ["http", "traefik.kube-system.svc.cluster.local:80", "--url=https://$(APP_DOMAIN)", "--log=stdout"]
+          env:
+            - name: NGROK_AUTHTOKEN
+              valueFrom: { secretKeyRef: { name: ngrok, key: NGROK_AUTHTOKEN } }
+            - name: APP_DOMAIN
+              valueFrom: { secretKeyRef: { name: ngrok, key: APP_DOMAIN } }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }

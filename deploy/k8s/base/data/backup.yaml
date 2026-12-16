@@ -1,0 +1,79 @@
+# Daily backup into a folder on the machine (k8s.sh sets it to <project>/backups/k8s and the hour/days from
+# BACKUP_HOUR / BACKUP_KEEP_DAYS in .env):
+#   db-<time>.archive.gz   the whole database (mongodump), one per day, older than BACKUP_KEEP_DAYS deleted
+#   documents/             a mirror of every uploaded file (SeaweedFS bucket)
+# Run one now:  bash deploy/k8s/k8s.sh backup
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+  namespace: smart-clinic-data
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: backup }
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            - name: database
+              image: mongo:7.0
+              env:
+                - { name: KEEP_DAYS, value: "14" }
+                - { name: HOME, value: /tmp }
+                - name: ROOT_PASSWORD
+                  valueFrom: { secretKeyRef: { name: mongo, key: root-password } }
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
+                  mongodump --quiet \
+                    --uri "mongodb://root:${ROOT_PASSWORD}@mongo-0.mongo.smart-clinic-data.svc.cluster.local:27017/?authSource=admin&directConnection=true&readPreference=primaryPreferred" \
+                    --db smart_clinic_db --archive="/backups/db-$stamp.archive.gz" --gzip
+                  find /backups -maxdepth 1 -type f -name 'db-*.archive.gz' -mtime "+$KEEP_DAYS" -delete
+                  echo "database backup written: db-$stamp.archive.gz"
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 1Gi }
+          containers:
+            - name: documents
+              image: amazon/aws-cli:2.22.35
+              env:
+                - { name: HOME, value: /tmp }
+                - { name: AWS_DEFAULT_REGION, value: us-east-1 }
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom: { secretKeyRef: { name: seaweedfs, key: access-key } }
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom: { secretKeyRef: { name: seaweedfs, key: secret-key } }
+              args:
+                - s3
+                - sync
+                - --only-show-errors
+                - --endpoint-url=http://seaweedfs.smart-clinic-data.svc.cluster.local:8333
+                - s3://smart-clinic-documents
+                - /backups/documents
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
+          volumes:
+            - name: backups
+              hostPath:
+                path: /var/backups/smart-clinic
+                type: DirectoryOrCreate

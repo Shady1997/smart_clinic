@@ -1,0 +1,31 @@
+# Leaves out the ClamAV virus scanner (saves ~2 GB of memory on a small test machine). Uploads are then stored
+# unscanned (marked NOT_SCANNED). Added by k8s.sh when K8S_CLAMAV=false in .env. Never for real patients.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - patch: |
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: clamav, namespace: smart-clinic-data }
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: clamav, namespace: smart-clinic-data }
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: { name: clamav-db, namespace: smart-clinic-data }
+  - patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: api, namespace: smart-clinic }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: api
+                env:
+                  - { name: SCANNER_TYPE, value: none }

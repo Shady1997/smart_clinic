@@ -158,6 +158,65 @@ public class InventoryService {
         return view(items.save(i), today);
     }
 
+    /** Takes stock out earliest-expiry first for a transfer, returning the batches taken (with their expiry). */
+    public List<StockItem.Batch> takeForTransfer(TenantContext ctx, String id, int quantity, String reason) {
+        StockItem i = require(ctx, id);
+        if (quantity <= 0) throw invalid("Enter how many units to send.");
+        LocalDate today = today(ctx);
+        int available = usable(i, today);
+        if (quantity > available) throw invalid("Not enough " + i.getName() + " in stock. Usable now: " + available + ".");
+        int left = quantity;
+        List<StockItem.Batch> taken = new ArrayList<>();
+        for (StockItem.Batch b : i.getBatches().stream().filter(b -> b.getQuantity() > 0 && !expired(b, today))
+                .sorted(Comparator.comparing(StockItem.Batch::getExpiry, Comparator.nullsLast(Comparator.naturalOrder()))).toList()) {
+            if (left == 0) break;
+            int take = Math.min(left, b.getQuantity());
+            b.setQuantity(b.getQuantity() - take);
+            left -= take;
+            var copy = new StockItem.Batch();
+            copy.setBatchNo(b.getBatchNo());
+            copy.setExpiry(b.getExpiry());
+            copy.setCostMinor(b.getCostMinor());
+            copy.setQuantity(take);
+            taken.add(copy);
+            log(ctx, i, StockMovement.Type.TRANSFER_OUT, -take, b.getBatchNo(), clip(reason), null);
+        }
+        i.getBatches().removeIf(b -> b.getQuantity() == 0);
+        items.save(i);
+        return taken;
+    }
+
+    /** Adds transferred batches to the item with the same name here, creating the item if this clinic has none. */
+    public ItemView receiveTransfer(TenantContext ctx, String name, StockItem.Kind kind, String unit, List<StockItem.Batch> batches, String reason) {
+        StockItem i = items.findByClinicIdAndArchivedFalseOrderByNameAsc(ctx.clinicId()).stream()
+                .filter(x -> x.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
+        if (i == null) {
+            i = new StockItem();
+            i.setOrganizationId(ctx.organizationId());
+            i.setClinicId(ctx.clinicId());
+            i.setName(name);
+            i.setKind(kind == null ? StockItem.Kind.MEDICINE : kind);
+            i.setUnit(unit);
+            i = items.save(i);
+        }
+        for (StockItem.Batch in : batches) {
+            StockItem.Batch b = i.getBatches().stream()
+                    .filter(x -> Objects.equals(x.getBatchNo(), in.getBatchNo()) && Objects.equals(x.getExpiry(), in.getExpiry())).findFirst().orElse(null);
+            if (b == null) {
+                b = new StockItem.Batch();
+                b.setBatchNo(in.getBatchNo());
+                b.setExpiry(in.getExpiry());
+                b.setCostMinor(in.getCostMinor());
+                i.getBatches().add(b);
+            }
+            b.setQuantity(b.getQuantity() + in.getQuantity());
+            log(ctx, i, StockMovement.Type.TRANSFER_IN, in.getQuantity(), in.getBatchNo(), clip(reason), null);
+        }
+        return view(items.save(i), today(ctx));
+    }
+
+    public StockItem item(TenantContext ctx, String id) { return require(ctx, id); }
+
     public List<StockMovement> movements(TenantContext ctx, String id) {
         require(ctx, id);
         return movements.findTop100ByClinicIdAndItemIdOrderByAtDesc(ctx.clinicId(), id);

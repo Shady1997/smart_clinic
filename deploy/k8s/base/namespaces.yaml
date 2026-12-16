@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: smart-clinic
+  labels:
+    # Pods may not run privileged or as host processes (Kubernetes Pod Security "baseline").
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: smart-clinic-data
+  labels:
+    # "privileged" only because the daily backup writes into a folder on the machine (hostPath).
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: smart-clinic-ai
+  labels:
+    pod-security.kubernetes.io/enforce: baseline

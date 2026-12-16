@@ -8,8 +8,11 @@ import { formatDateTime } from '@/components/format';
 import { useCan } from '@/permissions/Can';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { clinicalApi } from '@/modules/clinical/clinicalApi';
+import { chartingApi } from '@/modules/charting/chartingApi';
 import type { ExamOrder } from '@/types/api';
 import { LabResultDialog, LabValuesTable } from './LabResultDialog';
+import { CriticalResults } from './CriticalResults';
+import { useSearchParams } from 'react-router-dom';
 
 /** Lab and imaging worklist of the clinic: what's waiting for a result (urgent first), and results of the last 30 days. */
 export function LabPage() {
@@ -17,9 +20,11 @@ export function LabPage() {
   const qc = useQueryClient();
   const { clinic } = useWorkspace();
   const canResult = useCan('MEDICAL_HISTORY_UPDATE');
-  const [tab, setTab] = useState<'open' | 'done'>('open');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<'open' | 'done' | 'critical'>(params.get('critical') ? 'critical' : 'open');
+  const critical = useQuery({ queryKey: ['critical', clinic?.id, false], queryFn: () => chartingApi.critical(false), enabled: !!clinic, refetchInterval: 60_000 });
   const [resulting, setResulting] = useState<ExamOrder | null>(null);
-  const q = useQuery({ queryKey: ['lab-worklist', clinic?.id, tab], queryFn: () => clinicalApi.worklist(tab === 'done'), enabled: !!clinic, refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ['lab-worklist', clinic?.id, tab], queryFn: () => clinicalApi.worklist(tab === 'done'), enabled: !!clinic && tab !== 'critical', refetchInterval: 60_000 });
   const rows = q.data ?? [];
   return (
     <>
@@ -30,7 +35,10 @@ export function LabPage() {
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab value="open" label={t('lab.open')} />
         <Tab value="done" label={t('lab.done')} />
+        <Tab value="critical" label={<Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>{t('critical.tab')}
+          {(critical.data?.length ?? 0) > 0 && <Chip size="small" color="error" label={critical.data!.length} />}</Stack>} />
       </Tabs>
+      {tab === 'critical' ? <CriticalResults /> : <>
       <ErrorAlert error={q.error} onRetry={() => q.refetch()} />
       {q.isPending && <Stack spacing={1}>{[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={72} />)}</Stack>}
       {q.isSuccess && rows.length === 0 && <Paper variant="outlined" sx={{ p: 4, borderRadius: 2.5, color: 'text.secondary' }}>{tab === 'open' ? t('lab.noneOpen') : t('lab.noneDone')}</Paper>}
@@ -60,8 +68,9 @@ export function LabPage() {
           </Card>
         ))}
       </Stack>
+      </>}
       {resulting && <LabResultDialog order={resulting} onClose={() => setResulting(null)}
-        onDone={() => { setResulting(null); void qc.invalidateQueries({ queryKey: ['lab-worklist'] }); }} />}
+        onDone={() => { setResulting(null); void qc.invalidateQueries({ queryKey: ['lab-worklist'] }); void qc.invalidateQueries({ queryKey: ['critical'] }); }} />}
     </>
   );
 }

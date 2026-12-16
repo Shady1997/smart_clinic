@@ -1,0 +1,5 @@
+# Voice assistant: Whisper speech-to-text (MIT) in smart-clinic-ai. Added by k8s.sh when VOICE_ENABLED=true in .env.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - whisper.yaml

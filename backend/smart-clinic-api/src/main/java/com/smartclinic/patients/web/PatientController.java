@@ -55,10 +55,25 @@ public class PatientController {
     @GetMapping
     @RequiresPermission(Permission.PATIENT_VIEW)
     public ApiResponse<PageResult<PatientSummary>> search(@RequestParam(required = false) String query,
+                                                          @RequestParam(required = false) String tag,
                                                           @RequestParam(defaultValue = "0") int page,
                                                           @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(service.search(TenantContexts.requireClinic(), query, Math.max(page, 0),
+        return ApiResponse.ok(service.search(TenantContexts.requireClinic(), query, tag, Math.max(page, 0),
                 Math.min(Math.max(size, 1), 100)));
+    }
+
+    public record TagsRequest(java.util.List<String> tags) {}
+
+    @PutMapping("/{id}/tags")
+    @RequiresPermission(Permission.PATIENT_UPDATE)
+    public ApiResponse<PatientView> tags(@PathVariable String id, @RequestBody TagsRequest r) {
+        return ApiResponse.ok(service.setTags(TenantContexts.requireClinic(), id, r.tags()));
+    }
+
+    @GetMapping("/tags")
+    @RequiresPermission(Permission.PATIENT_VIEW)
+    public ApiResponse<java.util.List<String>> clinicTags() {
+        return ApiResponse.ok(service.clinicTags(TenantContexts.requireClinic()));
     }
 
     @GetMapping("/{id}")

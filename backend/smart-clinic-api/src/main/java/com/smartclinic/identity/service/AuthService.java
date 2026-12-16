@@ -103,6 +103,23 @@ public class AuthService {
         audit.recordAs(u.getId(), "EMAIL_VERIFIED", "PlatformUser", u.getId(), AuditOutcome.SUCCESS, Map.of());
     }
 
+    /** Lets an organization that signs in through its identity provider turn off password sign-in for its staff. */
+    public interface PasswordLoginPolicy { boolean passwordAllowed(PlatformUser user); }
+
+    private PasswordLoginPolicy passwordPolicy;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPasswordPolicy(PasswordLoginPolicy p) { this.passwordPolicy = p; }
+
+    /** Single sign-on: the identity provider has already checked who the person is. */
+    public TokenPair completeSsoLogin(PlatformUser user, boolean mfaVerified, String userAgent) {
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED, "This account is not active. Contact support.");
+        }
+        audit.recordAs(user.getId(), "LOGIN_SSO", "PlatformUser", user.getId(), AuditOutcome.SUCCESS, Map.of("mfa", mfaVerified));
+        return completeLogin(user, mfaVerified, userAgent);
+    }
+
     public LoginResult login(String rawEmail, String password, String userAgent) {
         String em = normalize(rawEmail);
         String limitKey = "login:" + em;
@@ -126,6 +143,10 @@ public class AuthService {
             throw new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED, "Verify your email before signing in.");
         }
         limiter.reset(limitKey);
+        if (passwordPolicy != null && !user.isPlatformAdmin() && !passwordPolicy.passwordAllowed(user)) {
+            audit.recordAs(user.getId(), "LOGIN", "PlatformUser", user.getId(), AuditOutcome.DENIED, Map.of("reason", "SSO_REQUIRED"));
+            throw new BusinessException(ErrorCode.PERMISSION_DENIED, "Your organization signs in with single sign-on. Use \"Sign in with your organization\".");
+        }
         if (user.isMfaEnabled()) {
             audit.recordAs(user.getId(), "LOGIN_PASSWORD_STEP", "PlatformUser", user.getId(), AuditOutcome.SUCCESS, Map.of());
             return new LoginResult(null, jwt.issueMfaChallenge(user.getId()));

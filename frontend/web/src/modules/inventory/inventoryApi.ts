@@ -5,7 +5,7 @@ export interface StockBatch { batchNo?: string; expiry?: string; quantity: numbe
 export interface StockItem { id: string; name: string; kind: StockKind; unit?: string; medicationId?: string; reorderLevel: number; priceMinor?: number; batches: StockBatch[] }
 export interface StockItemView { item: StockItem; available: number; expired: number; low: boolean; nextExpiry?: string; expiringSoon: number }
 export interface StockOverview { items: StockItemView[]; lowCount: number; expiringCount: number; expiredCount: number }
-export interface StockMovement { id: string; type: 'RECEIVED' | 'DISPENSED' | 'ADJUSTED' | 'EXPIRED_REMOVED'; quantity: number; batchNo?: string; reason?: string; byName?: string; balanceAfter: number; at: string }
+export interface StockMovement { id: string; type: 'RECEIVED' | 'DISPENSED' | 'ADJUSTED' | 'EXPIRED_REMOVED' | 'TRANSFER_OUT' | 'TRANSFER_IN'; quantity: number; batchNo?: string; reason?: string; byName?: string; balanceAfter: number; at: string }
 export interface ItemInput { name: string; kind: StockKind; unit?: string; reorderLevel?: number; priceMinor?: number }
 
 const base = '/inventory/items';

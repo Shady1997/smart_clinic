@@ -32,6 +32,7 @@ services:
   backup:
     volumes: !override
       - ./infrastructure/backup/daily-backup.sh:/daily-backup.sh:ro
+      - ./infrastructure/backup/restore-test.sh:/restore-test.sh:ro
       - ${BACKUP_DIR:-./backups}/public:/backups
       - documents-data:/documents:ro
   # Mail viewer stays local to the VM (port 8025) — emails are captured, not delivered.

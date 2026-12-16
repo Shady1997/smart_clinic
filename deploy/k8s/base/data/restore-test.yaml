@@ -1,0 +1,52 @@
+# Nightly restore test, an hour after the backup: restores the newest backup into a throw-away database inside
+# the job and records the result (Admin → Integrity). A failing test also shows as a failed Job.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restore-test
+  namespace: smart-clinic-data
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata:
+          labels: { app: restore-test }
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: restore-test
+              image: mongo:7.0
+              env:
+                - { name: HOME, value: /tmp }
+                - name: ROOT_PASSWORD
+                  valueFrom: { secretKeyRef: { name: mongo, key: root-password } }
+              command:
+                - sh
+                - -c
+                - sh /scripts/restore-test.sh /backups "mongodb://root:${ROOT_PASSWORD}@mongo-0.mongo.smart-clinic-data.svc.cluster.local:27017/?authSource=admin&directConnection=true"
+              volumeMounts:
+                - { name: backups, mountPath: /backups, readOnly: true }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+              resources:
+                requests: { cpu: 100m, memory: 512Mi }
+                limits: { memory: 1536Mi }
+          volumes:
+            - name: backups
+              hostPath:
+                path: /var/backups/smart-clinic
+                type: Directory
+            - name: scripts
+              configMap: { name: restore-test-script }
+            - name: tmp
+              emptyDir: { sizeLimit: 20Gi }

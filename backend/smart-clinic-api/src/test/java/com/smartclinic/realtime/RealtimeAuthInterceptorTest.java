@@ -52,6 +52,11 @@ class RealtimeAuthInterceptorTest {
                 .isInstanceOf(MessagingException.class);
         assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, null, "/topic/clinic/c1", me), null))
                 .isInstanceOf(MessagingException.class);
+        // The channels the API copies use to talk to each other (REALTIME_BROKER=relay) are not for clients.
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, null, "/topic/simp-user-registry", me), null))
+                .isInstanceOf(MessagingException.class);
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, null, "/topic/unresolved-user-destination", me), null))
+                .isInstanceOf(MessagingException.class);
         assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, null, "/user/queue/chat", null), null))
                 .isInstanceOf(MessagingException.class);
     }

@@ -21,6 +21,8 @@ import type { Appointment, AppointmentStatus } from '@/types/api';
 import { addDays, appointmentsApi, dateIn, dayKey, timeIn, todayIn } from './appointmentsApi';
 import { BookAppointmentDialog } from './BookAppointmentDialog';
 import { WeekCalendar, weekStartFor } from './WeekCalendar';
+import { MonthCalendar, monthGridStart } from './MonthCalendar';
+import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import ViewDayOutlined from '@mui/icons-material/ViewDayOutlined';
@@ -43,8 +45,12 @@ export function AppointmentsPage() {
     return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : todayIn(zone);
   });
   const [doctorId, setDoctorId] = useState('');
-  const [view, setView] = useState<'day' | 'week'>(() => (params.get('view') === 'week' ? 'week' : (localStorage.getItem('sc.apptView') as 'day' | 'week' | null) ?? 'day'));
-  const changeView = (v: 'day' | 'week') => { setView(v); try { localStorage.setItem('sc.apptView', v); } catch { /* private mode */ } };
+  type View = 'day' | 'week' | 'month';
+  const [view, setView] = useState<View>(() => {
+    const p = params.get('view');
+    return p === 'week' || p === 'month' ? p : (localStorage.getItem('sc.apptView') as View | null) ?? 'day';
+  });
+  const changeView = (v: View) => { setView(v); try { localStorage.setItem('sc.apptView', v); } catch { /* private mode */ } };
   const [booking, setBooking] = useState(() => params.get('book') === '1');
   const [picked, setPicked] = useState<{ el: HTMLElement; a: Appointment } | null>(null);
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null);
@@ -63,12 +69,19 @@ export function AppointmentsPage() {
   const doctors = useQuery({ queryKey: ['doctors', clinic?.id], queryFn: () => appointmentsApi.doctors(clinic!.id), enabled: !!clinic });
   const { organization: org } = useWorkspace();
   const weekStart = weekStartFor(date, org?.countryCode ?? 'EG');
-  const range = view === 'week' ? [weekStart, addDays(weekStart, 6)] : [date, date];
+  const monthStart = monthGridStart(date, org?.countryCode ?? 'EG');
+  const range = view === 'week' ? [weekStart, addDays(weekStart, 6)] : view === 'month' ? [monthStart, addDays(monthStart, 41)] : [date, date];
   const agenda = useQuery({
     queryKey: ['agenda', clinic?.id, range[0], range[1], doctorId], queryFn: () => appointmentsApi.agenda(range[0], range[1], doctorId), enabled: !!clinic,
     refetchInterval: 30_000,
   });
-  const step = view === 'week' ? 7 : 1;
+  const step = view === 'week' ? 7 : view === 'month' ? 0 : 1;
+  const shift = (dir: number) => {
+    if (view !== 'month') { setDate(addDays(date, dir * step)); return; }
+    const d = new Date(`${date.slice(0, 7)}-01T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + dir);
+    setDate(d.toISOString().slice(0, 10));
+  };
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['agenda', clinic?.id] }); void qc.invalidateQueries({ queryKey: ['availability'] }); };
 
   const action = useMutation({
@@ -118,10 +131,11 @@ export function AppointmentsPage() {
         <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, v) => v && changeView(v)} aria-label={t('appointments.view')}>
           <ToggleButton value="day" aria-label={t('appointments.dayView')}><ViewDayOutlined fontSize="small" sx={{ me: 0.75 }} />{t('appointments.dayView')}</ToggleButton>
           <ToggleButton value="week" aria-label={t('appointments.weekView')}><CalendarViewWeekOutlined fontSize="small" sx={{ me: 0.75 }} />{t('appointments.weekView')}</ToggleButton>
+          <ToggleButton value="month" aria-label={t('appointments.monthView')}><CalendarMonthOutlined fontSize="small" sx={{ me: 0.75 }} />{t('appointments.monthView')}</ToggleButton>
         </ToggleButtonGroup>
-        <IconButton aria-label={t('appointments.prevDay')} onClick={() => setDate(addDays(date, -step))}><ChevronLeft sx={flip} /></IconButton>
+        <IconButton aria-label={t('appointments.prevDay')} onClick={() => shift(-1)}><ChevronLeft sx={flip} /></IconButton>
         <TextField type="date" fullWidth={false} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} sx={{ width: 180 }} />
-        <IconButton aria-label={t('appointments.nextDay')} onClick={() => setDate(addDays(date, step))}><ChevronRight sx={flip} /></IconButton>
+        <IconButton aria-label={t('appointments.nextDay')} onClick={() => shift(1)}><ChevronRight sx={flip} /></IconButton>
         <Button onClick={() => setDate(todayIn(zone))}>{t('appointments.today')}</Button>
         <TextField slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }} select fullWidth={false} label={t('appointments.doctor')} value={doctorId} onChange={(e) => setDoctorId(e.target.value)}
           sx={{ minWidth: 220 }}>
@@ -129,13 +143,19 @@ export function AppointmentsPage() {
           {(doctors.data ?? []).map((d) => <MenuItem key={d.userId} value={d.userId}>{d.displayName}</MenuItem>)}
         </TextField>
         <Typography color="text.secondary" sx={{ ml: 'auto' }}>
-          {view === 'week'
+          {view === 'month'
+            ? new Date(`${date.slice(0, 7)}-01T12:00:00Z`).toLocaleDateString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+            : view === 'week'
             ? `${dateIn(`${range[0]}T12:00:00Z`, 'UTC', i18n.language)} – ${dateIn(`${range[1]}T12:00:00Z`, 'UTC', i18n.language)}`
             : dateIn(`${date}T12:00:00Z`, 'UTC', i18n.language)}
         </Typography>
       </Box>
 
       <ErrorAlert error={agenda.error ?? action.error} onRetry={() => agenda.refetch()} />
+      {view === 'month' && (
+        <MonthCalendar month={date} appointments={rows} zone={zone} countryCode={org?.countryCode ?? 'EG'}
+          onDay={(d) => { setDate(d); changeView('day'); }} />
+      )}
       {view === 'week' && (
         <WeekCalendar weekStart={weekStart} appointments={rows} zone={zone}
           onPick={(a, el) => setPicked({ el, a })}

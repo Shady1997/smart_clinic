@@ -30,6 +30,7 @@ import { BillingPage } from '@/modules/billing/BillingPage';
 import { InvoicePage } from '@/modules/billing/InvoicePage';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
 import { AdminBlockedIpsPage } from '@/modules/admin/AdminBlockedIpsPage';
+import { AdminIntegrityPage } from '@/modules/admin/AdminIntegrityPage';
 import { LegalPage } from '@/modules/privacy/LegalPage';
 import { AdminDataRequestsPage } from '@/modules/privacy/AdminDataRequestsPage';
 import { AdminAiQualityPage, AdminDrugDataPage, AdminJobsPage, AdminOrganizationPage, AdminOrganizationsPage, AdminOverviewPage, AdminSystemPage } from '@/modules/admin/AdminPages';
@@ -54,6 +55,31 @@ import { VoiceAssistantPage } from '@/modules/voice/VoiceAssistantPage';
 import { LabPage } from '@/modules/lab/LabPage';
 import { InventoryPage } from '@/modules/inventory/InventoryPage';
 import { InsurancePage } from '@/modules/insurance/InsurancePage';
+import { ServicesPage } from '@/modules/invoicing/ServicesPage';
+import { InvoicesPage } from '@/modules/invoicing/InvoicesPage';
+import { InvoicePrintPage } from '@/modules/invoicing/InvoicePrintPage';
+import { InvoicingSettingsPage } from '@/modules/invoicing/InvoicingSettingsPage';
+import { ReceptionPage } from '@/modules/reception/ReceptionPage';
+import { TvBoardPage } from '@/modules/reception/TvBoardPage';
+import { SelfCheckInPage } from '@/modules/reception/SelfCheckInPage';
+import { IntakeFormsPage } from '@/modules/intake/IntakeFormsPage';
+import { PublicIntakePage } from '@/modules/intake/PublicIntakePage';
+import { ImportPage } from '@/modules/imports/ImportPage';
+import { TasksPage } from '@/modules/tasks/TasksPage';
+import { AutomationsPage } from '@/modules/automation/AutomationsPage';
+import { ReviewsPage } from '@/modules/surveys/ReviewsPage';
+import { PublicSurveyPage } from '@/modules/surveys/PublicSurveyPage';
+import { WebsiteSettingsPage } from '@/modules/website/WebsiteSettingsPage';
+import { VaccineSchedulePage } from '@/modules/charting/VaccineSchedulePage';
+import { AiHistoryPage } from '@/modules/ai/AiHistoryPage';
+import { IntegrationsPage } from '@/modules/platform/IntegrationsPage';
+import { SsoSettingsPage } from '@/modules/platform/SsoSettingsPage';
+import { EmergencyAccessPage } from '@/modules/platform/EmergencyAccessPage';
+import { IntelligencePage } from '@/modules/platform/IntelligencePage';
+import { KnowledgePage } from '@/modules/platform/KnowledgePage';
+import { AdminSupportPage, SupportPage } from '@/modules/platform/SupportPage';
+import { AdminFeaturesPage } from '@/modules/platform/AdminFeaturesPage';
+import { MyReferralPrintPage, ReferralPrintPage } from '@/modules/referrals/ReferralPrintPage';
 
 function RequireAuth() {
   const { status, signedOut } = useAuth();
@@ -98,6 +124,10 @@ export const router = createBrowserRouter([
   { path: '/terms', element: <LegalPage doc="terms" /> },
   { path: '/invitations/accept', element: <AcceptInvitationPage /> },
   { path: '/c/:slug', element: <ClinicPublicPage /> },
+  { path: '/tv/:token', element: <TvBoardPage /> },
+  { path: '/checkin/:token', element: <SelfCheckInPage /> },
+  { path: '/intake/:token', element: <PublicIntakePage /> },
+  { path: '/survey/:token', element: <PublicSurveyPage /> },
   {
     element: <RequireAuth />,
     children: [
@@ -113,6 +143,9 @@ export const router = createBrowserRouter([
           { path: 'drug-data', element: <AdminDrugDataPage /> },
           { path: 'system', element: <AdminSystemPage /> },
           { path: 'blocked-ips', element: <AdminBlockedIpsPage /> },
+          { path: 'integrity', element: <AdminIntegrityPage /> },
+          { path: 'support', element: <AdminSupportPage /> },
+          { path: 'features', element: <AdminFeaturesPage /> },
           { path: 'data-requests', element: <AdminDataRequestsPage /> },
         ],
       },
@@ -124,6 +157,7 @@ export const router = createBrowserRouter([
           { path: '/me/security', element: <PatientSecurity /> },
           { path: '/me/chat/:sessionId', element: <PatientChatPage /> },
           { path: '/me/prescriptions/:id', element: <PrescriptionPrintPage patient /> },
+          { path: '/me/referrals/:id', element: <MyReferralPrintPage /> },
           { path: '/me/follow-ups/:id', element: <PatientFollowUpPage /> },
           { path: '/me/notifications', element: <Box sx={{ maxWidth: 860, mx: 'auto', px: 2, py: 4 }}><NotificationsPage patient /></Box> },
         ],
@@ -131,6 +165,8 @@ export const router = createBrowserRouter([
       { path: '/payments/return', element: <PaymentReturnPage /> },
       { path: '/prescriptions/:id/print', element: <PrescriptionPrintPage /> },
       { path: '/cash/receipts/:id', element: <ReceiptPrintPage /> },
+      { path: '/invoices/:id/print', element: <InvoicePrintPage /> },
+      { path: '/referrals/:id/print', element: <ReferralPrintPage /> },
       { path: '/pay/sandbox/:paymentId', element: <SandboxCheckoutPage /> },
       {
         element: <StaffWorkspace />,
@@ -156,6 +192,25 @@ export const router = createBrowserRouter([
           { path: '/lab', element: <LabPage /> },
           { path: '/inventory', element: <InventoryPage /> },
           { path: '/insurance', element: <InsurancePage /> },
+          { path: '/invoices', element: <InvoicesPage /> },
+          { path: '/services', element: <ServicesPage /> },
+          { path: '/settings/invoicing', element: <InvoicingSettingsPage /> },
+          { path: '/reception', element: <ReceptionPage /> },
+          { path: '/settings/intake', element: <IntakeFormsPage /> },
+          { path: '/import', element: <ImportPage /> },
+          { path: '/tasks', element: <TasksPage /> },
+          { path: '/automations', element: <AutomationsPage /> },
+          { path: '/reviews', element: <ReviewsPage /> },
+          { path: '/settings/website', element: <WebsiteSettingsPage /> },
+          { path: '/settings/vaccines', element: <VaccineSchedulePage /> },
+          { path: '/ai/history', element: <AiHistoryPage /> },
+          { path: '/settings/integrations', element: <IntegrationsPage /> },
+          { path: '/settings/sso', element: <SsoSettingsPage /> },
+          { path: '/emergency-access', element: <EmergencyAccessPage /> },
+          { path: '/break-glass', element: <EmergencyAccessPage /> },
+          { path: '/intelligence', element: <IntelligencePage /> },
+          { path: '/knowledge', element: <KnowledgePage /> },
+          { path: '/support', element: <SupportPage /> },
           { path: '/security', element: <SecurityPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/payments', element: <PaymentsPage /> },

@@ -1,0 +1,10 @@
+# Operations tools in namespace smart-clinic-ops (added by k8s.sh when K8S_OPS=true in .env):
+#   GlitchTip (MIT)    crash reports from the API and the browsers — k8s.sh errors       → http://localhost:8000
+#   Uptime Kuma (MIT)  uptime checks, alerts and a public status page — k8s.sh status-page → http://localhost:3001
+# About 1 GB of memory together.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - namespace.yaml
+  - glitchtip.yaml
+  - uptime-kuma.yaml

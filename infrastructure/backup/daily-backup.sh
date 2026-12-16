@@ -13,6 +13,8 @@ run_backup() {
   if mongodump --quiet --uri "mongodb://mongo:27017/?directConnection=true" --db smart_clinic_db --archive="$OUT/db-$stamp.archive.gz" --gzip; then
     tar -C /documents -czf "$OUT/documents-$stamp.tar.gz" . 2>/dev/null || true
     echo "$(date -u) backup written: db-$stamp.archive.gz"
+    # Prove it restores (result shown in Admin → Integrity). Needs /restore-test.sh mounted (docker-compose.yml).
+    [ -f /restore-test.sh ] && sh /restore-test.sh "$OUT" "mongodb://mongo:27017/?directConnection=true" || true
   else
     echo "$(date -u) backup FAILED (database not reachable?)" >&2
     rm -f "$OUT/db-$stamp.archive.gz"

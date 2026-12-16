@@ -1,0 +1,31 @@
+# Optional: let Argo CD (Apache 2.0) keep the cluster in step with your Git repository.
+#
+# When it makes sense: on real servers, once the images are pushed to a registry (K8S_REGISTRY in .env) by your
+# build pipeline. On the WSL test machine, k8s.sh deploy is simpler — it builds and loads the images itself.
+#
+# 1. bash deploy/k8s/k8s.sh argocd                 (installs Argo CD)
+# 2. bash deploy/k8s/k8s.sh deploy                 (once: creates the secrets from .env — they are never in Git)
+# 3. Replace REPO_URL below (and the branch), then:  kubectl apply -f deploy/k8s/argocd/application.yaml
+# 4. To release: commit a new image tag in deploy/k8s/overlays/server/kustomization.yaml (images: newTag) and push.
+#
+# Private repository: add it in the Argo CD screen (Settings → Repositories) with a read-only deploy key.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: smart-clinic
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: REPO_URL                 # e.g. https://github.com/your-org/smart-clinic-saas.git
+    targetRevision: main
+    path: deploy/k8s/overlays/server
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: false                    # never delete anything automatically (databases!)
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - ServerSideApply=true

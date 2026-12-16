@@ -1,0 +1,8 @@
+# DICOM image archive and web viewers: Orthanc (GPLv3, run as a separate service) with its DICOMweb, OHIF and
+# Stone Web Viewer plugins, in smart-clinic-data. Added by k8s.sh when DICOM_ENABLED=true in .env.
+# Orthanc has no sign-in of its own here: only the API and the web pods can reach it (network policy), and nginx asks
+# the API before every viewer request (infrastructure/nginx/web.conf).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - orthanc.yaml

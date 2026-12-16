@@ -45,6 +45,11 @@ public class Appointment extends BaseDocument {
     private String slotKey;
     private String bookedBy;
     private Instant checkedInAt;
+    /** Number on the waiting-room screen, given at check-in, per clinic and day (1, 2, 3…). */
+    private Integer queueNumber;
+    /** When reception called the patient in, and to which room. */
+    private Instant calledAt;
+    private String room;
     private Instant cancelledAt;
     private String cancelledBy;
     private String cancelReason;

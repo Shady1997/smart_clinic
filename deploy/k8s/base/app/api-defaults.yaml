@@ -1,0 +1,36 @@
+# The same defaults docker-compose.yml uses when .env leaves a value empty. k8s.sh loads .env on top of these
+# (secret smart-clinic-env), and the api Deployment then sets the cluster wiring (database, files, chat relay).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-defaults
+  namespace: smart-clinic
+data:
+  SPRING_PROFILES_ACTIVE: demo
+  PLATFORM_ADMIN_EMAILS: admin@smartclinic.local
+  PLATFORM_ADMIN_REQUIRE_MFA: "true"
+  REQUIRE_EMAIL_VERIFICATION: "false"
+  MAIL_TRANSPORT: smtp
+  MAIL_FROM: Smart Clinic <no-reply@smartclinic.local>
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_AUTH: "false"
+  SMTP_STARTTLS: "false"
+  AI_DEMO_ENABLED: "true"
+  AI_INTERNAL_ENABLED: "false"
+  AI_INTERNAL_BASE_URL: http://ollama:11434
+  AI_EXTERNAL_ENABLED: "false"
+  AI_EXTERNAL_PROVIDER: anthropic
+  PAYMENT_SANDBOX_ENABLED: "true"
+  PAYMOB_ENABLED: "false"
+  STRIPE_ENABLED: "false"
+  WHATSAPP_ENABLED: "false"
+  VOICE_ENABLED: "false"
+  VOICE_STT_URL: http://whisper:9000
+  SCANNER_TYPE: clamav
+  DICOM_ENABLED: "false"
+  DICOM_ORTHANC_URL: http://orthanc:8042
+  MAX_UPLOAD_SIZE: 50MB
+  OCR_LANGUAGES: ara+eng
+  MEDICATIONS_SEED_DEMO: "true"
+  MANAGEMENT_HEALTH_MAIL_ENABLED: "false"

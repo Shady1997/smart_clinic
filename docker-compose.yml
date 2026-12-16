@@ -168,6 +168,7 @@ services:
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
     volumes:
       - ./infrastructure/backup/daily-backup.sh:/daily-backup.sh:ro
+      - ./infrastructure/backup/restore-test.sh:/restore-test.sh:ro
       - ${BACKUP_DIR:-./backups}:/backups
       - documents-data:/documents:ro
 
@@ -222,7 +223,42 @@ services:
     volumes: [ollama-models:/root/.ollama]
     restart: unless-stopped
 
+  # DICOM image archive + OHIF / Stone web viewers (Orthanc, GPLv3, separate service): COMPOSE_PROFILES=dicom and
+  # DICOM_ENABLED=true. No port is published: only the API and the web container reach it, and nginx asks the API
+  # before every viewer request.
+  orthanc:
+    image: ${ORTHANC_IMAGE:-orthancteam/orthanc:latest}
+    profiles: ["dicom"]
+    environment:
+      ORTHANC__NAME: Smart Clinic
+      ORTHANC__AUTHENTICATION_ENABLED: "false"
+      ORTHANC__REMOTE_ACCESS_ALLOWED: "true"
+      DICOM_WEB_PLUGIN_ENABLED: "true"
+      OHIF_PLUGIN_ENABLED: "true"
+      STONE_WEB_VIEWER_PLUGIN_ENABLED: "true"
+      ORTHANC__OHIF__DATA_SOURCE: dicom-web
+    volumes: [orthanc-data:/var/lib/orthanc/db]
+    mem_limit: 2g
+    restart: unless-stopped
+
+  # Keycloak for TRYING single sign-on on one machine (COMPOSE_PROFILES=sso, SSO_ALLOW_HTTP=true). Development mode
+  # with its own small database; for real use, use your organization's identity provider or a production Keycloak
+  # (documentation/integrations.md). The browser and the API must reach it by the same name, so add the line
+  # "127.0.0.1 keycloak" to your computer's hosts file, then open http://keycloak:8081 (admin / KEYCLOAK_ADMIN_PASSWORD).
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0}
+    profiles: ["sso"]
+    command: ["start-dev", "--http-port=8081", "--hostname=http://keycloak:8081"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+    ports: ["127.0.0.1:8081:8081"]
+    volumes: [keycloak-data:/opt/keycloak/data]
+    restart: unless-stopped
+
 volumes:
+  keycloak-data:
+  orthanc-data:
   whisper-models:
   ollama-models:
   mongo-data:

@@ -1,0 +1,7 @@
+# Test machine only (WSL / a PC behind a home router): keeps your free https://<name>.ngrok-free.dev address and
+# sends it into the cluster through Traefik, exactly like the Docker setup did. ngrok is a hosted service (free
+# plan); on a real server it isn't needed — overlays/server uses your own domain with a Let's Encrypt certificate.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - ngrok.yaml

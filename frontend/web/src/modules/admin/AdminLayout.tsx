@@ -5,7 +5,7 @@ import { useAuth } from '@/modules/auth/AuthContext';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { ThemeModeToggle } from '@/theme/ThemeMode';
 
-const ITEMS = ['overview', 'organizations', 'data-requests', 'ai-quality', 'jobs', 'drug-data', 'system', 'blocked-ips'] as const;
+const ITEMS = ['overview', 'organizations', 'data-requests', 'support', 'features', 'ai-quality', 'jobs', 'drug-data', 'system', 'blocked-ips', 'integrity'] as const;
 
 /** Platform administration. Separate chrome from clinic workspaces; never shows patient data. */
 export function AdminLayout() {

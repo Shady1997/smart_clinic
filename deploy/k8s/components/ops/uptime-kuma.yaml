@@ -1,0 +1,59 @@
+# Uptime Kuma: checks that Smart Clinic answers, alerts you (email, Telegram, …) and can publish a status page.
+# Open: bash deploy/k8s/k8s.sh status-page → http://localhost:3001. Suggested checks:
+#   HTTP  http://web.smart-clinic.svc.cluster.local/healthz          (web pods)
+#   HTTP  http://api-management.smart-clinic.svc.cluster.local:8081/actuator/health/readiness  (API + database)
+#   HTTP  https://<your public address>                                (what patients see)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uptime-kuma
+  namespace: smart-clinic-ops
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uptime-kuma
+  namespace: smart-clinic-ops
+  labels: { app: uptime-kuma }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: uptime-kuma }
+  template:
+    metadata:
+      labels: { app: uptime-kuma }
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: uptime-kuma
+          image: louislam/uptime-kuma:1
+          ports:
+            - { name: http, containerPort: 3001 }
+          readinessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /app/data }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: uptime-kuma }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uptime-kuma
+  namespace: smart-clinic-ops
+spec:
+  selector: { app: uptime-kuma }
+  ports:
+    - { name: http, port: 3001, targetPort: http }

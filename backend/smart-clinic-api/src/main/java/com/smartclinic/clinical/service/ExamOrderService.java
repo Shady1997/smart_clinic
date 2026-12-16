@@ -24,10 +24,13 @@ public class ExamOrderService {
     private final AuditService audit;
     private final com.smartclinic.notifications.NotificationService notifications;
     private final com.smartclinic.patients.repo.PatientClinicLinkRepository links;
+    private final com.smartclinic.clinical.labs.CriticalResultService critical;
 
     public ExamOrderService(ExamOrderRepository orders, VisitService visits, ClinicalAccess access, AuditService audit,
                             com.smartclinic.notifications.NotificationService notifications,
-                            com.smartclinic.patients.repo.PatientClinicLinkRepository links) {
+                            com.smartclinic.patients.repo.PatientClinicLinkRepository links,
+                            com.smartclinic.clinical.labs.CriticalResultService critical) {
+        this.critical = critical;
         this.notifications = notifications;
         this.links = links;
         this.orders = orders;
@@ -113,6 +116,7 @@ public class ExamOrderService {
         o.setResultedAt(Instant.now());
         o = orders.save(o);
         audit.record("EXAM_RESULTED", "ExamOrder", orderId, AuditOutcome.SUCCESS, Map.of());
+        o = critical.check(ctx, o);
         if (!ctx.userId().equals(o.getOrderedBy())) {
             // Tell the ordering doctor a result arrived. In-app only shows names; the email is generic.
             String patientName = links.findByClinicIdAndPatientId(ctx.clinicId(), o.getPatientId())

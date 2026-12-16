@@ -16,6 +16,8 @@ import { formatDate, formatDateTime } from '@/components/format';
 import { useCan } from '@/permissions/Can';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { inventoryApi, type ItemInput, type StockItemView, type StockKind } from './inventoryApi';
+import { OrdersTab, SuppliersTab, TransfersTab } from './PurchasingTabs';
+import { Tab, Tabs } from '@mui/material';
 
 type Action = 'receive' | 'dispense' | 'adjust' | 'edit' | 'history';
 
@@ -39,13 +41,21 @@ export function InventoryPage() {
   const items = useMemo(() => (d?.items ?? []).filter((v) => (filter === 'all' || (filter === 'low' && v.low) || (filter === 'expiring' && v.expiringSoon > 0) || (filter === 'expired' && v.expired > 0))
     && (!search.trim() || v.item.name.toLowerCase().includes(search.trim().toLowerCase()))), [d, filter, search]);
   const pal = theme.palette;
+  const [section, setSection] = useState<'stock' | 'orders' | 'suppliers' | 'transfers'>('stock');
 
   return (
     <>
       <Stack direction="row" sx={{ alignItems: 'center', mb: 2, gap: 1, flexWrap: 'wrap' }}>
         <Typography variant="h2" component="h1" sx={{ flex: 1 }}>{t('stock.title')}</Typography>
-        {canManage && <Button variant="contained" startIcon={<Add />} onClick={() => setAdding(true)}>{t('stock.add')}</Button>}
+        {canManage && section === 'stock' && <Button variant="contained" startIcon={<Add />} onClick={() => setAdding(true)}>{t('stock.add')}</Button>}
       </Stack>
+      <Tabs value={section} onChange={(_, v) => setSection(v)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        {(['stock', 'orders', 'suppliers', 'transfers'] as const).map((k) => <Tab key={k} value={k} label={t(`purchasing.tab.${k}`)} />)}
+      </Tabs>
+      {section === 'orders' && <OrdersTab />}
+      {section === 'suppliers' && <SuppliersTab />}
+      {section === 'transfers' && <TransfersTab />}
+      {section === 'stock' && <>
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', mb: 2 }}>
         {[
           { k: 'all', icon: <Inventory2Outlined />, color: pal.primary.main, n: d?.items.length },
@@ -122,6 +132,7 @@ export function InventoryPage() {
       {act?.kind === 'edit' && <ItemDialog v={act.v} onClose={() => setAct(null)} onDone={() => { setAct(null); refresh(); }} />}
       {act && (act.kind === 'receive' || act.kind === 'dispense' || act.kind === 'adjust') && <MoveDialog kind={act.kind} v={act.v} onClose={() => setAct(null)} onDone={() => { setAct(null); refresh(); }} />}
       {act?.kind === 'history' && <HistoryDialog v={act.v} onClose={() => setAct(null)} />}
+      </>}
     </>
   );
 }

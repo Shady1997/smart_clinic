@@ -17,6 +17,12 @@ public final class TenantContexts {
         if (a != null) a.setAttribute(ATTR, ctx, RequestAttributes.SCOPE_REQUEST);
     }
 
+    /**
+     * For the integration API only: binds the context the server built from a verified API key, so services and the
+     * audit log see the key's clinic. Never call this with anything derived from request input alone.
+     */
+    public static void bindVerified(TenantContext ctx) { set(ctx); }
+
     public static Optional<TenantContext> find() {
         RequestAttributes a = RequestContextHolder.getRequestAttributes();
         return a == null ? Optional.empty()

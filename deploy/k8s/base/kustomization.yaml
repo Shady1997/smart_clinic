@@ -1,0 +1,62 @@
+# Smart Clinic on Kubernetes — the parts every setup shares. Don't apply this folder directly: use
+#   bash deploy/k8s/k8s.sh deploy
+# which builds the images, creates the secrets from .env and applies overlays/wsl (or overlays/server).
+#
+# Namespaces:  smart-clinic       web, api, mail viewer
+#              smart-clinic-data  MongoDB, Valkey, RabbitMQ, SeaweedFS (files), ClamAV, daily backup
+#              smart-clinic-ai    Whisper / Ollama (only when turned on in .env; see components/)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: smart-clinic
+    includeSelectors: false
+
+resources:
+  - namespaces.yaml
+  - app/api-defaults.yaml
+  - app/api.yaml
+  - app/web.yaml
+  - app/mailpit.yaml
+  - app/ingress.yaml
+  - data/mongo.yaml
+  - data/valkey.yaml
+  - data/rabbitmq.yaml
+  - data/seaweedfs.yaml
+  - data/clamav.yaml
+  - data/backup.yaml
+  - data/restore-test.yaml
+  - data/network-policy.yaml
+
+configMapGenerator:
+  - name: clamd-conf
+    namespace: smart-clinic-data
+    files:
+      - data/clamd.conf
+  - name: mongo-init-script
+    namespace: smart-clinic-data
+    files:
+      - data/mongo-init.js
+  - name: restore-test-script
+    namespace: smart-clinic-data
+    files:
+      - data/restore-test.sh
+generatorOptions:
+  disableNameSuffixHash: false
+
+# Kubernetes would otherwise put "<SERVICE>_PORT=tcp://…" variables into every container (e.g. RABBITMQ_PORT into
+# RabbitMQ, API_PORT into the API), which some programs read as their own settings.
+patches:
+  - target: { kind: "(Deployment|StatefulSet|Job)" }
+    patch: |
+      - { op: add, path: /spec/template/spec/enableServiceLinks, value: false }
+  - target: { kind: CronJob }
+    patch: |
+      - { op: add, path: /spec/jobTemplate/spec/template/spec/enableServiceLinks, value: false }
+
+images:
+  - name: smart-clinic-api
+    newTag: latest
+  - name: smart-clinic-web
+    newTag: latest

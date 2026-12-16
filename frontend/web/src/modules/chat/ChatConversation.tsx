@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { VideoCallButton } from '@/modules/calls/VideoCall';
-import { Box, Chip, CircularProgress, IconButton, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Chip, CircularProgress, Collapse, IconButton, InputAdornment, Paper, Stack, Tab, Tabs, TextField, Tooltip, Typography } from '@mui/material';
+import SearchOutlined from '@mui/icons-material/SearchOutlined';
+import PermMediaOutlined from '@mui/icons-material/PermMediaOutlined';
 import SendRounded from '@mui/icons-material/SendRounded';
 import AttachFileOutlined from '@mui/icons-material/AttachFileOutlined';
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
@@ -27,6 +29,9 @@ export function ChatConversation({ sessionId, as, header }: Props) {
     queryKey: key, queryFn: () => (doctor ? chatApi.doctorSession(sessionId) : chatApi.mySession(sessionId)), refetchInterval: 30_000,
   });
   const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [mediaTab, setMediaTab] = useState<'none' | 'IMAGE' | 'PDF'>('none');
   const fileInput = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const view = q.data;
@@ -63,8 +68,37 @@ export function ChatConversation({ sessionId, as, header }: Props) {
         </Box>
       )}
       <Box sx={{ px: 2, pt: 1.5 }}><EmergencyBanner number={s.emergencyNumber} /></Box>
+      <Stack direction="row" sx={{ px: 2, pt: 1, gap: 1, alignItems: 'center' }}>
+        <Tooltip title={t('chat.searchMessages')}>
+          <IconButton size="small" aria-label={t('chat.searchMessages')} onClick={() => { setSearching(!searching); setSearch(''); }}><SearchOutlined fontSize="small" /></IconButton>
+        </Tooltip>
+        <Tooltip title={t('chat.shared')}>
+          <IconButton size="small" aria-label={t('chat.shared')} onClick={() => setMediaTab(mediaTab === 'none' ? 'IMAGE' : 'none')}><PermMediaOutlined fontSize="small" /></IconButton>
+        </Tooltip>
+        {searching && (
+          <TextField size="small" autoFocus placeholder={t('chat.searchMessages')} value={search} onChange={(e) => setSearch(e.target.value)} sx={{ flex: 1 }}
+            slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchOutlined fontSize="small" /></InputAdornment> } }} />
+        )}
+      </Stack>
+      <Collapse in={mediaTab !== 'none'} unmountOnExit>
+        <Box sx={{ px: 2, pb: 1 }}>
+          <Tabs value={mediaTab === 'none' ? 'IMAGE' : mediaTab} onChange={(_, v) => setMediaTab(v)} sx={{ minHeight: 36 }}>
+            <Tab value="IMAGE" label={t('chat.images', { count: Object.values(view.attachments).filter((a) => a.mediaKind === 'IMAGE').length })} sx={{ minHeight: 36 }} />
+            <Tab value="PDF" label={t('chat.files', { count: Object.values(view.attachments).filter((a) => a.mediaKind !== 'IMAGE').length })} sx={{ minHeight: 36 }} />
+          </Tabs>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', maxHeight: 220, overflowY: 'auto', pt: 1 }}>
+            {Object.values(view.attachments).filter((a) => (mediaTab === 'IMAGE' ? a.mediaKind === 'IMAGE' : a.mediaKind !== 'IMAGE')).map((a) => <Attachment key={a.id} a={a} />)}
+            {Object.values(view.attachments).filter((a) => (mediaTab === 'IMAGE' ? a.mediaKind === 'IMAGE' : a.mediaKind !== 'IMAGE')).length === 0 && (
+              <Typography variant="body2" color="text.secondary">{t('chat.noShared')}</Typography>
+            )}
+          </Box>
+        </Box>
+      </Collapse>
       <Box sx={{ flex: 1, overflowY: 'auto', px: 2, py: 2, display: 'flex', flexDirection: 'column', gap: 1 }} aria-live="polite">
-        {view.messages.map((m) => m.sender === 'SYSTEM' ? (
+        {searching && search.trim() && view.messages.filter((m) => m.text?.toLowerCase().includes(search.trim().toLowerCase())).length === 0 && (
+          <Typography color="text.secondary" sx={{ textAlign: 'center' }}>{t('chat.noMatches')}</Typography>
+        )}
+        {view.messages.filter((m) => !searching || !search.trim() || (m.text ?? '').toLowerCase().includes(search.trim().toLowerCase())).map((m) => m.sender === 'SYSTEM' ? (
           <Typography key={m.id} variant="body2" color="text.secondary" sx={{ textAlign: 'center', my: 0.5 }}>
             {m.systemKey === 'VIDEO_CALL'
               ? t('chat.system.VIDEO_CALL', { duration: `${Math.floor(Number(m.text ?? 0) / 60)}:${String(Number(m.text ?? 0) % 60).padStart(2, '0')}` })

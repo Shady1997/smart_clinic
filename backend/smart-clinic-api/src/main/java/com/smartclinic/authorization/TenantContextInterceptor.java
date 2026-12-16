@@ -36,6 +36,10 @@ public class TenantContextInterceptor implements HandlerInterceptor {
     private final ClinicMembershipRepository clinicMembers;
     private final PermissionResolver resolver;
     private final AuditService audit;
+    private org.springframework.beans.factory.ObjectProvider<com.smartclinic.breakglass.BreakGlassService> breakGlass;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setBreakGlass(org.springframework.beans.factory.ObjectProvider<com.smartclinic.breakglass.BreakGlassService> p) { this.breakGlass = p; }
 
     public TenantContextInterceptor(OrganizationRepository orgs, ClinicRepository clinics,
                                     OrganizationMembershipRepository orgMembers,
@@ -74,6 +78,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
         if (user.isEmpty()) return true; // Spring Security already rejected protected routes.
 
         TenantContext ctx = resolve(user.get(), orgId, clinicId);
+        ctx = withEmergencyAccess(req, ctx, required);
         TenantContexts.set(ctx);
 
         if (needsClinic && !ctx.hasClinic()) {
@@ -87,6 +92,29 @@ public class TenantContextInterceptor implements HandlerInterceptor {
             }
         }
         return true;
+    }
+
+    /**
+     * Break-glass: a person with an open emergency access to this patient gets read-only clinical permissions for
+     * requests about that patient only (the patient's id is in the address). Every such request is audited.
+     */
+    @SuppressWarnings("unchecked")
+    private TenantContext withEmergencyAccess(HttpServletRequest req, TenantContext ctx, Set<Permission> required) {
+        if (!ctx.hasClinic() || breakGlass == null || ctx.permissions().containsAll(required)) return ctx;
+        var vars = (Map<String, String>) req.getAttribute(org.springframework.web.servlet.HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+        if (vars == null) return ctx;
+        String patientId = vars.get("patientId");
+        if (patientId == null && req.getRequestURI().startsWith("/api/v1/patients/")) patientId = vars.get("id");
+        if (patientId == null) return ctx;
+        var service = breakGlass.getIfAvailable();
+        if (service == null || !service.active(ctx.userId(), ctx.clinicId(), patientId)) return ctx;
+        Set<Permission> perms = EnumSet.noneOf(Permission.class);
+        perms.addAll(ctx.permissions());
+        perms.addAll(com.smartclinic.breakglass.BreakGlassService.GRANTED);
+        audit.recordScoped(ctx.userId(), ctx.organizationId(), ctx.clinicId(), "BREAK_GLASS_ACCESS", "Patient", patientId, AuditOutcome.SUCCESS,
+                Map.of("path", req.getRequestURI()));
+        return new TenantContext(ctx.userId(), ctx.organizationId(), ctx.clinicId(), ctx.countryCode(), Collections.unmodifiableSet(perms),
+                ctx.organizationRoles(), ctx.clinicRoles());
     }
 
     private TenantContext resolve(AuthUser user, String orgId, String clinicId) {

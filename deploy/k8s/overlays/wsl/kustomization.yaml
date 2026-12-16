@@ -1,0 +1,6 @@
+# One machine for testing (your WSL Ubuntu VM): 1 database member, 2 API copies (to prove they work together),
+# small memory limits. Public address through ngrok (component added by k8s.sh), or http://localhost.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base

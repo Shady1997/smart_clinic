@@ -52,6 +52,13 @@ public class ExamOrder extends BaseDocument {
     private String resultedBy;
     private String resultedByName;
     private Instant resultedAt;
+    /** A value crossed the clinic's critical limits: the ordering doctor must confirm they have acted on it. */
+    private Boolean critical;
+    private java.util.List<String> criticalValues = new java.util.ArrayList<>();
+    private Instant criticalAcknowledgedAt;
+    private String criticalAcknowledgedBy;
+    private String criticalAcknowledgedByName;
+    private String criticalAction;
     private String cancelReason;
     private Instant cancelledAt;
 

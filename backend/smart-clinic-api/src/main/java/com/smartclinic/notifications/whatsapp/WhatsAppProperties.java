@@ -9,7 +9,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "app.whatsapp")
 public record WhatsAppProperties(boolean enabled, String provider, String phoneNumberId, String accessToken, String apiVersion,
-                                 String confirmationTemplate, String reminderTemplate, String languageAr, String languageEn) {
+                                 String confirmationTemplate, String reminderTemplate, String languageAr, String languageEn,
+                                 String messageTemplate, String checkinTemplate, String webhookVerifyToken, String appSecret) {
+    /** Template for clinic messages (automations): {{1}} clinic, {{2}} the clinic's text. */
+    public String messageTemplate() { return blankTo(messageTemplate, "clinic_message"); }
+    /** Follow-up check-in with three quick-reply buttons (Better / Same / Worse): {{1}} patient first name, {{2}} doctor. */
+    public String checkinTemplate() { return blankTo(checkinTemplate, "followup_checkin"); }
     public boolean cloud() { return !"log".equalsIgnoreCase(provider); }
     public String version() { return apiVersion == null || apiVersion.isBlank() ? "v21.0" : apiVersion; }
     public String language(String lang) {

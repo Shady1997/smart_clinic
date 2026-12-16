@@ -57,13 +57,13 @@
 
 ## Epic 17 – Production readiness
 ✅ Production safety check · ✅ Per-IP rate limiting · ✅ Security headers (HSTS, permissions policy) · ✅ Least-privilege MongoDB role (append-only audit and consents) · ✅ Prometheus metrics, alert rules, Grafana provisioning · ✅ JSON logging · ✅ Encrypted backup/restore scripts and drill procedure · ✅ k6 load test · ✅ CI security scans (Trivy, npm audit) · ✅ Caddy TLS production overlay · ✅ Personal data export and account deletion requests · ✅ Draft privacy policy, terms, consent wording (AR/EN) · ✅ Deployment guide, operations runbook, security overview
-⬜ External penetration test · ⬜ Legal review of texts · ⬜ Field-encryption key rotation job · ⬜ Kubernetes manifests / Helm chart · ⬜ SMS/WhatsApp channel
+⬜ External penetration test · ⬜ Legal review of texts · ⬜ Field-encryption key rotation job · ✅ Kubernetes (K3s + Kustomize, deploy/k8s — Phase 1) · ⬜ SMS/WhatsApp channel
 
 ## Platform
 ✅ Background jobs: transactional outbox + durable MongoDB queue with retries and dead-lettering (RabbitMQ transport optional later, see ADR-018)
 
 ## Next, in order (blueprint section 18)
-All epics in the blueprint have a first implementation. Before launch, work through the go-live checklist in documentation/deployment.md (legal review, licensed drug data, clinical validation, penetration test, provider sandboxes). Candidate next items: SMS/WhatsApp delivery, Fawry, e-invoicing (ETA/ZATCA), DICOM viewer, waiting list, Kubernetes deployment.
+All epics in the blueprint have a first implementation. Before launch, work through the go-live checklist in documentation/deployment.md (legal review, licensed drug data, clinical validation, penetration test, provider sandboxes). Candidate next items: SMS/WhatsApp delivery, Fawry, e-invoicing (ETA/ZATCA), DICOM viewer, waiting list. Kubernetes: Phase 1 done (deploy/k8s/README.md).
 3. RabbitMQ transport for jobs when workers are split out + RabbitMQ consumers (SC-005, Epic 14 foundation).
 4. SC-049 patient edit UI, SC-043 Saudi/UAE ID parsers.
 5. Epic 08 Specialty templates, then Epic 09 AI only after the above are proven.

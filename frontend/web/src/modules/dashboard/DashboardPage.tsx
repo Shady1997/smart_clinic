@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/modules/auth/AuthContext';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
 import { useCan } from '@/permissions/Can';
-import { BarChart, Donut } from '@/components/charts';
+import { Sparkline, downloadCsv, BarChart, Donut } from '@/components/charts';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { addDays, appointmentsApi, timeIn, todayIn } from '@/modules/appointments/appointmentsApi';
 import { cashApi } from '@/modules/cashdesk/cashApi';
@@ -66,6 +66,15 @@ export function DashboardPage() {
   const yesterdayRow = r?.days.find((d) => d.date === addDays(today, -1));
   const monthNewPatients = (r?.days ?? []).filter((d) => d.date >= monthStart).reduce((s, d) => s + d.newPatients, 0);
   const escalations = (followUps.data ?? []).reduce((s, p) => s + p.openEscalations, 0);
+  const last7 = (r?.days ?? []).slice(-7);
+  const exportCsv = () => downloadCsv(`smart-clinic-${today}.csv`,
+    [t('dashboard.csv.date'), t('dashboard.csv.appointments'), t('dashboard.csv.completed'), t('dashboard.csv.visits'), t('dashboard.csv.newPatients'), t('dashboard.csv.income')],
+    (r?.days ?? []).map((d) => [d.date, d.appointments, d.completed, d.visits, d.newPatients, (income(d) / 100).toFixed(2)]));
+  // Doctors with a patient now or within the hour (from today's agenda).
+  const onDuty = Array.from(new Map(appts.filter((a) => {
+    const s = new Date(a.startAt).getTime(), e = new Date(a.endAt).getTime();
+    return a.status !== 'NO_SHOW' && e > now - 15 * 60000 && s < now + 60 * 60000;
+  }).map((a) => [a.doctorId, a.doctorName ?? ''])).values());
   const pal = theme.palette;
   const statusColors: Record<string, string> = { BOOKED: pal.primary.main, CHECKED_IN: pal.warning.main, COMPLETED: pal.success.main, NO_SHOW: pal.error.main };
 
@@ -82,15 +91,23 @@ export function DashboardPage() {
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
           {canAppointments && <Button variant="contained" startIcon={<Add />} component={RouterLink} to="/appointments?book=1">{t('dashboard.newAppointment')}</Button>}
           {canCreatePatient && <Button variant="outlined" startIcon={<PersonAddAltOutlined />} component={RouterLink} to="/patients?new=1">{t('dashboard.registerPatient')}</Button>}
+          {canReports && <Button variant="text" disabled={!r} onClick={exportCsv}>{t('dashboard.exportCsv')}</Button>}
         </Stack>
       </Stack>
 
       <ErrorAlert error={agenda.error ?? report.error} />
+      {canAppointments && onDuty.length > 0 && (
+        <Stack direction="row" sx={{ gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Typography variant="body2" color="text.secondary">{t('dashboard.onDuty')}:</Typography>
+          {onDuty.map((n) => <Chip key={n} size="small" color="success" variant="outlined" label={n} />)}
+        </Stack>
+      )}
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
         {canAppointments && (
           <Kpi icon={<EventAvailableOutlined />} color={pal.primary.main} label={t('dashboard.kpiAppointments')} loading={agenda.isPending}
-            value={String(appts.length)} sub={t('dashboard.kpiAppointmentsSub', { done: count('COMPLETED'), left: count('BOOKED') + count('CHECKED_IN') })} to="/appointments" />
+            value={String(appts.length)} sub={t('dashboard.kpiAppointmentsSub', { done: count('COMPLETED'), left: count('BOOKED') + count('CHECKED_IN') })} to="/appointments"
+            trend={canReports && last7.length > 1 ? last7.map((d) => d.appointments) : undefined} />
         )}
         {canAppointments && (
           <Kpi icon={<HourglassTopOutlined />} color={pal.warning.main} label={t('dashboard.kpiWaiting')} loading={agenda.isPending}
@@ -98,11 +115,13 @@ export function DashboardPage() {
         )}
         {canReports && (
           <Kpi icon={<PaymentsOutlined />} color={pal.success.main} label={t('dashboard.kpiIncome')} loading={report.isPending}
-            value={new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { style: 'currency', currency, maximumFractionDigits: 0 }).format(income(todayRow) / 100)} sub={trend(income(todayRow), income(yesterdayRow), t as never)} to="/reports" />
+            value={new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { style: 'currency', currency, maximumFractionDigits: 0 }).format(income(todayRow) / 100)} sub={trend(income(todayRow), income(yesterdayRow), t as never)} to="/reports"
+            trend={last7.length > 1 ? last7.map((d) => income(d)) : undefined} />
         )}
         {canReports && (
           <Kpi icon={<PersonAddAltOutlined />} color={pal.info.main} label={t('dashboard.kpiNewPatients')} loading={report.isPending}
-            value={String(monthNewPatients)} sub={t('dashboard.kpiNewPatientsSub')} to="/patients" />
+            value={String(monthNewPatients)} sub={t('dashboard.kpiNewPatientsSub')} to="/patients"
+            trend={last7.length > 1 ? last7.map((d) => d.newPatients) : undefined} />
         )}
         {canFollowUps && escalations > 0 && (
           <Kpi icon={<WarningAmberOutlined />} color={pal.error.main} label={t('dashboard.kpiEscalations')} value={String(escalations)}
@@ -195,10 +214,11 @@ function trend(today: number, yesterday: number, t: (k: string, o?: Record<strin
   return t(pct >= 0 ? 'dashboard.trendUp' : 'dashboard.trendDown', { percent: Math.abs(pct) });
 }
 
-function Kpi({ icon, color, label, value, sub, to, loading }: { icon: JSX.Element; color: string; label: string; value: string; sub?: string; to?: string; loading?: boolean }) {
+function Kpi({ icon, color, label, value, sub, to, loading, trend: spark }: { icon: JSX.Element; color: string; label: string; value: string; sub?: string; to?: string; loading?: boolean; trend?: number[] }) {
   const body = (
     <CardContent sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
       <Box sx={{ width: 52, height: 52, borderRadius: 3, display: 'grid', placeItems: 'center', bgcolor: alpha(color, 0.14), color, flexShrink: 0, '& svg': { fontSize: 28 } }}>{icon}</Box>
+      {spark && <Box sx={{ order: 3, ms: 'auto', alignSelf: 'flex-end' }}><Sparkline values={spark} color={color} /></Box>}
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" color="text.secondary" noWrap>{label}</Typography>
         {loading ? <Skeleton width={80} height={40} /> : <Typography sx={{ fontSize: { xs: 26, xl: 28 }, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap' }}>{value}</Typography>}

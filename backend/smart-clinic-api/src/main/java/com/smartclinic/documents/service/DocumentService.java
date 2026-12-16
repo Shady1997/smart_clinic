@@ -67,6 +67,14 @@ public class DocumentService {
         this.audit = audit;
     }
 
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
+
+    /** Published after a document is saved (e.g. so a DICOM file can be sent to the image archive). */
+    public record Uploaded(MedicalDocument document) {}
+
     public MedicalDocument upload(TenantContext ctx, String patientId, MultipartFile file, UploadInput in) {
         access.requirePatient(ctx, patientId);
         if (file == null || file.isEmpty()) throw new BusinessException(ErrorCode.FILE_EMPTY, "Choose a file to upload.");
@@ -157,6 +165,7 @@ public class DocumentService {
         }
         audit.record("DOCUMENT_UPLOADED", "MedicalDocument", id, AuditOutcome.SUCCESS,
                 Map.of("patientId", patientId, "kind", type.kind().name(), "sizeBytes", file.getSize()));
+        if (events != null) events.publishEvent(new Uploaded(d));
         return d;
     }
 

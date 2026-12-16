@@ -29,8 +29,20 @@ import { appointmentsApi, dateIn, timeIn } from '@/modules/appointments/appointm
 import { Can } from '@/permissions/Can';
 import { Chip, Stack } from '@mui/material';
 import { useState } from 'react';
+import { PatientTagsBar } from './PatientTagsBar';
+import { MergePatientDialog } from './MergePatientDialog';
+import { PatientBillingTab } from '@/modules/invoicing/PatientBillingTab';
+import { GuardiansCard } from '@/modules/family/GuardiansCard';
+import { IntakeCard } from '@/modules/intake/IntakeCard';
+import { PatientHeaderCard } from '@/modules/clinical/PatientHeaderCard';
+import { DiagnosisTimeline } from '@/modules/clinical/DiagnosisTimeline';
+import { PatientChartsTab } from '@/modules/charting/PatientChartsTab';
+import { LabTrendsPanel } from '@/modules/lab/LabTrendsPanel';
+import { ReferralsPanel } from '@/modules/referrals/ReferralsPanel';
+import { useEmergencyAccess } from '@/modules/platform/EmergencyAccessPage';
+import { Alert } from '@mui/material';
 
-const TABS = ['overview', 'p360', 'timeline', 'visits', 'history', 'prescriptions', 'orders', 'documents'] as const;
+const TABS = ['overview', 'p360', 'timeline', 'visits', 'history', 'charts', 'prescriptions', 'orders', 'labs', 'referrals', 'documents', 'billing'] as const;
 type TabKey = typeof TABS[number];
 
 /** Renders a dash when the value is missing; ltr values (phones, emails, IDs) are isolated with <bdi>. */
@@ -58,9 +70,13 @@ export function PatientDetailPage() {
     enabled: !!clinic && canAppointments,
   });
   const [params, setParams] = useSearchParams();
-  const canClinical = useCan('MEDICAL_HISTORY_VIEW');
-  const canDocs = useCan('DOCUMENT_VIEW');
-  const allowed = TABS.filter((k) => k === 'overview' || (k === 'documents' ? canDocs : canClinical));
+  const emergency = useEmergencyAccess(id);
+  const canClinical = useCan('MEDICAL_HISTORY_VIEW') || emergency;
+  const canDocs = useCan('DOCUMENT_VIEW') || emergency;
+  const canCash = useCan('CASH_VIEW');
+  const canMerge = useCan('PATIENT_UPDATE');
+  const [merging, setMerging] = useState(false);
+  const allowed = TABS.filter((k) => k === 'overview' || (k === 'documents' ? canDocs : k === 'billing' ? canCash : canClinical));
   const requested = params.get('tab') as TabKey | null;
   const tab: TabKey = requested && allowed.includes(requested) ? requested : 'overview';
   const ordersQ = useQuery({
@@ -84,11 +100,16 @@ export function PatientDetailPage() {
         <Typography color="text.secondary">
           <bdi>{p.medicalRecordNumber}</bdi> · {t(`patients.genderValue.${p.gender}`)} · {formatDate(p.dateOfBirth, i18n.language)}
         </Typography>
+        <PatientTagsBar patient={p} />
         <AllergyBanner patientId={p.id} clinicId={clinic?.id} />
+        <PatientHeaderCard patientId={p.id} clinicId={clinic?.id} />
         <Can perform="APPOINTMENT_CREATE">
           <Button size="small" variant="outlined" sx={{ mt: 1.5 }} onClick={() => setBooking(true)}>{t('appointments.book')}</Button>
         </Can>
+        {canMerge && <Button size="small" sx={{ mt: 1.5, ms: 1 }} onClick={() => setMerging(true)}>{t('merge.button')}</Button>}
       </Box>
+      {emergency && <Alert severity="warning" sx={{ mb: 2 }}>{t('breakGlass.banner')}</Alert>}
+      {merging && <MergePatientDialog keep={{ id: p.id, name: d.fullName }} onClose={() => setMerging(false)} onMerged={() => { setMerging(false); void q.refetch(); }} />}
       {booking && <BookAppointmentDialog patient={{ id: p.id, name: d.fullName }} onClose={() => setBooking(false)}
         onBooked={() => { setBooking(false); void apptQ.refetch(); }} />}
 
@@ -98,7 +119,10 @@ export function PatientDetailPage() {
           {allowed.map((k) => <Tab key={k} value={k} label={t(`patientTabs.${k}`)} />)}
         </Tabs>
       )}
-      {tab === 'p360' && <Patient360Panel patientId={p.id} clinicId={clinic?.id} />}
+      {tab === 'p360' && <Stack spacing={2}><DiagnosisTimeline patientId={p.id} clinicId={clinic?.id} /><Patient360Panel patientId={p.id} clinicId={clinic?.id} /></Stack>}
+      {tab === 'charts' && <PatientChartsTab patientId={p.id} clinicId={clinic?.id} />}
+      {tab === 'labs' && <LabTrendsPanel patientId={p.id} clinicId={clinic?.id} />}
+      {tab === 'referrals' && <ReferralsPanel patientId={p.id} clinicId={clinic?.id} />}
       {tab === 'timeline' && <TimelinePanel patientId={p.id} clinicId={clinic?.id} />}
       {tab === 'visits' && <VisitsPanel patientId={p.id} clinicId={clinic?.id} />}
       {tab === 'history' && <HistoryPanel patientId={p.id} clinicId={clinic?.id} />}
@@ -108,6 +132,7 @@ export function PatientDetailPage() {
       )}
       {tab === 'prescriptions' && <PatientPrescriptionsTab patientId={p.id} clinicId={clinic?.id} />}
       {tab === 'documents' && <DocumentsPanel patientId={p.id} clinicId={clinic?.id} />}
+      {tab === 'billing' && <PatientBillingTab patientId={p.id} patientName={d.fullName} clinicId={clinic?.id} currency={clinic?.currency ?? 'EGP'} />}
       {tab === 'overview' && (<>
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
@@ -140,6 +165,10 @@ export function PatientDetailPage() {
       </Box>
       <Box sx={{ mt: 2 }}><PatientPointsCard patientId={p.id} /></Box>
       <Box sx={{ mt: 2 }}><PatientInsuranceCard patientId={p.id} /></Box>
+      <Box sx={{ mt: 2, display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
+        <IntakeCard patientId={p.id} phone={d.phone} />
+        <GuardiansCard patientId={p.id} />
+      </Box>
       {(apptQ.data ?? []).some((a) => (a.status === 'BOOKED' || a.status === 'CHECKED_IN') && new Date(a.endAt) > new Date()) && (
         <Card sx={{ mt: 2 }}>
           <CardContent>

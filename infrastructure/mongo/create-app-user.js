@@ -7,15 +7,25 @@ const dbName = process.env.APP_DB_NAME || "smartclinic";
 const password = process.env.APP_DB_PASSWORD;
 if (!password) throw new Error("Set APP_DB_PASSWORD");
 
-const appendOnly = ["audit_logs", "patient_consents"];
+// audit_chain: the tamper-evident hash chain over the audit log (insert-only, like the log itself).
+const appendOnly = ["audit_logs", "patient_consents", "audit_chain"];
 const readWrite = [
-  "ai_suggestions", "ai_usage", "appointments", "background_jobs", "chat_attachments", "chat_blocks", "chat_messages",
-  "chat_sessions", "chat_settings", "clinic_memberships", "clinics", "data_requests", "doctor_schedules", "document_extractions",
-  "exam_orders", "followup_escalations", "followup_messages", "followup_plans", "history_entries", "invitations", "invoices",
-  "medical_documents", "medical_visits", "medication_catalog", "medication_datasets", "medication_interactions",
-  "notification_preferences", "notifications", "one_time_tokens", "organization_memberships", "organizations",
-  "patient_clinic_links", "patient_share_codes", "patients", "payment_transactions", "payment_webhooks", "platform_users",
-  "prescriptions", "refresh_tokens", "roles", "sequences", "specialty_templates", "subscriptions", "visit_amendments"];
+  "ai_scribe_records", "ai_suggestions", "ai_usage", "api_keys", "appointments", "automation_rules", "automation_runs",
+  "background_jobs", "billing_settings", "body_marks", "break_glass_grants", "cash_day_closes", "cash_entries",
+  "chat_attachments", "chat_blocks", "chat_messages", "chat_sessions", "chat_settings", "clinic_displays",
+  "clinic_memberships", "clinic_profiles", "clinic_services", "clinic_websites", "clinics", "data_requests",
+  "dental_charts", "doctor_profiles", "doctor_schedules", "document_extractions", "exam_orders", "feature_flags",
+  "followup_escalations", "followup_messages", "followup_plans", "growth_measurements", "guardian_links",
+  "history_entries", "insurance_claims", "insurance_companies", "insurance_coverages", "intake_requests",
+  "intake_templates", "invitations", "invoices", "knowledge_articles", "lab_critical_limits", "loyalty_programs",
+  "loyalty_transactions", "medical_documents", "medical_visits", "medication_catalog", "medication_datasets",
+  "medication_interactions", "notification_preferences", "notifications", "one_time_tokens", "ops_checks",
+  "organization_memberships", "organizations", "patient_clinic_links", "patient_invoices", "patient_share_codes",
+  "patients", "payment_transactions", "payment_webhooks", "platform_users", "prescription_sets", "prescriptions",
+  "profile_images", "purchase_orders", "referral_letters", "refresh_tokens", "roles", "scheduler_locks", "sequences",
+  "specialty_templates", "sso_configs", "sso_states", "staff_tasks", "stock_items", "stock_movements",
+  "stock_transfers", "subscriptions", "suppliers", "support_tickets", "survey_responses", "vaccinations",
+  "vaccine_schedules", "visit_amendments", "webhook_deliveries", "webhook_endpoints"];
 
 const crud = ["find", "insert", "update", "remove", "createIndex", "listIndexes", "collStats"];
 const privileges = [

@@ -72,6 +72,11 @@ public abstract class IntegrationTestBase {
         r.add("spring.data.mongodb.uri", IntegrationTestBase::mongoUri);
         r.add("spring.data.redis.host", REDIS::getHost);
         r.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        // Background schedules that tests drive themselves (no timing surprises in the middle of a test).
+        r.add("app.audit.seal-initial-delay", () -> "PT24H");
+        r.add("app.audit.catch-up-cron", () -> "-");
+        r.add("app.audit.verify-cron", () -> "-");
+        r.add("app.automation.scan-cron", () -> "-");
     }
 
     @Autowired protected MockMvc mvc;

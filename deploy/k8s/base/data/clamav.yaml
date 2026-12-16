@@ -1,0 +1,68 @@
+# ClamAV (GPL 2.0) virus scanner for uploads. Needs about 2 GB of memory; the first start downloads the virus
+# signatures and takes several minutes — until then uploads are refused ("scanner unavailable"), nothing else is
+# affected. To leave it out (testing only): K8S_CLAMAV=false in .env, which also sets SCANNER_TYPE=none.
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+  namespace: smart-clinic-data
+spec:
+  selector: { app: clamav }
+  ports:
+    - { name: clamd, port: 3310 }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: clamav-db
+  namespace: smart-clinic-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+  namespace: smart-clinic-data
+  labels: { app: clamav }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: clamav }
+  template:
+    metadata:
+      labels: { app: clamav }
+    spec:
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: clamav
+          image: clamav/clamav:1.4
+          ports:
+            - { name: clamd, containerPort: 3310 }
+          startupProbe:
+            exec: { command: ["clamdscan", "--ping", "1"] }
+            periodSeconds: 20
+            failureThreshold: 45        # up to 15 minutes for the first signature download
+          readinessProbe:
+            exec: { command: ["clamdscan", "--ping", "1"] }
+            periodSeconds: 30
+            timeoutSeconds: 10
+          livenessProbe:
+            exec: { command: ["clamdscan", "--ping", "3"] }
+            periodSeconds: 60
+            timeoutSeconds: 20
+            failureThreshold: 5
+          resources:
+            requests: { cpu: 100m, memory: 1536Mi }
+            limits: { memory: 3Gi }
+          volumeMounts:
+            - { name: db, mountPath: /var/lib/clamav }
+            - { name: conf, mountPath: /etc/clamav/clamd.conf, subPath: clamd.conf }
+      volumes:
+        - name: db
+          persistentVolumeClaim: { claimName: clamav-db }
+        - name: conf
+          configMap: { name: clamd-conf }

@@ -46,9 +46,9 @@ public class PatientService {
                                Boolean whatsappOptIn) {}
     public record PatientView(String id, String medicalRecordNumber, Demographics demographics, LocalDate dateOfBirth,
                               Gender gender, String nationalIdMasked, RegistrationSource linkSource, Instant linkedAt,
-                              Long version) {}
+                              Long version, List<String> tags) {}
     public record PatientSummary(String id, String medicalRecordNumber, String fullName, String phone,
-                                 LocalDate dateOfBirth) {}
+                                 LocalDate dateOfBirth, List<String> tags) {}
     public record DuplicateCandidate(String id, String medicalRecordNumber, String fullName, LocalDate dateOfBirth) {}
     public record LookupResult(boolean linkedInThisClinic, String patientId) {}
 
@@ -151,7 +151,12 @@ public class PatientService {
     }
 
     public PageResult<PatientSummary> search(TenantContext ctx, String query, int page, int size) {
+        return search(ctx, query, null, page, size);
+    }
+
+    public PageResult<PatientSummary> search(TenantContext ctx, String query, String tag, int page, int size) {
         Criteria c = Criteria.where("clinicId").is(ctx.clinicId()).and("status").is(ACTIVE);
+        if (tag != null && !tag.isBlank()) c = c.and("tags").is(tag.strip());
         if (query != null && !query.isBlank()) {
             String q = Digits.toAscii(query.trim());
             if (q.matches("^\\+?[0-9 ]{6,}$")) {
@@ -167,9 +172,38 @@ public class PatientService {
         var pageQuery = new Query(c).with(Sort.by("searchName")).skip((long) page * size).limit(size);
         var items = mongo.find(pageQuery, PatientClinicLink.class).stream()
                 .map(l -> new PatientSummary(l.getPatientId(), l.getMedicalRecordNumber(),
-                        l.getDemographics().getFullName(), l.getDemographics().getPhone(), l.getDateOfBirth()))
+                        l.getDemographics().getFullName(), l.getDemographics().getPhone(), l.getDateOfBirth(),
+                        l.getTags() == null ? List.of() : l.getTags()))
                 .toList();
         return new PageResult<>(items, page, size, total);
+    }
+
+    /** Sets the record's labels (at most 10, each up to 30 characters). */
+    public PatientView setTags(TenantContext ctx, String patientId, List<String> tags) {
+        var link = requireLink(ctx, patientId);
+        var clean = new java.util.LinkedHashSet<String>();
+        for (String t : tags == null ? List.<String>of() : tags) {
+            if (t == null || t.isBlank()) continue;
+            String v = t.strip().replaceAll("\\s+", " ");
+            if (v.length() > 30) throw new BusinessException(ErrorCode.VALIDATION_FAILED, "A label can have up to 30 characters.");
+            clean.add(v);
+        }
+        if (clean.size() > 10) throw new BusinessException(ErrorCode.VALIDATION_FAILED, "A patient can have up to 10 labels.");
+        link.setTags(new java.util.ArrayList<>(clean));
+        link = links.save(link);
+        audit.record("PATIENT_TAGS_SET", "Patient", patientId, AuditOutcome.SUCCESS, Map.of("count", clean.size()));
+        return view(patients.findById(patientId).orElseThrow(PatientService::notFound), link);
+    }
+
+    /** Labels used in this clinic, most used first (for suggestions and the filter). */
+    public List<String> clinicTags(TenantContext ctx) {
+        var agg = org.springframework.data.mongodb.core.aggregation.Aggregation.newAggregation(
+                org.springframework.data.mongodb.core.aggregation.Aggregation.match(Criteria.where("clinicId").is(ctx.clinicId()).and("status").is(ACTIVE)),
+                org.springframework.data.mongodb.core.aggregation.Aggregation.unwind("tags"),
+                org.springframework.data.mongodb.core.aggregation.Aggregation.group("tags").count().as("n"),
+                org.springframework.data.mongodb.core.aggregation.Aggregation.sort(Sort.by(Sort.Direction.DESC, "n")),
+                org.springframework.data.mongodb.core.aggregation.Aggregation.limit(50));
+        return mongo.aggregate(agg, PatientClinicLink.class, Map.class).getMappedResults().stream().map(m -> String.valueOf(m.get("_id"))).toList();
     }
 
     public PatientView get(TenantContext ctx, String patientId) {
@@ -393,7 +427,7 @@ public class PatientService {
         String masked = p.getIdentity().getNationalIdLast4() == null ? null : "••••••••••" + p.getIdentity().getNationalIdLast4();
         return new PatientView(p.getId(), l.getMedicalRecordNumber(), l.getDemographics(),
                 p.getIdentity().getDateOfBirth(), p.getIdentity().getGender(), masked, l.getLinkSource(),
-                l.getCreatedAt(), l.getVersion());
+                l.getCreatedAt(), l.getVersion(), l.getTags() == null ? List.of() : l.getTags());
     }
 
     static String normalizePhone(String phone) {

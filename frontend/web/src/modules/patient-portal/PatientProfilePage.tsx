@@ -3,6 +3,9 @@ import { MyPoints } from '@/modules/loyalty/MyPoints';
 import { Alert, Box, Button, Card, CardContent, MenuItem, Snackbar, Stack, TextField, Typography } from '@mui/material';
 import { useForm } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
+import { PortalHome } from './PortalHome';
+import { MyFamily, MyInvoices } from './MyInvoicesAndFamily';
+import { MyReferrals, MyVaccinations } from './MyHealthRecords';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/services/api';
 import { useAuth } from '@/modules/auth/AuthContext';
@@ -57,6 +60,7 @@ export function PatientProfilePage() {
         <Button component={RouterLink} to="/me/security">{t('nav.security')}</Button>
         <Button onClick={() => void logout()}>{t('common.signOut')}</Button>
       </Box>
+      <PortalHome />
       <Card sx={{ mb: 3, bgcolor: 'primary.main', color: 'primary.contrastText' }}>
         <CardContent sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
           <Box sx={{ flex: 1, minWidth: 220 }}>
@@ -91,6 +95,10 @@ export function PatientProfilePage() {
         <MyFollowUps />
         <MyChats />
         <MyAppointments />
+        <MyFamily />
+        <MyInvoices />
+        <MyVaccinations />
+        <MyReferrals />
         <MyPoints />
         <MyPrescriptions />
         <MyPayments />

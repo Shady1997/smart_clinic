@@ -30,6 +30,25 @@ import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import HealthAndSafetyOutlined from '@mui/icons-material/HealthAndSafetyOutlined';
 import LoyaltyOutlined from '@mui/icons-material/LoyaltyOutlined';
 import RecordVoiceOverOutlined from '@mui/icons-material/RecordVoiceOverOutlined';
+import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
+import SellOutlined from '@mui/icons-material/SellOutlined';
+import HowToRegOutlined from '@mui/icons-material/HowToRegOutlined';
+import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
+import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
+import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
+import PsychologyOutlined from '@mui/icons-material/PsychologyOutlined';
+import VaccinesOutlined from '@mui/icons-material/VaccinesOutlined';
+import AutoGraphOutlined from '@mui/icons-material/AutoGraphOutlined';
+import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
+import EmergencyOutlined from '@mui/icons-material/EmergencyOutlined';
+import HubOutlined from '@mui/icons-material/HubOutlined';
+import KeyOutlined from '@mui/icons-material/KeyOutlined';
+import SupportAgentOutlined from '@mui/icons-material/SupportAgentOutlined';
+import { useFeature } from '@/modules/platform/platformApi';
+import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined';
+import AutoModeOutlined from '@mui/icons-material/AutoModeOutlined';
+import StarOutlineOutlined from '@mui/icons-material/StarOutlineOutlined';
+import LanguageOutlined from '@mui/icons-material/LanguageOutlined';
 import { Alert } from '@mui/material';
 import { ApiError } from '@/services/api';
 import { NotificationBell } from '@/modules/notifications/NotificationBell';
@@ -58,10 +77,16 @@ export function AppLayout() {
   const { permissions, contextError, clinicRoles } = useWorkspace();
   const location = useLocation();
   const mfaBlocked = contextError instanceof ApiError && contextError.code === 'MFA_REQUIRED';
+  const intelligenceOn = useFeature('clinic-intelligence');
+  const knowledgeOn = useFeature('knowledge-base');
+  const supportOn = useFeature('support-tickets');
+  const fhirOn = useFeature('fhir-api');
 
   const items: NavItem[] = [
     { to: '/', label: t('nav.dashboard'), icon: <TodayOutlined /> },
     { to: '/appointments', label: t('nav.appointments'), icon: <EventAvailableOutlined />, perm: 'APPOINTMENT_VIEW' },
+    { to: '/reception', label: t('nav.reception'), icon: <HowToRegOutlined />, perm: 'APPOINTMENT_VIEW' },
+    { to: '/tasks', label: t('nav.tasks'), icon: <TaskAltOutlined />, perm: 'APPOINTMENT_VIEW' },
     { to: '/chat', label: t('nav.chat'), icon: <ForumOutlined />, perm: 'CHAT_VIEW' },
     { to: '/follow-ups', label: t('nav.followUps'), icon: <MonitorHeartOutlined />, perm: 'FOLLOWUP_VIEW' },
     { to: '/patients', label: t('nav.patients'), icon: <PeopleAltOutlined />, perm: 'PATIENT_VIEW' },
@@ -71,11 +96,26 @@ export function AppLayout() {
     { to: '/doctors', label: t('nav.doctors'), icon: <MedicalServicesOutlined />, perm: 'ORG_MEMBER_MANAGE' },
     { to: '/staff', label: t('nav.staff'), icon: <BadgeOutlined /> },
     { to: '/cash', label: t('nav.cash'), icon: <PointOfSaleOutlined />, perm: 'CASH_VIEW' },
+    { to: '/invoices', label: t('nav.invoices'), icon: <ReceiptLongOutlined />, perm: 'CASH_VIEW' },
+    { to: '/services', label: t('nav.services'), icon: <SellOutlined />, perm: 'CASH_VIEW' },
     { to: '/payments', label: t('nav.payments'), icon: <PaymentsOutlined />, perm: 'PAYMENT_VIEW' },
     { to: '/reports', label: t('nav.reports'), icon: <InsightsOutlined />, perm: 'REPORTS_VIEW' },
+    { to: '/ai/history', label: t('nav.aiHistory'), icon: <PsychologyOutlined />, perm: 'AI_ANALYSIS_VIEW' },
+    { to: '/intelligence', label: t('nav.intelligence'), icon: <AutoGraphOutlined />, perm: 'REPORTS_VIEW', show: intelligenceOn },
+    { to: '/knowledge', label: t('nav.knowledge'), icon: <MenuBookOutlined />, perm: 'APPOINTMENT_VIEW', show: knowledgeOn },
+    { to: '/emergency-access', label: t('nav.emergency'), icon: <EmergencyOutlined /> },
     { to: '/profile/doctor', label: t('nav.doctorProfile'), icon: <AccountBoxOutlined />, show: clinicRoles.includes('DOCTOR') },
     { to: '/settings/clinic-page', label: t('nav.clinicPage'), icon: <WebOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
     { to: '/settings/loyalty', label: t('nav.loyalty'), icon: <LoyaltyOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
+    { to: '/settings/intake', label: t('nav.intake'), icon: <AssignmentOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
+    { to: '/settings/vaccines', label: t('nav.vaccines'), icon: <VaccinesOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
+    { to: '/automations', label: t('nav.automations'), icon: <AutoModeOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
+    { to: '/reviews', label: t('nav.reviews'), icon: <StarOutlineOutlined />, perm: 'APPOINTMENT_VIEW' },
+    { to: '/settings/website', label: t('nav.website'), icon: <LanguageOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
+    { to: '/settings/integrations', label: t('nav.integrations'), icon: <HubOutlined />, perm: 'CLINIC_SETTINGS_UPDATE', show: fhirOn },
+    { to: '/settings/sso', label: t('nav.sso'), icon: <KeyOutlined />, perm: 'ORG_SETTINGS_UPDATE' },
+    { to: '/settings/invoicing', label: t('nav.invoicing'), icon: <RequestQuoteOutlined />, perm: 'CLINIC_SETTINGS_UPDATE' },
+    { to: '/import', label: t('nav.import'), icon: <UploadFileOutlined />, perm: 'PATIENT_CREATE' },
     { to: '/voice', label: t('nav.voice'), icon: <RecordVoiceOverOutlined />, show: clinicRoles.includes('DOCTOR') },
     { to: '/settings/clinics', label: t('nav.clinics'), icon: <StoreOutlined /> },
     { to: '/settings/templates', label: t('nav.templates'), icon: <DynamicFormOutlined />, perm: 'ORG_SETTINGS_UPDATE' },
@@ -83,6 +123,7 @@ export function AppLayout() {
     { to: '/audit', label: t('nav.audit'), icon: <HistoryOutlined />, perm: 'AUDIT_VIEW' },
     { to: '/settings', label: t('nav.settings'), icon: <SettingsOutlined />, perm: 'ORG_SETTINGS_UPDATE' },
     { to: '/security', label: t('nav.security'), icon: <ShieldOutlined /> },
+    { to: '/support', label: t('nav.support'), icon: <SupportAgentOutlined />, show: supportOn },
   ];
 
   const nav = (

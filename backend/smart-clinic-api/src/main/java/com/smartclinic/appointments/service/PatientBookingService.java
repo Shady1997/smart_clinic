@@ -21,6 +21,8 @@ import java.util.List;
  */
 @Service
 public class PatientBookingService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.smartclinic.family.FamilyService> family;
     private final PatientRepository patients;
     private final PatientClinicLinkRepository links;
     private final ClinicRepository clinics;
@@ -70,7 +72,14 @@ public class PatientBookingService {
     /** redeemPoints: points the patient chose to use as a discount (0 = none). */
     public BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason, String idempotencyKey,
                               int redeemPoints) {
-        Patient p = requireConnection(userId, clinicId);
+        return book(userId, clinicId, doctorId, startAt, reason, idempotencyKey, redeemPoints, null);
+    }
+
+    /** forPatientId: book for a family member the clinic linked to this account (guardian); null = for myself. */
+    public BookingResult book(String userId, String clinicId, String doctorId, Instant startAt, String reason, String idempotencyKey,
+                              int redeemPoints, String forPatientId) {
+        Patient p = forPatientId == null || forPatientId.isBlank() ? requireConnection(userId, clinicId)
+                : family.getObject().requireDependent(userId, clinicId, forPatientId);
         var clinic = clinics.findById(clinicId).orElseThrow();
         var schedule = schedules.find(clinicId, doctorId).orElse(null);
         boolean prepay = schedule != null && schedule.isRequirePrepayment() && schedule.getConsultationFeeMinor() > 0;
@@ -146,7 +155,9 @@ public class PatientBookingService {
 
     public Appointment cancel(String userId, String appointmentId) {
         Patient p = patients.findByPlatformUserId(userId).orElseThrow(PatientBookingService::notFound);
-        Appointment a = repo.findById(appointmentId).filter(x -> x.getPatientId().equals(p.getId())).orElseThrow(PatientBookingService::notFound);
+        Appointment a = repo.findById(appointmentId)
+                .filter(x -> x.getPatientId().equals(p.getId()) || family.getObject().isGuardian(userId, x.getClinicId(), x.getPatientId()))
+                .orElseThrow(PatientBookingService::notFound);
         if ((a.getStatus() != AppointmentStatus.BOOKED && a.getStatus() != AppointmentStatus.PENDING_PAYMENT)
                 || a.getStartAt().isBefore(Instant.now())) {
             throw new BusinessException(ErrorCode.APPOINTMENT_STATE, "Only upcoming booked appointments can be cancelled online.");

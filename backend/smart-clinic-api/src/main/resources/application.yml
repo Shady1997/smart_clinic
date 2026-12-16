@@ -6,6 +6,9 @@ server:
 spring:
   application:
     name: smart-clinic-api
+  lifecycle:
+    # On shutdown (deploy, scale-down) finish requests in flight for up to this long.
+    timeout-per-shutdown-phase: ${SHUTDOWN_GRACE:25s}
   # Spring Boot 4 reads the connection from spring.mongodb.*; spring.data.mongodb.* keeps Spring Data options.
   mongodb:
     uri: ${MONGODB_URI:mongodb://localhost:27017/smart_clinic_db?directConnection=true}
@@ -54,6 +57,12 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        # Kubernetes: a copy only receives traffic while it can reach the database; it is restarted only if it hangs.
+        readiness:
+          include: readinessState,mongo
+        liveness:
+          include: livenessState
   metrics:
     distribution:
       # Response-time buckets for Grafana (p50/p95/p99) and alerts.
@@ -168,6 +177,45 @@ app:
     # Voice assistant speech-to-text: the open-source Whisper ASR web service in Docker (COMPOSE_PROFILES=voice).
     enabled: ${VOICE_ENABLED:false}
     stt-url: ${VOICE_STT_URL:http://whisper:9000}
+  dicom:
+    # DICOM image archive and viewers (Orthanc, COMPOSE_PROFILES=dicom or the k8s dicom component). Off by default.
+    enabled: ${DICOM_ENABLED:false}
+    orthanc-url: ${DICOM_ORTHANC_URL:http://orthanc:8042}
+    username: ${DICOM_ORTHANC_USERNAME:}
+    password: ${DICOM_ORTHANC_PASSWORD:}
+  sso:
+    # Allow http:// identity providers (testing with a local Keycloak only).
+    allow-http: ${SSO_ALLOW_HTTP:false}
+  webhooks:
+    # Allow webhooks to private addresses and http:// (testing only; never in production).
+    allow-private: ${WEBHOOKS_ALLOW_PRIVATE:false}
+  growth:
+    # Official WHO growth tables (see documentation/clinical-charts.md). Empty = read them from the app's resources
+    # folder growth/who/ if they were added before the build, otherwise a built-in approximation is used (and shown as such).
+    tables-dir: ${GROWTH_TABLES_DIR:}
+  eta:
+    # Egyptian Tax Authority e-receipts. Off by default; each clinic also turns it on in Billing settings.
+    # provider: log (write receipts to the API log, nothing is sent) | api (send to ETA). environment: preprod | production
+    enabled: ${ETA_ENABLED:false}
+    provider: ${ETA_PROVIDER:log}
+    environment: ${ETA_ENVIRONMENT:preprod}
+  error-tracking:
+    # Crash reports to GlitchTip (self-hosted, MIT) or any Sentry-compatible server. Empty = off.
+    dsn: ${ERROR_TRACKING_DSN:}
+    environment: ${ERROR_TRACKING_ENVIRONMENT:production}
+    release: ${APP_RELEASE:}
+  audit:
+    # Tamper-evident audit log: new events are linked into a hash chain this often; verified every night.
+    seal-interval: ${AUDIT_SEAL_INTERVAL:PT30S}
+  realtime:
+    # simple: live updates in memory (one API copy, Docker Compose). relay: through RabbitMQ's STOMP plugin, needed
+    # when several API copies run (Kubernetes). See deploy/k8s/README.md.
+    broker: ${REALTIME_BROKER:simple}
+    relay-host: ${REALTIME_RELAY_HOST:rabbitmq}
+    relay-port: ${REALTIME_RELAY_PORT:61613}
+    relay-login: ${REALTIME_RELAY_LOGIN:guest}
+    relay-passcode: ${REALTIME_RELAY_PASSCODE:guest}
+    relay-virtual-host: ${REALTIME_RELAY_VHOST:/}
   calls:
     # Video calls in urgent chat: WebRTC between the two browsers. STUN finds a direct route; TURN relays when
     # there is none (needs your own coturn server with a public IP — see README).
@@ -199,6 +247,20 @@ app:
     reminder-template: ${WHATSAPP_REMINDER_TEMPLATE:appointment_reminder}
     language-ar: ${WHATSAPP_LANGUAGE_AR:ar}
     language-en: ${WHATSAPP_LANGUAGE_EN:en}
+    # Automations' messages and follow-up check-ins with buttons (templates approved in WhatsApp Manager).
+    message-template: ${WHATSAPP_MESSAGE_TEMPLATE:clinic_message}
+    checkin-template: ${WHATSAPP_CHECKIN_TEMPLATE:followup_checkin}
+    # Replies (button presses) come back to /api/v1/public/whatsapp/webhook. Meta checks the verify token once;
+    # every reply is signed with the app secret (X-Hub-Signature-256) and refused otherwise.
+    webhook-verify-token: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:}
+    app-secret: ${WHATSAPP_APP_SECRET:}
+  sms:
+    # Text messages through your SMS gateway (paid service). provider: log (API log only) | http (JSON POST).
+    enabled: ${SMS_ENABLED:false}
+    provider: ${SMS_PROVIDER:log}
+    url: ${SMS_URL:}
+    token: ${SMS_TOKEN:}
+    sender: ${SMS_SENDER:}
   jobs:
     # Background worker for document scanning/OCR, reminders, etc. Disable on API-only replicas.
     worker-enabled: ${JOBS_WORKER_ENABLED:true}

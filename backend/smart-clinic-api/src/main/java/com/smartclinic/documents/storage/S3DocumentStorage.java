@@ -35,7 +35,13 @@ public class S3DocumentStorage implements DocumentStorage {
         var builder = S3Client.builder()
                 .region(Region.of(cfg.region()))
                 .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(cfg.pathStyle()).build());
-        if (cfg.endpoint() != null && !cfg.endpoint().isBlank()) builder.endpointOverride(URI.create(cfg.endpoint()));
+        if (cfg.endpoint() != null && !cfg.endpoint().isBlank()) {
+            builder.endpointOverride(URI.create(cfg.endpoint()));
+            // Self-hosted S3 (SeaweedFS in Kubernetes, MinIO): send/verify checksums only where S3 requires them.
+            // Newer AWS SDKs add CRC checksums with chunked uploads by default, which not every S3-compatible store accepts.
+            builder.requestChecksumCalculation(software.amazon.awssdk.core.checksums.RequestChecksumCalculation.WHEN_REQUIRED)
+                   .responseChecksumValidation(software.amazon.awssdk.core.checksums.ResponseChecksumValidation.WHEN_REQUIRED);
+        }
         if (cfg.accessKey() != null && !cfg.accessKey().isBlank()) {
             builder.credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(cfg.accessKey(), cfg.secretKey())));
         } else {

@@ -13,3 +13,4 @@ backend/smart-clinic-api/data/
 .env.*
 !.env.example
 backups/
+deploy/k8s/.generated/

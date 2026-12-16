@@ -66,10 +66,10 @@ export interface Demographics {
 
 export interface PatientView {
   id: string; medicalRecordNumber: string; demographics: Demographics; dateOfBirth?: string;
-  gender: Gender; nationalIdMasked?: string; linkSource: string; linkedAt: string; version: number;
+  gender: Gender; nationalIdMasked?: string; linkSource: string; linkedAt: string; version: number; tags?: string[];
 }
 
-export interface PatientSummary { id: string; medicalRecordNumber: string; fullName: string; phone?: string; dateOfBirth?: string }
+export interface PatientSummary { id: string; medicalRecordNumber: string; fullName: string; phone?: string; dateOfBirth?: string; tags?: string[] }
 export interface DuplicateCandidate { id: string; medicalRecordNumber: string; fullName: string; dateOfBirth?: string }
 
 export interface MemberView {
@@ -143,6 +143,7 @@ export interface ExamOrder {
   status: 'ORDERED' | 'RESULTED' | 'CANCELLED'; origin: string; orderedByName?: string; orderedAt: string;
   resultSummary?: string; resultAbnormal?: boolean; resultedByName?: string; resultedAt?: string; cancelReason?: string;
   resultValues?: LabValue[];
+  critical?: boolean; criticalValues?: string[]; criticalAcknowledgedAt?: string; criticalAcknowledgedByName?: string; criticalAction?: string;
 }
 export interface LabValue { name: string; value: string; unit?: string; refLow?: number; refHigh?: number; flag?: 'LOW' | 'NORMAL' | 'HIGH' }
 export interface WorklistRow { order: ExamOrder; patientName?: string; medicalRecordNumber?: string }
@@ -159,6 +160,7 @@ export interface MedicalDocument {
   scanStatus: 'NOT_SCANNED' | 'CLEAN'; scannedAt?: string; status: 'ACTIVE' | 'ENTERED_IN_ERROR'; uploadedByName?: string;
   extractionStatus: 'NOT_APPLICABLE' | 'PENDING' | 'COMPLETED' | 'FAILED' | 'UNAVAILABLE';
   createdAt: string; removalReason?: string;
+  dicomStatus?: 'PENDING' | 'STORED' | 'FAILED'; dicomStudyUid?: string;
 }
 
 export interface DocumentExtraction {
@@ -172,6 +174,7 @@ export interface Appointment {
   id: string; clinicId: string; clinicName?: string; patientId: string; patientName?: string; medicalRecordNumber?: string;
   doctorId: string; doctorName?: string; startAt: string; endAt: string; timezone: string; reason?: string;
   status: AppointmentStatus; source: 'STAFF' | 'PATIENT_PORTAL'; checkedInAt?: string; cancelReason?: string; visitId?: string;
+  queueNumber?: number; calledAt?: string; room?: string;
   /** Online bookings keep the price the patient was shown. */
   feeMinor?: number; onlineDiscountPercent?: number; priceMinor?: number; currency?: string;
   pointsRedeemed?: number; pointsDiscountMinor?: number;
@@ -194,7 +197,8 @@ export interface DoctorSchedule {
 export type NotificationType = 'APPOINTMENT_CONFIRMED' | 'APPOINTMENT_REMINDER' | 'APPOINTMENT_CANCELLED' | 'APPOINTMENT_RESCHEDULED'
   | 'ONLINE_BOOKING_RECEIVED' | 'ONLINE_BOOKING_CANCELLED' | 'EXAM_RESULT_RECORDED' | 'CLINIC_CONNECTED'
   | 'PAYMENT_REFUNDED' | 'APPOINTMENT_PAYMENT_EXPIRED' | 'CHAT_REQUEST_RECEIVED' | 'CHAT_MESSAGE_RECEIVED' | 'CHAT_REPLY_RECEIVED' | 'CHAT_CLOSED' | 'PRESCRIPTION_READY'
-  | 'FOLLOWUP_STARTED' | 'FOLLOWUP_CHECKIN_DUE' | 'FOLLOWUP_REPLY' | 'FOLLOWUP_ESCALATION';
+  | 'FOLLOWUP_STARTED' | 'FOLLOWUP_CHECKIN_DUE' | 'FOLLOWUP_REPLY' | 'FOLLOWUP_ESCALATION'
+  | 'CLINIC_MESSAGE' | 'STAFF_TASK_ASSIGNED' | 'SURVEY_REQUEST' | 'REVIEW_LOW_SCORE' | 'CRITICAL_RESULT' | 'BREAK_GLASS_USED' | 'SUPPORT_REPLY';
 export type NotificationCategory = 'APPOINTMENTS' | 'CLINICAL' | 'ACCOUNT' | 'BILLING' | 'CHAT' | 'FOLLOWUP';
 export interface AppNotification {
   id: string; type: NotificationType; category: NotificationCategory; params?: Record<string, string>; link?: string;

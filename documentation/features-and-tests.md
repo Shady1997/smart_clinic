@@ -87,6 +87,14 @@ Moved here from the README so the README can focus on installing, configuring an
 - New permissions INVENTORY_VIEW/MANAGE and INSURANCE_VIEW/MANAGE on the built-in roles.
 - **Arabic error messages from the server** — with `Accept-Language: ar` the API answers in Arabic (`ServerMessages`, texts generated from the app's translations into `i18n/server-messages-ar.json`; a frontend test fails if they drift).
 
+### Added in Phases 1–5 (December 2026)
+- **Phase 1 — operations:** Kubernetes (K3s + Kustomize, Traefik), tamper-evident audit hash chain (`AuditChainService`, nightly verify), restore test of the latest backup, GlitchTip crash reports with personal data removed, Uptime Kuma status page.
+- **Phase 2 — billing and reception:** service catalog, patient invoices with instalments and balances, ETA e-receipt builder (off by default), CSV/Excel import, patient merge, tags and completeness, queue numbers with TV board and QR self check-in, intake forms, family/guardian accounts, month calendar, dashboard sparklines and CSV export, portal home.
+- **Phase 3 — growth:** automation engine (event and time triggers, consent-checked messages, no clinical content in automatic messages), staff tasks, SMS channel (off by default), surveys and moderated public reviews, clinic website with own domain (DNS TXT check) and a rule-based assistant, WhatsApp check-in buttons with a signed webhook, chat search and media tabs.
+- **Phase 4 — clinical depth:** dental chart (FDI, surfaces, history), WHO growth percentiles (LMS; official tables loadable), vaccination schedule and records (stock deduction), body diagram, referral letters (prefilled, doctor-signed, portal), lab trends, critical-result limits with acknowledgement, suppliers / purchase orders / branch transfers, AI history (acceptance rate), patient header card, diagnosis timeline. See `clinical-charts.md`.
+- **Phase 5 — integrations and platform:** scoped API keys with per-key rate limits, outbound signed webhooks with retries and SSRF protection, read-only FHIR R4, OpenID Connect SSO (PKCE, optional "SSO required"), audited and reviewed break-glass access, DICOM (Orthanc + OHIF behind a per-study nginx pass), clinic insights (demand, utilisation, explained no-show risk, retention, lapsed chronic patients), knowledge base feeding the website FAQ and assistant, support tickets, feature flags with stable percentage rollout. See `integrations.md`.
+- New tests: `AuditChainIT`, `ErrorReportingTest`, `BillingAndReceptionIT`, `InvoiceMathTest`, `ImportParsingTest`, `AutomationAndGrowthIT`, `AutomationRulesTest`, `ReceptionistTest`, `ClinicalDepthIT`, `ChartingLogicTest`, `LabLogicTest`, `SummaryAndAiHistoryTest`, `IntegrationsAndPlatformIT`, `PlatformLogicTest`; frontend `phase2`–`phase5` test files.
+
 ## How tenant isolation works
 
 Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X-Clinic-Id`. These are a **selection, never proof**. `TenantContextInterceptor` resolves them against `organization_memberships` / `clinic_memberships` on every request, computes effective permissions, and rejects anything else with an audited 403. Patients are only reachable through a `patient_clinic_links` row for the active clinic; any other id returns 404 so identifiers cannot be probed. Access tokens contain no tenant or permission claims, so revoking a membership takes effect on the next request.
@@ -97,7 +105,9 @@ Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X
 
 - Provide `JWT_SECRET`, `FIELD_ENCRYPTION_KEY`, `IDENTITY_HMAC_KEY` from a secrets manager (the app refuses to start without them outside `dev`/`test`).
 - Move field encryption to KMS envelope encryption with key ids.
-- Restrict the MongoDB application role so it cannot update or delete `audit_logs` or `patient_consents`.
+- Restrict the MongoDB application role so it cannot update or delete `audit_logs`, `audit_chain` or `patient_consents` (`infrastructure/mongo/create-app-user.js` lists every collection).
+- Before clinical use of Phase 4 charts: install the official WHO growth tables, replace the example vaccine schedule with your national schedule, and confirm the critical-result limits with your laboratory (`clinical-charts.md`).
+- ETA e-receipts: validate the generated receipts on ETA's pre-production system before switching `ETA_ENVIRONMENT=production`.
 - Set `MAIL_TRANSPORT=smtp` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `MAIL_FROM` for your provider (SES, SendGrid, Mailgun, Postmark…). Without a transport the app won't start, so emails can't be silently dropped.
 - **Platform administrators:** set `PLATFORM_ADMIN_EMAILS` and keep `PLATFORM_ADMIN_REQUIRE_MFA=true`; each administrator must turn on two-step verification. Review the **System** page in the admin portal: amber values (demo drug data, no virus scanner, log-only email, payment sandbox) must be resolved before launch.
 - **Plans and prices** in `backend/smart-clinic-api/src/main/resources/billing/plans.json` are placeholders, as are the VAT rates: set them commercially and confirm tax treatment (and e-invoicing obligations such as Egypt's ETA and Saudi ZATCA) with a tax adviser before charging customers.
@@ -109,6 +119,8 @@ Every tenant-scoped request carries `X-Organization-Id` and (for clinic data) `X
 - Replace the placeholder consent wording version (`ConsentService.DEFAULT_POLICY_VERSION`) with legally reviewed text per country.
 
 ## Verification status of this drop
+
+- **December 2026 (Phases 1–5):** frontend type-check clean and 91 unit/component tests pass; Kubernetes manifests validated with kustomize + kubeconform; nginx template checked with `nginx -t`; Docker Compose config validated with the `dicom` and `sso` profiles. The backend was syntax-checked only — compile and run `backend-tests` (below) before relying on it.
 
 - **Frontend:** type-checked, production-built; 77 unit/component tests pass (new: points discount, voice changes, light/dark toggle, loading bar and error messages, server Arabic messages in sync). They cover money and dates, legal pages, specialty forms, safety alerts, AI citations, the follow-up conversation, Arabic error messages (every server explanation has Arabic wording, checked against the backend source), the patient-only portal guard, the Clinics page, working-hours checks, remembered view switches, mobile-safe downloads, and translation parity.
 - **Docker setups:** `docker compose config` validated for local, ngrok, cloud and production with the single `.env` file; `scripts/configure.sh` tested (secret generation, re-runs, migration of older `.env.ngrok` keys).

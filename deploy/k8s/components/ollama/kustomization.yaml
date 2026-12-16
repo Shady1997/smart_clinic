@@ -1,0 +1,7 @@
+# Own AI model server: Ollama (MIT) in smart-clinic-ai. Added by k8s.sh when AI_INTERNAL_ENABLED=true and
+# AI_INTERNAL_BASE_URL points at http://ollama:11434. Download a model once:
+#   kubectl -n smart-clinic-ai exec deploy/ollama -- ollama pull qwen2.5:7b
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - ollama.yaml

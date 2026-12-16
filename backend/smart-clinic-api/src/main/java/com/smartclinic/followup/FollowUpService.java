@@ -360,6 +360,43 @@ public class FollowUpService {
         system(p, "FOLLOWUP_CHECKIN_DUE", Map.of("number", String.valueOf(c.getNumber())));
         notifications.notify(p.getPatientUserId(), NotificationType.FOLLOWUP_CHECKIN_DUE, null, null,
                 Map.of("doctor", p.getDoctorName()), "/me/follow-ups/" + p.getId());
+        if (whatsappCheckIns != null) whatsappCheckIns.ifAvailable(w -> w.send(p, c));
+        push(p);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<FollowUpWhatsApp> whatsappCheckIns;
+
+    /**
+     * A quick answer from WhatsApp buttons: BETTER, SAME or WORSE. WORSE goes to the doctor straight away; the full
+     * check-in in the app stays possible for details.
+     */
+    public void quickCheckIn(String planId, String checkInId, String feeling) {
+        var p = plans.findById(planId).orElse(null);
+        if (p == null || p.getStatus() != FollowUpPlan.Status.ACTIVE) return;
+        var c = p.getCheckIns().stream().filter(x -> x.getId().equals(checkInId)).findFirst().orElse(null);
+        if (c == null || c.getStatus() == FollowUpPlan.CheckIn.Status.ANSWERED) return;
+        String f = feeling == null ? "" : feeling.toUpperCase(java.util.Locale.ROOT);
+        if (!List.of("BETTER", "SAME", "WORSE").contains(f)) return;
+        c.setAnswers(new java.util.LinkedHashMap<>(Map.of("feeling", f.toLowerCase(java.util.Locale.ROOT), "via", "whatsapp")));
+        c.setAnsweredAt(Instant.now());
+        c.setStatus(FollowUpPlan.CheckIn.Status.ANSWERED);
+        p.setLastActivityAt(Instant.now());
+        p.setUnreadForDoctor(p.getUnreadForDoctor() + 1);
+        p = plans.save(p);
+        var m = message(p, FollowUpMessage.Sender.PATIENT, FollowUpMessage.Kind.CHECK_IN, null, null, null);
+        m.setCheckInId(c.getId());
+        m.setParams(Map.of("number", String.valueOf(c.getNumber()), "feeling", f.toLowerCase(java.util.Locale.ROOT), "via", "whatsapp"));
+        messages.save(m);
+        if ("WORSE".equals(f)) {
+            system(p, "FOLLOWUP_WORSE_FORWARDED", Map.of("doctor", p.getDoctorName()));
+            escalate(p, FollowUpEscalation.Level.ROUTINE, FollowUpEscalation.Reason.WORSENING, List.of(),
+                    "Patient feels worse (WhatsApp, check-in " + c.getNumber() + ")", m.getId(), c.getId());
+        } else {
+            system(p, "FOLLOWUP_THANKS", Map.of());
+        }
+        audit.recordScoped(null, p.getOrganizationId(), p.getClinicId(), "FOLLOWUP_CHECKIN_ANSWERED", "FollowUpPlan", p.getId(),
+                AuditOutcome.SUCCESS, Map.of("checkIn", c.getNumber(), "via", "whatsapp", "feeling", f));
         push(p);
     }
 

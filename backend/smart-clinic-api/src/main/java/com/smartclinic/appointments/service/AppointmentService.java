@@ -25,6 +25,29 @@ import java.util.Map;
 /** Booking lifecycle (SC-111 – SC-117), shared by staff and the patient portal. */
 @Service
 public class AppointmentService {
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<com.smartclinic.reception.QueueNumbers> queueNumbers;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    /** Lets automations react (no-show follow-up, survey after the visit…). Never fails the caller. */
+    private void publish(com.smartclinic.automation.AutomationTrigger trigger, Appointment a) {
+        if (events == null || a == null) return;
+        try {
+            java.time.ZoneId zone = java.time.ZoneId.of(a.getTimezone() == null || a.getTimezone().isBlank() ? "Africa/Cairo" : a.getTimezone());
+            var local = a.getStartAt().atZone(zone);
+            java.util.Map<String, String> v = new java.util.HashMap<>();
+            v.put("appointmentId", a.getId());
+            v.put("doctorId", java.util.Objects.toString(a.getDoctorId(), ""));
+            v.put("doctor", java.util.Objects.toString(a.getDoctorName(), ""));
+            v.put("date", local.toLocalDate().toString());
+            v.put("time", String.format("%02d:%02d", local.getHour(), local.getMinute()));
+            events.publishEvent(new com.smartclinic.automation.ClinicEvent(trigger, a.getOrganizationId(), a.getClinicId(), a.getPatientId(),
+                    "appt:" + a.getId(), v));
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(AppointmentService.class).warn("Automation event not published: {}", e.getClass().getSimpleName());
+        }
+    }
     public record StartedVisit(Appointment appointment, String visitId) {}
 
     private final AppointmentRepository appointments;
@@ -104,6 +127,7 @@ public class AppointmentService {
         audit.recordScoped(actorId, organizationId, clinicId, "APPOINTMENT_BOOKED", "Appointment", a.getId(), AuditOutcome.SUCCESS,
                 Map.of("patientId", patientId, "doctorId", doctorId, "source", source.name(), "awaitingPayment", awaitingPayment));
         if (!awaitingPayment) notifier.booked(a);
+        if (!awaitingPayment) publish(com.smartclinic.automation.AutomationTrigger.APPOINTMENT_BOOKED, a);
         return a;
     }
 
@@ -113,8 +137,9 @@ public class AppointmentService {
 
     public List<Appointment> agenda(TenantContext ctx, LocalDate from, LocalDate to, String doctorId) {
         ZoneId zone = schedules.zone(ctx.clinicId());
-        if (to.isBefore(from) || from.plusDays(ScheduleService.MAX_RANGE_DAYS).isBefore(to)) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Choose a range of up to 31 days.");
+        // Up to six weeks: the month view shows whole weeks around the month.
+        if (to.isBefore(from) || from.plusDays(41).isBefore(to)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Choose a range of up to 6 weeks.");
         }
         Instant start = from.atStartOfDay(zone).toInstant();
         Instant end = to.plusDays(1).atStartOfDay(zone).toInstant();
@@ -164,6 +189,7 @@ public class AppointmentService {
         audit.recordScoped(actorId, a.getOrganizationId(), a.getClinicId(), "APPOINTMENT_CANCELLED", "Appointment", a.getId(),
                 AuditOutcome.SUCCESS, Map.of());
         if (!wasPendingPayment) notifier.cancelled(a, actorId);
+        if (!wasPendingPayment) publish(com.smartclinic.automation.AutomationTrigger.APPOINTMENT_CANCELLED, a);
         if (prepayments != null) prepayments.onAppointmentCancelled(a, actorId);
         final Appointment cancelled = a;
         withLoyalty(l -> l.reverseForCancelledAppointment(cancelled, actorId));
@@ -179,6 +205,8 @@ public class AppointmentService {
         if (a.getStatus() != AppointmentStatus.BOOKED) throw state("Only booked appointments can be checked in.");
         a.setStatus(AppointmentStatus.CHECKED_IN);
         a.setCheckedInAt(Instant.now());
+        var qn = queueNumbers == null ? null : queueNumbers.getIfAvailable();
+        if (qn != null && a.getQueueNumber() == null) a.setQueueNumber(qn.next(a));
         a = appointments.save(a);
         audit.record("APPOINTMENT_CHECKED_IN", "Appointment", id, AuditOutcome.SUCCESS, Map.of());
         return a;
@@ -192,6 +220,7 @@ public class AppointmentService {
         a.setSlotKey(null);
         a = appointments.save(a);
         audit.record("APPOINTMENT_NO_SHOW", "Appointment", id, AuditOutcome.SUCCESS, Map.of());
+        publish(com.smartclinic.automation.AutomationTrigger.APPOINTMENT_NO_SHOW, a);
         return a;
     }
 
@@ -208,6 +237,7 @@ public class AppointmentService {
         audit.record("APPOINTMENT_VISIT_STARTED", "Appointment", id, AuditOutcome.SUCCESS, Map.of("visitId", visit.getId()));
         final Appointment done = a;
         withLoyalty(l -> l.earnForVisit(done, ctx.userId()));
+        publish(com.smartclinic.automation.AutomationTrigger.APPOINTMENT_COMPLETED, a);
         return new StartedVisit(a, visit.getId());
     }
 

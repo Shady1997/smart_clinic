@@ -1,8 +1,12 @@
+import { SiteFaq } from '@/modules/platform/KnowledgePage';
 import { useEffect, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, AppBar, Box, Button, Container, Skeleton, Snackbar, Toolbar } from '@mui/material';
+import { Alert, AppBar, Box, Button, Container, Skeleton, Snackbar, Toolbar, Typography } from '@mui/material';
 import ShareOutlined from '@mui/icons-material/ShareOutlined';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { websiteApi } from '@/modules/website/websiteApi';
+import { SiteExtras } from '@/modules/website/SiteExtras';
+import { AssistantWidget } from '@/modules/website/AssistantWidget';
 import { useTranslation } from 'react-i18next';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { ThemeModeToggle } from '@/theme/ThemeMode';
@@ -17,8 +21,9 @@ import { PublicClinicView } from './PublicClinicView';
 import { clinicPageUrl, profilesApi } from './profilesApi';
 
 /** The clinic's own web page: anyone can open it; booking asks the visitor to sign in (or sign up) as a patient. */
-export function ClinicPublicPage() {
-  const { slug = '' } = useParams();
+export function ClinicPublicPage({ slug: fixedSlug }: { slug?: string } = {}) {
+  const { slug: routeSlug = '' } = useParams();
+  const slug = fixedSlug ?? routeSlug;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -29,7 +34,17 @@ export function ClinicPublicPage() {
   const [copied, setCopied] = useState(false);
   const page = useQuery({ queryKey: ['public-clinic', slug], queryFn: () => profilesApi.publicClinic(slug), retry: false });
 
-  useEffect(() => { if (page.data) document.title = `${page.data.name} · ${t('app.name')}`; }, [page.data, t]);
+  const site = useQuery({ queryKey: ['public-site', slug], queryFn: () => websiteApi.site(slug), retry: false, enabled: !!slug });
+  useEffect(() => {
+    if (!page.data) return;
+    document.title = site.data?.seoTitle || `${page.data.name} · ${t('app.name')}`;
+    const desc = site.data?.seoDescription || page.data.tagline;
+    if (desc) {
+      let m = document.querySelector('meta[name="description"]');
+      if (!m) { m = document.createElement('meta'); m.setAttribute('name', 'description'); document.head.appendChild(m); }
+      m.setAttribute('content', desc);
+    }
+  }, [page.data, site.data, t]);
 
   const isPatient = status === 'authenticated' && user?.userType === 'PATIENT';
   const startBooking = (d: PublicDoctor) => {
@@ -84,7 +99,14 @@ export function ClinicPublicPage() {
         {status === 'authenticated' && !isPatient && clinic && (
           <Alert severity="info" sx={{ mb: 2 }}>{t('publicPage.staffViewing')}</Alert>
         )}
+        {clinic && site.data?.heroTitle && (
+          <Box sx={{ mb: 2, p: { xs: 2.5, md: 4 }, borderRadius: 3, color: '#fff', bgcolor: site.data.primaryColor ?? 'primary.main' }}>
+            <Typography variant="h3" component="p">{site.data.heroTitle}</Typography>
+          </Box>
+        )}
         {clinic && <PublicClinicView page={clinic} onBook={isPatient || status !== 'authenticated' ? startBooking : undefined} />}
+        {clinic && site.data && <SiteExtras site={site.data} />}
+        {clinic && <SiteFaq slug={slug} />}
       </Container>
 
       {booking && clinic && (
@@ -102,6 +124,10 @@ export function ClinicPublicPage() {
       )}
       <Snackbar open={booked} autoHideDuration={6000} onClose={() => setBooked(false)} message={t('appointments.booked')}
         action={<Button color="inherit" size="small" onClick={() => navigate('/me')}>{t('directory.seeAppointments')}</Button>} />
+      {clinic && site.data?.showAssistant && (
+        <AssistantWidget slug={slug} color={site.data.primaryColor}
+          onBook={() => { const d = clinic.doctors.find((x) => x.bookable); if (d) startBooking(d); }} />
+      )}
       <Snackbar open={copied} autoHideDuration={3000} onClose={() => setCopied(false)} message={t('publicPage.linkCopied')} />
     </Box>
   );

@@ -12,6 +12,7 @@ import { formatDate } from '@/components/format';
 import { useCan } from '@/permissions/Can';
 import type { MedicalDocument } from '@/types/api';
 import { documentsApi, formatBytes } from './documentsApi';
+import { platformApi } from '@/modules/platform/platformApi';
 
 export function DocumentViewerDialog({ doc, onClose, onChanged }: { doc: MedicalDocument; onClose: () => void; onChanged: () => void }) {
   const { t, i18n } = useTranslation();
@@ -35,6 +36,8 @@ export function DocumentViewerDialog({ doc, onClose, onChanged }: { doc: Medical
   }, [doc.id, canOpen, previewable]);
 
   const download = useMutation({ mutationFn: () => documentsApi.download(doc) });
+  const dicom = useQuery({ queryKey: ['dicom-status'], queryFn: platformApi.dicomStatus, enabled: doc.mediaKind === 'DICOM', staleTime: 300_000 });
+  const viewer = useMutation({ mutationFn: () => platformApi.openViewer(doc.id), onSuccess: (l) => { window.open(l.ohif, '_blank', 'noopener'); } });
   const retire = useMutation({ mutationFn: () => documentsApi.markError(doc.id, reason), onSuccess: () => { onChanged(); onClose(); } });
 
   return (
@@ -55,7 +58,13 @@ export function DocumentViewerDialog({ doc, onClose, onChanged }: { doc: Medical
             : <Alert severity="info" variant="outlined">{t('documents.notScanned')}</Alert>}
           {doc.description && <Typography sx={{ whiteSpace: 'pre-wrap' }}>{doc.description}</Typography>}
           {!canOpen && <Alert severity="warning">{t('documents.noViewPermission')}</Alert>}
-          {canOpen && !previewable && <Alert severity="info">{doc.mediaKind === 'DICOM' ? t('documents.dicomHint') : t('documents.noPreview')}</Alert>}
+          {canOpen && !previewable && !(doc.mediaKind === 'DICOM' && dicom.data?.enabled) && <Alert severity="info">{doc.mediaKind === 'DICOM' ? t('documents.dicomHint') : t('documents.noPreview')}</Alert>}
+          {doc.mediaKind === 'DICOM' && dicom.data?.enabled && (
+            <Alert severity="info" action={<Button color="inherit" loading={viewer.isPending} disabled={doc.dicomStatus !== 'STORED'} onClick={() => viewer.mutate()}>{t('dicom.open')}</Button>}>
+              {doc.dicomStatus === 'STORED' ? t('dicom.ready') : doc.dicomStatus === 'FAILED' ? t('dicom.failed') : t('dicom.preparing')}
+            </Alert>
+          )}
+          <ErrorAlert error={viewer.error} />
           {canOpen && previewable && !url && !error && <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}><CircularProgress /></Box>}
           {url && doc.mediaKind === 'IMAGE' && (
             <Box sx={{ overflow: 'auto', maxHeight: '70vh', textAlign: 'center', bgcolor: '#111', borderRadius: 1 }}>

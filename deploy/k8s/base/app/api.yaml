@@ -1,0 +1,139 @@
+# The Spring Boot API. Several copies run side by side: live updates go through RabbitMQ (REALTIME_BROKER=relay),
+# files through SeaweedFS (S3), background jobs are claimed atomically in MongoDB, so any copy can serve any request.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: smart-clinic
+  labels: { app: api }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: api }
+  template:
+    metadata:
+      labels: { app: api }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: /actuator/prometheus
+    spec:
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          # Spread copies over machines when there are several (no effect on a single machine).
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: { matchLabels: { app: api } }
+      containers:
+        - name: api
+          image: smart-clinic-api
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 8081 }
+          # Order matters: later sources win. Defaults → your .env → cluster wiring below.
+          envFrom:
+            - configMapRef: { name: api-defaults }
+            - secretRef: { name: smart-clinic-env }
+          env:
+            - { name: MANAGEMENT_PORT, value: "8081" }
+            - { name: TRUST_FORWARDED_FOR, value: "true" }
+            - { name: REFRESH_COOKIE_SECURE, value: "true" }
+            - { name: SHUTDOWN_GRACE, value: 25s }
+            - name: WEB_BASE_URL
+              valueFrom: { secretKeyRef: { name: smart-clinic-cluster, key: WEB_BASE_URL } }
+            - name: ALLOWED_ORIGINS
+              valueFrom: { secretKeyRef: { name: smart-clinic-cluster, key: ALLOWED_ORIGINS } }
+            # Database: replica set in smart-clinic-data, app user with read/write on smart_clinic_db only.
+            - name: MONGODB_URI
+              valueFrom: { secretKeyRef: { name: smart-clinic-cluster, key: MONGODB_URI } }
+            # Valkey (open-source Redis): sign-in rate limits.
+            - { name: REDIS_HOST, value: valkey.smart-clinic-data.svc.cluster.local }
+            - { name: REDIS_PORT, value: "6379" }
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: smart-clinic-cluster, key: VALKEY_PASSWORD } }
+            # Uploaded files: SeaweedFS S3, shared by all copies.
+            - { name: STORAGE_TYPE, value: s3 }
+            - { name: S3_ENDPOINT, value: "http://seaweedfs.smart-clinic-data.svc.cluster.local:8333" }
+            - { name: S3_REGION, value: us-east-1 }
+            - { name: S3_BUCKET, value: smart-clinic-documents }
+            - { name: S3_PATH_STYLE, value: "true" }
+            - { name: S3_CREATE_BUCKET, value: "true" }
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: smart-clinic-cluster, key: S3_ACCESS_KEY } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: smart-clinic-cluster, key: S3_SECRET_KEY } }
+            # Live updates between copies: RabbitMQ STOMP.
+            - { name: REALTIME_BROKER, value: relay }
+            - { name: REALTIME_RELAY_HOST, value: rabbitmq.smart-clinic-data.svc.cluster.local }
+            - { name: REALTIME_RELAY_PORT, value: "61613" }
+            - name: REALTIME_RELAY_LOGIN
+              valueFrom: { secretKeyRef: { name: smart-clinic-cluster, key: RABBITMQ_USER } }
+            - name: REALTIME_RELAY_PASSCODE
+              valueFrom: { secretKeyRef: { name: smart-clinic-cluster, key: RABBITMQ_PASSWORD } }
+            - { name: CLAMAV_HOST, value: clamav.smart-clinic-data.svc.cluster.local }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: management }
+            periodSeconds: 5
+            failureThreshold: 60          # up to 5 minutes for the first start
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: management }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: management }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            # Give Traefik a moment to stop sending new requests before the app starts shutting down.
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            requests: { cpu: 250m, memory: 768Mi }
+            limits: { memory: 1536Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: smart-clinic
+  labels: { app: api }
+spec:
+  selector: { app: api }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+# Health and metrics port for Prometheus — inside the cluster only, never on the ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-management
+  namespace: smart-clinic
+  labels: { app: api }
+spec:
+  selector: { app: api }
+  ports:
+    - { name: management, port: 8081, targetPort: management }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+  namespace: smart-clinic
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: api }

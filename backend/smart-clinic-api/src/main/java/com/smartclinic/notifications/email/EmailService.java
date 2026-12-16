@@ -30,7 +30,8 @@ public class EmailService {
             Map.entry("prescription-ready", List.of("name", "doctor", "clinic")),
             Map.entry("followup-started", List.of("name", "doctor")),
             Map.entry("followup-checkin", List.of("name", "doctor")),
-            Map.entry("followup-reply", List.of("name", "doctor")));
+            Map.entry("followup-reply", List.of("name", "doctor")),
+            Map.entry("clinic-message", List.of("clinic", "text")));
 
     private final MessageSource messages;
     private final EmailTransport transport;

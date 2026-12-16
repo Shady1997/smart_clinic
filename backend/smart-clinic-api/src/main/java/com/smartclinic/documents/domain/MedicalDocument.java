@@ -54,4 +54,8 @@ public class MedicalDocument extends BaseDocument {
     private String removalReason;
     private String removedBy;
     private Instant removedAt;
+    /** DICOM files are also stored in the image archive (Orthanc) when it is installed, for the web viewer. */
+    private String dicomStatus;
+    private String dicomStudyUid;
+    private String orthancStudyId;
 }

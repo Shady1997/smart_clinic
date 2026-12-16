@@ -18,7 +18,8 @@ import java.time.LocalDate;
         @CompoundIndex(name = "clinic_mrn", def = "{'clinicId': 1, 'medicalRecordNumber': 1}", unique = true),
         @CompoundIndex(name = "clinic_name", def = "{'clinicId': 1, 'searchName': 1}"),
         @CompoundIndex(name = "clinic_phone", def = "{'clinicId': 1, 'demographics.phone': 1}"),
-        @CompoundIndex(name = "patient", def = "{'patientId': 1}")
+        @CompoundIndex(name = "patient", def = "{'patientId': 1}"),
+        @CompoundIndex(name = "clinic_tags", def = "{'clinicId': 1, 'tags': 1}")
 })
 public class PatientClinicLink extends BaseDocument {
     private String patientId;
@@ -32,6 +33,10 @@ public class PatientClinicLink extends BaseDocument {
     private LocalDate dateOfBirth;
     private String status = "ACTIVE";
     private RegistrationSource linkSource;
+    /** Clinic labels such as Diabetic, VIP, Pregnant (chips on the record; search filter). */
+    private java.util.List<String> tags = new java.util.ArrayList<>();
+    /** When this record was merged into another one: the record that was kept. */
+    private String mergedIntoPatientId;
     /** Reference into patient_consents once SC-048 lands. */
     private String consentReference;
 }

@@ -1,0 +1,142 @@
+# RabbitMQ (MPL 2.0) with its STOMP plugin: carries live updates (chat, notifications, calls) between the copies
+# of the API. Nothing is stored long-term; per-session queues expire an hour after their user disconnects.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+  namespace: smart-clinic-data
+data:
+  enabled_plugins: "[rabbitmq_management,rabbitmq_stomp]."
+  rabbitmq.conf: |
+    loopback_users.guest = true
+    stomp.listeners.tcp.1 = 61613
+    # Live updates are small and short-lived.
+    vm_memory_high_watermark.relative = 0.6
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: smart-clinic-data
+spec:
+  selector: { app: rabbitmq }
+  ports:
+    - { name: stomp, port: 61613 }
+    - { name: management, port: 15672 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-headless
+  namespace: smart-clinic-data
+spec:
+  clusterIP: None
+  selector: { app: rabbitmq }
+  ports:
+    - { name: amqp, port: 5672 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  namespace: smart-clinic-data
+  labels: { app: rabbitmq }
+spec:
+  serviceName: rabbitmq-headless
+  replicas: 1
+  selector:
+    matchLabels: { app: rabbitmq }
+  template:
+    metadata:
+      labels: { app: rabbitmq }
+    spec:
+      securityContext:
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4.1-management-alpine
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
+          ports:
+            - { name: stomp, containerPort: 61613 }
+            - { name: management, containerPort: 15672 }
+          readinessProbe:
+            exec: { command: ["rabbitmq-diagnostics", "-q", "check_port_connectivity"] }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 15
+          livenessProbe:
+            exec: { command: ["rabbitmq-diagnostics", "-q", "ping"] }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/rabbitmq }
+            - { name: config, mountPath: /etc/rabbitmq/enabled_plugins, subPath: enabled_plugins }
+            - { name: config, mountPath: /etc/rabbitmq/conf.d/20-smart-clinic.conf, subPath: rabbitmq.conf }
+      volumes:
+        - name: config
+          configMap: { name: rabbitmq-config }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+# Each browser session gets its own queue on RabbitMQ. This rule deletes a queue an hour after nobody uses it,
+# and drops undelivered live updates after a minute (the app reloads from the database anyway).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rabbitmq-policy
+  namespace: smart-clinic-data
+spec:
+  backoffLimit: 40
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: { app: rabbitmq-policy }
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: policy
+          image: curlimages/curl:8.11.1
+          env:
+            - name: RMQ_USER
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
+            - name: RMQ_PASS
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
+          command:
+            - sh
+            - -c
+            - |
+              until curl -fsS -u "$RMQ_USER:$RMQ_PASS" http://rabbitmq.smart-clinic-data.svc.cluster.local:15672/api/overview >/dev/null; do
+                echo "waiting for RabbitMQ…"; sleep 5
+              done
+              curl -fsS -u "$RMQ_USER:$RMQ_PASS" -X PUT -H 'content-type: application/json' \
+                http://rabbitmq.smart-clinic-data.svc.cluster.local:15672/api/policies/%2F/live-update-queues \
+                -d '{"pattern":"-user","apply-to":"queues","priority":0,"definition":{"expires":3600000,"message-ttl":60000}}'
+              echo "policy live-update-queues set"
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }

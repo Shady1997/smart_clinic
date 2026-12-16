@@ -13,7 +13,7 @@ import java.time.Instant;
 @Setter
 @Document("stock_movements")
 public class StockMovement extends BaseDocument {
-    public enum Type { RECEIVED, DISPENSED, ADJUSTED, EXPIRED_REMOVED }
+    public enum Type { RECEIVED, DISPENSED, ADJUSTED, EXPIRED_REMOVED, TRANSFER_OUT, TRANSFER_IN }
 
     private String clinicId;
     @Indexed
