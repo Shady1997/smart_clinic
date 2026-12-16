@@ -38,6 +38,7 @@ public class GrowthReference {
     private final Map<Indicator, Map<Sex, List<Lms>>> tables = new EnumMap<>(Indicator.class);
     private boolean official;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public GrowthReference(@Value("${app.growth.tables-dir:}") String dir) {
         loadBuiltIn();
         if (dir != null && !dir.isBlank()) loadOfficial(name -> {

@@ -60,7 +60,7 @@ public class SecurityConfig {
                         ErrorCode.UNAUTHENTICATED.name(), "Sign in to continue.", null));
             }))
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterAfter(apiKeyFilter, com.smartclinic.identity.service.JwtAuthFilter.class);
+            .addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
