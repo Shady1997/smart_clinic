@@ -58,7 +58,7 @@ public class SupportService {
         t.setOrganizationId(ctx.organizationId());
         t.setOrganizationName(orgs.findById(ctx.organizationId()).map(o -> o.getName()).orElse(null));
         t.setClinicId(ctx.clinicId());
-        t.setCreatedBy(ctx.userId());
+        t.setOpenedBy(ctx.userId());
         t.setCreatedByName(names.displayName(ctx.userId()));
         t.setSubject(subject);
         t.setCategory(in.category() == null ? SupportTicket.Category.OTHER : in.category());
@@ -112,7 +112,7 @@ public class SupportService {
         if (in != null && in.text() != null && !in.text().isBlank()) {
             t.getMessages().add(message(supportUserId, true, in.text()));
             t.setUnreadByClinic(true);
-            notifications.notify(t.getCreatedBy(), NotificationType.SUPPORT_REPLY, t.getOrganizationId(), t.getClinicId(),
+            notifications.notify(t.getOpenedBy(), NotificationType.SUPPORT_REPLY, t.getOrganizationId(), t.getClinicId(),
                     Map.of("number", t.getNumber()), "/support");
         }
         t.setStatus(in == null || in.status() == null ? SupportTicket.Status.WAITING_FOR_CLINIC : in.status());

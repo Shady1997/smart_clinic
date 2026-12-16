@@ -24,7 +24,7 @@ public class SupportTicket extends BaseDocument {
     private String organizationId;
     private String organizationName;
     private String clinicId;
-    private String createdBy;
+    private String openedBy;
     private String createdByName;
     private String subject;
     private Category category = Category.OTHER;
