@@ -109,6 +109,10 @@ cmd_install() {
     curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --secrets-encryption --write-kubeconfig-mode 600" sh -
   else
     say "K3s is already installed: $(k3s --version | head -1)"
+    if ! systemctl is-active --quiet k3s; then
+      say "K3s was stopped — starting it"
+      sudo systemctl start k3s
+    fi
   fi
   say "Giving your user access to the cluster (~/.kube/config)"
   mkdir -p "$HOME/.kube"
@@ -486,5 +490,5 @@ case "${1:-help}" in
     warn "This removes K3s and EVERYTHING stored in the cluster (database, files). Backups in $(backup_root)/k8s are kept."
     read -rp "Type delete everything to continue: " a; [[ "$a" == "delete everything" ]] || die "Cancelled."
     sudo /usr/local/bin/k3s-uninstall.sh ;;
-  *) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0" ;;
 esac
