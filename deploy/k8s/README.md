@@ -146,6 +146,7 @@ metrics on the `api-management` Service (port 8081, with `prometheus.io/*` annot
 | Symptom | Fix |
 |---|---|
 | `api` pods restart a few times on the first deploy | Normal while the database user is being created; it settles in 1-3 min. |
+| `rabbitmq-0` in CrashLoopBackOff, log says "Cookie file … must be accessible by owner only" | Fixed in the manifests (the pod now resets the file's permissions before starting): `bash deploy/k8s/k8s.sh deploy --no-build`. |
 | Chat says "Reconnecting…" / "Broker not available" | The API can't sign in to RabbitMQ (usually the password in `.env` changed after RabbitMQ's first start): `bash deploy/k8s/k8s.sh realtime`. `deploy` also does this every time. |
 | `ngrok` pod restarts with "already online" | The Docker ngrok still runs: `bash deploy/ngrok/tunnel.sh down`. |
 | Uploads fail with "scanner unavailable" | ClamAV is still downloading signatures (up to 15 min on first start): `k8s.sh logs clamav`. |
