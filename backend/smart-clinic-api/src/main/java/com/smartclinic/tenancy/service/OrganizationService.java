@@ -157,9 +157,30 @@ public class OrganizationService {
     }
 
     public Organization updateName(TenantContext ctx, String orgId, String name, String language) {
+        return updateDetails(ctx, orgId, name, language, null, null);
+    }
+
+    /**
+     * Name, language, country and time zone. Changing the country also sets its currency for new invoices
+     * (invoices already issued keep theirs). Clinics keep their own time zone.
+     */
+    public Organization updateDetails(TenantContext ctx, String orgId, String name, String language, String countryCode, String timezone) {
         var org = get(ctx, orgId);
         org.setName(name.trim());
         if (language != null) org.setDefaultLanguage(language);
+        if (countryCode != null && !countryCode.isBlank() && !countryCode.equalsIgnoreCase(org.getCountryCode())) {
+            var country = countries.require(countryCode.toUpperCase(java.util.Locale.ROOT));
+            org.setCountryCode(country.code());
+            org.setDefaultCurrency(country.currency());
+            if (timezone == null || timezone.isBlank()) org.setTimezone(country.defaultTimezone());
+        }
+        if (timezone != null && !timezone.isBlank()) {
+            try {
+                org.setTimezone(java.time.ZoneId.of(timezone.strip()).getId());
+            } catch (java.time.DateTimeException e) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Unknown time zone.");
+            }
+        }
         org = orgs.save(org);
         audit.record("ORGANIZATION_UPDATED", "Organization", orgId, AuditOutcome.SUCCESS, Map.of());
         return org;

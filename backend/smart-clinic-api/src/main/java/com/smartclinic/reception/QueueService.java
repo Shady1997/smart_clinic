@@ -34,7 +34,8 @@ public class QueueService {
     public record Entry(String appointmentId, int number, String patientName, String doctorId, String doctorName, Instant checkedInAt,
                         Instant calledAt, String room, int estimatedMinutes, AppointmentStatus status) {}
     public record Board(String clinicName, List<PublicEntry> nowServing, List<PublicEntry> waiting, int minutesPerPatient, Instant at) {}
-    public record PublicEntry(int number, String doctorName, String room, int estimatedMinutes) {}
+    /** calledAt lets the TV announce a patient again when reception calls the same number twice. */
+    public record PublicEntry(int number, String doctorName, String room, int estimatedMinutes, Instant calledAt) {}
     public record DisplayInfo(String token, String tvPath, String checkInPath) {}
     public record SelfCheckIn(int number, String doctorName, LocalTime time, int estimatedMinutes, int ahead) {}
 
@@ -103,9 +104,9 @@ public class QueueService {
         List<PublicEntry> serving = list.stream().filter(e -> e.calledAt() != null && e.calledAt().isAfter(recent))
                 .collect(Collectors.groupingBy(e -> String.valueOf(e.doctorId()), Collectors.maxBy(Comparator.comparing(Entry::calledAt))))
                 .values().stream().flatMap(Optional::stream).sorted(Comparator.comparing(Entry::calledAt).reversed())
-                .map(e -> new PublicEntry(e.number(), e.doctorName(), e.room(), 0)).toList();
+                .map(e -> new PublicEntry(e.number(), e.doctorName(), e.room(), 0, e.calledAt())).toList();
         List<PublicEntry> waiting = list.stream().filter(e -> e.status() == AppointmentStatus.CHECKED_IN && e.calledAt() == null)
-                .map(e -> new PublicEntry(e.number(), e.doctorName(), null, e.estimatedMinutes())).limit(30).toList();
+                .map(e -> new PublicEntry(e.number(), e.doctorName(), null, e.estimatedMinutes(), null)).limit(30).toList();
         return new Board(c.getName(), serving, waiting, minutesPerPatient(c), Instant.now());
     }
 
@@ -136,17 +137,26 @@ public class QueueService {
                 mine.map(Entry::estimatedMinutes).orElse(0), ahead);
     }
 
-    /** Estimated wait: patients ahead for the same doctor × average minutes per patient today. */
+    /**
+     * Estimated wait, per doctor: what is left of the patient being seen now, plus the patients ahead × that doctor's
+     * average minutes per patient today — and never less than the time until the patient's own booked time.
+     */
     List<Entry> entries(Clinic c, List<Appointment> list) {
-        int per = minutesPerPatient(c);
+        Instant now = Instant.now();
+        Map<String, List<Instant>> calls = callsByDoctor(c);
         Map<String, Integer> aheadByDoctor = new HashMap<>();
         List<Appointment> sorted = list.stream().sorted(Comparator.comparing(a -> a.getQueueNumber() == null ? Integer.MAX_VALUE : a.getQueueNumber())).toList();
         List<Entry> out = new ArrayList<>();
         for (Appointment a : sorted) {
             int est = 0;
             if (a.getStatus() == AppointmentStatus.CHECKED_IN && a.getCalledAt() == null) {
-                int ahead = aheadByDoctor.merge(String.valueOf(a.getDoctorId()), 1, Integer::sum) - 1;
-                est = ahead * per;
+                String doctor = String.valueOf(a.getDoctorId());
+                List<Instant> doctorCalls = calls.getOrDefault(doctor, List.of());
+                int per = perPatient(doctorCalls);
+                int ahead = aheadByDoctor.merge(doctor, 1, Integer::sum) - 1;
+                long sinceLastCall = doctorCalls.isEmpty() ? -1 : Duration.between(doctorCalls.getLast(), now).toMinutes();
+                long untilBooked = a.getStartAt() == null ? 0 : Duration.between(now, a.getStartAt()).toMinutes();
+                est = estimate(per, ahead, sinceLastCall, untilBooked);
             }
             out.add(new Entry(a.getId(), a.getQueueNumber() == null ? 0 : a.getQueueNumber(), a.getPatientName(), a.getDoctorId(), a.getDoctorName(),
                     a.getCheckedInAt(), a.getCalledAt(), a.getRoom(), est, a.getStatus()));
@@ -154,13 +164,48 @@ public class QueueService {
         return out;
     }
 
-    /** Average minutes between consecutive calls today (needs 3 calls), otherwise the default. */
+    /**
+     * @param per          that doctor's minutes per patient
+     * @param ahead        patients waiting before this one for the same doctor
+     * @param sinceLastCall minutes since the doctor called the patient now in the room (-1: nobody called yet)
+     * @param untilBooked  minutes until this patient's booked time (negative when it has passed)
+     */
+    static int estimate(int per, int ahead, long sinceLastCall, long untilBooked) {
+        long current = sinceLastCall < 0 ? 0 : Math.max(0, per - sinceLastCall); // what's left of the current consultation
+        long queue = current + (long) ahead * per;
+        return (int) Math.max(queue, Math.max(0, untilBooked));
+    }
+
+    /** Today's call times per doctor, oldest first. */
+    private Map<String, List<Instant>> callsByDoctor(Clinic c) {
+        Map<String, List<Instant>> out = new HashMap<>();
+        for (Appointment a : mongo.find(new Query(dayCriteria(c).and("calledAt").ne(null)), Appointment.class)) {
+            out.computeIfAbsent(String.valueOf(a.getDoctorId()), k -> new ArrayList<>()).add(a.getCalledAt());
+        }
+        out.values().forEach(l -> l.sort(Comparator.naturalOrder()));
+        return out;
+    }
+
+    /**
+     * Average gap between one doctor's consecutive calls today (needs 3 calls), ignoring breaks longer than an hour;
+     * otherwise the default.
+     */
+    static int perPatient(List<Instant> calls) {
+        List<Long> gaps = new ArrayList<>();
+        for (int i = 1; i < calls.size(); i++) {
+            long m = Duration.between(calls.get(i - 1), calls.get(i)).toMinutes();
+            if (m >= 1 && m <= 60) gaps.add(m);
+        }
+        if (gaps.size() < 2) return DEFAULT_MINUTES_PER_PATIENT;
+        long avg = Math.round(gaps.stream().mapToLong(Long::longValue).average().orElse(DEFAULT_MINUTES_PER_PATIENT));
+        return (int) Math.max(5, Math.min(60, avg));
+    }
+
+    /** For the TV header: the average over the clinic's doctors. */
     int minutesPerPatient(Clinic c) {
-        List<Instant> calls = todays(c, List.of(AppointmentStatus.CHECKED_IN, AppointmentStatus.COMPLETED)).stream()
-                .map(Appointment::getCalledAt).filter(Objects::nonNull).sorted().toList();
-        if (calls.size() < 3) return DEFAULT_MINUTES_PER_PATIENT;
-        long minutes = Duration.between(calls.get(0), calls.get(calls.size() - 1)).toMinutes() / (calls.size() - 1);
-        return (int) Math.max(5, Math.min(60, minutes));
+        var calls = callsByDoctor(c);
+        if (calls.isEmpty()) return DEFAULT_MINUTES_PER_PATIENT;
+        return (int) Math.round(calls.values().stream().mapToInt(QueueService::perPatient).average().orElse(DEFAULT_MINUTES_PER_PATIENT));
     }
 
     private List<Appointment> todays(Clinic c, List<AppointmentStatus> statuses) {

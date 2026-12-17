@@ -35,11 +35,13 @@ export function PatientProfilePage() {
   const q = useQuery({ queryKey: ['self-profile'], queryFn: () => api<SelfProfile | null>({ url: '/me/patient-profile' }) });
   const requests = useQuery({ queryKey: ['data-requests'], queryFn: privacyApi.myRequests });
   const deletionPending = !!requests.data?.some((r) => r.status === 'PENDING');
-  const { register, handleSubmit, reset, formState } = useForm<Form>({ defaultValues: { fullName: user?.displayName ?? '', gender: 'UNSPECIFIED' } });
+  const { register, handleSubmit, reset, formState } = useForm<Form>({ defaultValues: { fullName: user?.displayName ?? '', phone: user?.phone ?? '', gender: 'UNSPECIFIED' } });
 
   useEffect(() => {
-    if (q.data) reset({ ...q.data.profile, dateOfBirth: q.data.dateOfBirth, gender: q.data.gender });
-  }, [q.data, reset]);
+    // Before the first save, start from the account's name and the mobile number given at sign-up.
+    if (q.data) reset({ ...q.data.profile, phone: q.data.profile.phone || user?.phone || '', dateOfBirth: q.data.dateOfBirth, gender: q.data.gender });
+    else if (q.isSuccess && user) reset({ fullName: user.displayName ?? '', phone: user.phone ?? '', gender: 'UNSPECIFIED' });
+  }, [q.data, q.isSuccess, user, reset]);
 
   const onSubmit = handleSubmit(async (f) => {
     setError(null);

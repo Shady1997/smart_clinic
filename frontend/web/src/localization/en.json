@@ -461,7 +461,10 @@
     "exportTitle": "Download all your data",
     "exportHint": "Your clinics' data belongs to you. Download everything (patients, visits, prescriptions, appointments, cash desk…) as one ZIP of JSON files. Uploaded files are kept in the server backup.",
     "exporting": "Preparing…",
-    "exportButton": "Download all data"
+    "exportButton": "Download all data",
+    "orgDetails": "Organization details",
+    "timezone": "Time zone",
+    "countryChange": "New invoices will use {{currency}}. Invoices already issued keep their currency."
   },
   "connect": {
     "open": "Connect with code",
@@ -2942,14 +2945,22 @@
     "qrAlt": "QR code for self check-in",
     "qrPrintText": "Scan to check in — امسح الرمز لتسجيل الحضور",
     "printQr": "Print",
-    "replaceLink": "Replace link"
+    "replaceLink": "Replace link",
+    "announceHere": "Announce here too"
   },
   "tv": {
     "nowServing": "Now serving",
     "next": "Next",
     "waitingToStart": "Welcome",
     "about": "~{{count}} min",
-    "announce": "Number {{number}}, {{room}}"
+    "announce": "Number {{number}}, {{room}}",
+    "announceRoom": "Number {{number}}, please go to {{room}}",
+    "announceDoctor": "Number {{number}}, please go to {{doctor}}",
+    "announceNumber": "Number {{number}}, please",
+    "enableSound": "Turn on sound",
+    "soundTest": "Sound is on",
+    "noVoice": "This device has no voice for this language installed; only the chime will play. Install the language's voice in the system settings (Speech / Text-to-speech).",
+    "now": "Next"
   },
   "checkin": {
     "title": "Check in",
@@ -3748,5 +3759,10 @@
     "onFor": "Always on for (organization IDs)",
     "offFor": "Always off for (organization IDs)",
     "idsHelp": "One per line."
+  },
+  "account": {
+    "title": "Your account",
+    "language": "Language",
+    "saved": "Saved"
   }
 }

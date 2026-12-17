@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { useTranslation } from 'react-i18next';
 import { YourDataCard } from '@/modules/privacy/YourDataCard';
+import { AccountCard } from '@/modules/account/AccountCard';
 import { useAuth as useAuthForData } from '@/modules/auth/AuthContext';
 import { api } from '@/services/api';
 import { ErrorAlert } from '@/components/ErrorAlert';
@@ -27,6 +28,7 @@ export function SecurityPage() {
 
   return (
     <Box sx={{ maxWidth: 640 }}>
+      <AccountCard />
       <Typography variant="h2" component="h1" sx={{ mb: 1 }}>{t('mfa.title')}</Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>{t('mfa.intro')}</Typography>
       <ErrorAlert error={status.error} onRetry={() => status.refetch()} />

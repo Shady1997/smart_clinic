@@ -40,6 +40,8 @@ public class AuthController {
     public record LoginResponse(String accessToken, Long expiresIn, boolean mfaRequired, String mfaToken) {}
     public record MeResponse(String id, String email, String displayName, String phone, UserType userType,
                              String preferredLanguage, boolean emailVerified, boolean mfaEnabled, boolean platformAdmin) {}
+    public record UpdateMeRequest(@NotBlank @Size(max = 120) String displayName, @Size(max = 30) String phone,
+                                  @Pattern(regexp = "ar|en") String preferredLanguage) {}
     public record RegisterResponse(String userId, boolean emailVerificationRequired) {}
 
     private final AuthService auth;
@@ -109,6 +111,12 @@ public class AuthController {
     public ApiResponse<Void> reset(@Valid @RequestBody ResetRequest r) {
         auth.resetPassword(r.token(), r.password());
         return ApiResponse.ok(null);
+    }
+
+    @PutMapping("/me")
+    public ApiResponse<MeResponse> updateMe(@Valid @RequestBody UpdateMeRequest r) {
+        auth.updateProfile(CurrentUser.require().userId(), r.displayName(), r.phone(), r.preferredLanguage());
+        return me();
     }
 
     @GetMapping("/me")

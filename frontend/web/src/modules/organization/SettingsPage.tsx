@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/services/api';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { useWorkspace } from './WorkspaceContext';
+import { OrganizationDetailsCard } from './OrganizationDetailsCard';
 import type { Organization } from '@/types/api';
 
 export function SettingsPage() {
@@ -33,6 +34,7 @@ export function SettingsPage() {
   return (
     <>
       <Typography variant="h2" component="h1" sx={{ mb: 3 }}>{t('settings.title')}</Typography>
+      <OrganizationDetailsCard organization={organization} />
       <ErrorAlert error={save.error} />
       <Card sx={{ mt: 2, maxWidth: 720 }}>
         <CardContent>

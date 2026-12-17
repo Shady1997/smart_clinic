@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, Chip, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, FormControlLabel, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import CampaignOutlined from '@mui/icons-material/CampaignOutlined';
 import TvOutlined from '@mui/icons-material/TvOutlined';
 import QRCode from 'qrcode';
@@ -9,7 +9,8 @@ import { ErrorAlert } from '@/components/ErrorAlert';
 import { formatDateTime } from '@/components/format';
 import { useCan } from '@/permissions/Can';
 import { useWorkspace } from '@/modules/organization/WorkspaceContext';
-import { receptionApi } from './receptionApi';
+import { receptionApi, type QueueEntry } from './receptionApi';
+import { announce, announcementText, unlockSound } from './announce';
 
 /** Waiting room: who is checked in with their number, "call next" to a room, the TV screen and the door QR code. */
 export function ReceptionPage() {
@@ -23,12 +24,19 @@ export function ReceptionPage() {
   const [room, setRoom] = useState(() => localStorage.getItem('sc.room') ?? '');
   const [doctor, setDoctor] = useState('');
   const [qr, setQr] = useState<string>('');
+  const [speak, setSpeak] = useState(() => { try { return localStorage.getItem('sc.announce') !== '0'; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem('sc.room', room); } catch { /* private mode */ } }, [room]);
+  useEffect(() => { try { localStorage.setItem('sc.announce', speak ? '1' : '0'); } catch { /* private mode */ } }, [speak]);
+  // Speaks the call at this desk too (useful when there is no TV screen, or as well as it).
+  const onCalled = (e: QueueEntry) => {
+    refresh();
+    if (speak) void announce(announcementText(t, { number: e.number, room: e.room, doctorName: e.doctorName, estimatedMinutes: 0 }), i18n.language);
+  };
   const checkInUrl = display.data ? `${window.location.origin}${display.data.checkInPath}` : '';
   useEffect(() => { if (checkInUrl) void QRCode.toDataURL(checkInUrl, { width: 240, margin: 1 }).then(setQr); }, [checkInUrl]);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['queue'] });
-  const next = useMutation({ mutationFn: () => receptionApi.callNext(doctor || undefined, room || undefined), onSuccess: refresh });
-  const call = useMutation({ mutationFn: (id: string) => receptionApi.call(id, room || undefined), onSuccess: refresh });
+  const next = useMutation({ mutationFn: () => receptionApi.callNext(doctor || undefined, room || undefined), onSuccess: onCalled });
+  const call = useMutation({ mutationFn: (id: string) => receptionApi.call(id, room || undefined), onSuccess: onCalled });
   const replace = useMutation({ mutationFn: receptionApi.replace, onSuccess: (d) => qc.setQueryData(['display', clinic?.id], d) });
   const doctors = useMemo(() => Array.from(new Map((queue.data ?? []).map((e) => [e.doctorId, e.doctorName])).entries()), [queue.data]);
   const waiting = (queue.data ?? []).filter((e) => !e.calledAt);
@@ -47,9 +55,10 @@ export function ReceptionPage() {
                   <MenuItem value="">{t('reception.anyDoctor')}</MenuItem>
                   {doctors.map(([id, name]) => <MenuItem key={id} value={id}>{name}</MenuItem>)}
                 </TextField>
-                <Button variant="contained" size="large" startIcon={<CampaignOutlined />} disabled={waiting.length === 0} loading={next.isPending} onClick={() => next.mutate()}>
+                <Button variant="contained" size="large" startIcon={<CampaignOutlined />} disabled={waiting.length === 0} loading={next.isPending} onClick={() => { if (speak) unlockSound(); next.mutate(); }}>
                   {t('reception.callNext')}
                 </Button>
+                <FormControlLabel control={<Checkbox checked={speak} onChange={(e) => { setSpeak(e.target.checked); if (e.target.checked) unlockSound(); }} />} label={t('reception.announceHere')} />
               </Stack>
               {next.data && <Alert severity="success" sx={{ mt: 1.5 }}>{t('reception.called', { number: next.data.number, name: next.data.patientName })}</Alert>}
             </CardContent></Card>
@@ -67,7 +76,7 @@ export function ReceptionPage() {
                       <TableCell>{e.patientName}</TableCell><TableCell>{e.doctorName}</TableCell>
                       <TableCell>{formatDateTime(e.checkedInAt, i18n.language)}</TableCell>
                       <TableCell>{t('reception.minutes', { count: e.estimatedMinutes })}</TableCell>
-                      <TableCell align="right">{canCall && <Button size="small" onClick={() => call.mutate(e.appointmentId)}>{t('reception.call')}</Button>}</TableCell>
+                      <TableCell align="right">{canCall && <Button size="small" onClick={() => { if (speak) unlockSound(); call.mutate(e.appointmentId); }}>{t('reception.call')}</Button>}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -79,7 +88,7 @@ export function ReceptionPage() {
               <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('reception.calledToday')}</Typography>
               <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
                 {called.map((e) => <Chip key={e.appointmentId} label={`${e.number} · ${e.patientName ?? ''}${e.room ? ` · ${e.room}` : ''}`}
-                  onClick={canCall ? () => call.mutate(e.appointmentId) : undefined} />)}
+                  onClick={canCall ? () => { if (speak) unlockSound(); call.mutate(e.appointmentId); } : undefined} />)}
               </Stack>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{t('reception.recallHelp')}</Typography>
             </CardContent></Card>

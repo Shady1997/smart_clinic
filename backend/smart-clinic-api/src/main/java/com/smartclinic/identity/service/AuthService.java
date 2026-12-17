@@ -293,4 +293,26 @@ public class AuthService {
     private BusinessException invalidSession() {
         return new BusinessException(ErrorCode.INVALID_TOKEN, "Your session has ended. Sign in again.");
     }
+
+    /** The signed-in person edits their own name, mobile number and language. A blank phone removes it. */
+    public com.smartclinic.identity.domain.PlatformUser updateProfile(String userId, String displayName, String phone, String language) {
+        var u = users.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "Sign in to continue."));
+        if (displayName != null && !displayName.isBlank()) u.setDisplayName(displayName.strip());
+        u.setPhone(normalizePhone(phone));
+        if (language != null && language.matches("ar|en")) u.setPreferredLanguage(language);
+        u = users.save(u);
+        audit.recordAs(userId, "USER_PROFILE_UPDATED", "PlatformUser", userId, AuditOutcome.SUCCESS, Map.of());
+        return u;
+    }
+
+    /** "+20 100 123 4567", "0020-100…" or Arabic-Indic digits → "+201001234567"; blank → null. */
+    public static String normalizePhone(String phone) {
+        if (phone == null || phone.isBlank()) return null;
+        String p = com.smartclinic.common.model.Digits.toAscii(phone.strip()).replaceAll("[\\s\\-().]", "");
+        if (p.startsWith("00")) p = "+" + p.substring(2);
+        if (!p.matches("^\\+[1-9]\\d{6,14}$")) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Use international format, e.g. +201001234567");
+        }
+        return p;
+    }
 }

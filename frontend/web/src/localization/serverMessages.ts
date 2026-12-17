@@ -450,6 +450,10 @@ export const arServerMessages: Record<string, string> = {
   // Phase 5: integrations, SSO, emergency access, platform
   'Search by identifier or name.': 'ابحث بالمعرّف أو بالاسم.',
 
+  // Account and organization details
+  'Unknown time zone.': 'منطقة زمنية غير معروفة.',
+  'Use international format, e.g. +201001234567': 'اكتب الرقم بالصيغة الدولية، مثل +201001234567',
+
   // Generic request problems
   'Some fields are invalid.': 'بعض الحقول غير صحيحة. راجعها وحاول مرة أخرى.',
   'Request body is malformed.': 'تعذّرت قراءة البيانات المرسلة. أعد تحميل الصفحة وحاول مرة أخرى.',

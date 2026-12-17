@@ -31,7 +31,8 @@ public class OrganizationController {
                                             @NotNull @Valid ClinicRequest firstClinic) {}
     public record SettingsRequest(Boolean requireMfa, Boolean allowPatientSelfRegistration, Boolean aiEnabled, Boolean allowExternalAi) {}
     public record UpdateOrganizationRequest(@NotBlank @Size(max = 120) String name,
-                                            @Pattern(regexp = "ar|en") String defaultLanguage) {}
+                                            @Pattern(regexp = "ar|en") String defaultLanguage,
+                                            @Size(min = 2, max = 2) String countryCode, @Size(max = 60) String timezone) {}
 
     private final OrganizationService service;
     private final com.smartclinic.tenancy.service.OrganizationExportService exporter;
@@ -56,7 +57,7 @@ public class OrganizationController {
     @PutMapping("/organizations/{id}")
     @RequiresPermission(Permission.ORG_SETTINGS_UPDATE)
     public ApiResponse<Organization> update(@PathVariable String id, @Valid @RequestBody UpdateOrganizationRequest r) {
-        return ApiResponse.ok(service.updateName(TenantContexts.require(), id, r.name(), r.defaultLanguage()));
+        return ApiResponse.ok(service.updateDetails(TenantContexts.require(), id, r.name(), r.defaultLanguage(), r.countryCode(), r.timezone()));
     }
 
     @PutMapping("/organizations/{id}/settings")
