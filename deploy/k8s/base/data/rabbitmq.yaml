@@ -63,13 +63,16 @@ spec:
       initContainers:
         - name: cookie-permissions
           image: rabbitmq:4.1-management-alpine
-          command: ["sh", "-c", "if [ -f /var/lib/rabbitmq/.erlang.cookie ]; then chmod 600 /var/lib/rabbitmq/.erlang.cookie; fi"]
+          # Runs as root only to take the file back (owner rabbitmq 100:101, mode 600); nothing else.
+          command: ["sh", "-c", "f=/var/lib/rabbitmq/.erlang.cookie; if [ -f $f ]; then chown 100:101 $f && chmod 600 $f && ls -l $f; fi"]
           resources:
             requests: { cpu: 10m, memory: 16Mi }
             limits: { memory: 64Mi }
           securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
             allowPrivilegeEscalation: false
-            capabilities: { drop: [ALL] }
+            capabilities: { drop: [ALL], add: [CHOWN, FOWNER] }
           volumeMounts:
             - { name: data, mountPath: /var/lib/rabbitmq }
       containers:

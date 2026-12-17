@@ -304,6 +304,23 @@ remove_unused() { # parts switched off in .env since the last deploy (their stor
 # K8S_RABBITMQ_PASSWORD changed since, the API is refused and live updates say "Broker not available". So on every
 # deploy: make the user match .env (via rabbitmqctl inside the pod, which needs no password), give it rights on
 # the "/" vhost, set the queue clean-up rule, and check the STOMP plugin is on.
+# A StatefulSet never replaces a pod that is crash-looping: it waits for it to become healthy first, so a fix in the
+# pod's settings would never be used. Delete such pods when their settings are out of date; they come back new.
+replace_stuck_pods() {
+  local ns=$1 sts pod rev cur ready
+  for sts in $(kubectl -n "$ns" get statefulset -o jsonpath='{.items[*].metadata.name}'); do
+    rev="$(kubectl -n "$ns" get statefulset "$sts" -o jsonpath='{.status.updateRevision}')"
+    for pod in $(kubectl -n "$ns" get pods -l "app=$sts" -o jsonpath='{.items[*].metadata.name}'); do
+      cur="$(kubectl -n "$ns" get pod "$pod" -o jsonpath='{.metadata.labels.controller-revision-hash}')"
+      ready="$(kubectl -n "$ns" get pod "$pod" -o jsonpath='{.status.containerStatuses[0].ready}')"
+      if [[ -n "$rev" && "$cur" != "$rev" && "$ready" != true ]]; then
+        warn "$pod is not running and has old settings — replacing it"
+        kubectl -n "$ns" delete pod "$pod" --wait=false >/dev/null
+      fi
+    done
+  done
+}
+
 ensure_rabbitmq() {
   say "Checking the live-updates broker (RabbitMQ)"
   kubectl -n "$DATA" rollout status statefulset/rabbitmq --timeout=300s >/dev/null || { warn "RabbitMQ did not become ready: bash deploy/k8s/k8s.sh logs rabbitmq"; return 0; }
@@ -355,6 +372,7 @@ cmd_deploy() {
   # shellcheck disable=SC2086
   remove_unused $comps
   kubectl rollout restart -n "$APP" deploy/web >/dev/null 2>&1 || true   # picks up a changed cluster-info
+  sleep 3; replace_stuck_pods "$DATA"
   say "Waiting for the database"
   kubectl -n "$DATA" rollout status statefulset/mongo --timeout=600s
   kubectl -n "$DATA" wait --for=condition=complete job/mongo-init --timeout=600s >/dev/null || { kubectl -n "$DATA" logs job/mongo-init --tail=30; die "Database setup did not finish (log above)."; }
