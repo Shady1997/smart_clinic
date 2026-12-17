@@ -25,7 +25,7 @@ export function ChatInboxPage() {
   const wide = useMediaQuery(theme.breakpoints.up('md'));
   const qc = useQueryClient();
   const { clinic } = useWorkspace();
-  const { connected } = useRealtime();
+  const { connected, error: liveError } = useRealtime();
   const [params, setParams] = useSearchParams();
   const selected = params.get('session');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -57,7 +57,9 @@ export function ChatInboxPage() {
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, flexWrap: 'wrap' }}>
         <Typography variant="h2" component="h1" sx={{ flex: 1 }}>{t('chat.title')}</Typography>
-        <Chip size="small" variant="outlined" color={connected ? 'success' : 'default'} label={connected ? t('chat.live') : t('chat.reconnecting')} />
+        <Tooltip title={!connected && liveError ? liveError : ''}>
+          <Chip size="small" variant="outlined" color={connected ? 'success' : liveError ? 'warning' : 'default'} label={connected ? t('chat.live') : t('chat.reconnecting')} />
+        </Tooltip>
         <Button variant="outlined" onClick={() => setSettingsOpen(true)}>{t('chat.settings')}</Button>
       </Box>
       <ErrorAlert error={q.error} onRetry={() => q.refetch()} />

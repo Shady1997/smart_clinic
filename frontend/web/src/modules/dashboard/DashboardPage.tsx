@@ -215,15 +215,18 @@ function trend(today: number, yesterday: number, t: (k: string, o?: Record<strin
 }
 
 function Kpi({ icon, color, label, value, sub, to, loading, trend: spark }: { icon: JSX.Element; color: string; label: string; value: string; sub?: string; to?: string; loading?: boolean; trend?: number[] }) {
+  // Icon and text on one row, the small trend chart under them, so captions get the full width (and may wrap).
   const body = (
-    <CardContent sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-      <Box sx={{ width: 52, height: 52, borderRadius: 3, display: 'grid', placeItems: 'center', bgcolor: alpha(color, 0.14), color, flexShrink: 0, '& svg': { fontSize: 28 } }}>{icon}</Box>
-      {spark && <Box sx={{ order: 3, ms: 'auto', alignSelf: 'flex-end' }}><Sparkline values={spark} color={color} /></Box>}
-      <Box sx={{ minWidth: 0 }}>
-        <Typography variant="body2" color="text.secondary" noWrap>{label}</Typography>
-        {loading ? <Skeleton width={80} height={40} /> : <Typography sx={{ fontSize: { xs: 26, xl: 28 }, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap' }}>{value}</Typography>}
-        {sub && <Typography variant="body2" color="text.secondary" noWrap>{sub}</Typography>}
+    <CardContent>
+      <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <Box sx={{ width: 52, height: 52, borderRadius: 3, display: 'grid', placeItems: 'center', bgcolor: alpha(color, 0.14), color, flexShrink: 0, '& svg': { fontSize: 28 } }}>{icon}</Box>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.4 }}>{label}</Typography>
+          {loading ? <Skeleton width={80} height={40} /> : <Typography sx={{ fontSize: { xs: 26, xl: 28 }, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={value}>{value}</Typography>}
+          {sub && <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.4 }}>{sub}</Typography>}
+        </Box>
       </Box>
+      {spark && <Box sx={{ mt: 1, display: 'flex', justifyContent: 'flex-end' }}><Sparkline values={spark} color={color} width={120} /></Box>}
     </CardContent>
   );
   return (

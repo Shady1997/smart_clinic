@@ -13,7 +13,7 @@ type Listener = (e: ChatEvent) => void;
 export interface CallEvent { sessionId: string; type: string; from: 'DOCTOR' | 'PATIENT'; name?: string; data?: unknown }
 type CallListener = (e: CallEvent) => void;
 
-interface RealtimeValue { connected: boolean; onChat: (fn: Listener) => () => void; onCall: (fn: CallListener) => () => void }
+interface RealtimeValue { connected: boolean; error?: string; onChat: (fn: Listener) => () => void; onCall: (fn: CallListener) => () => void }
 const RealtimeContext = createContext<RealtimeValue>({ connected: false, onChat: () => () => undefined, onCall: () => () => undefined });
 
 /**
@@ -24,6 +24,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const qc = useQueryClient();
   const [connected, setConnected] = useState(false);
+  // Last reason the server gave for refusing or closing the live connection (shown to staff for diagnosis).
+  const [error, setError] = useState<string>();
   const listeners = useRef(new Set<Listener>());
   const callListeners = useRef(new Set<CallListener>());
 
@@ -42,6 +44,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       },
       onConnect: () => {
         setConnected(true);
+        setError(undefined);
         void qc.invalidateQueries({ queryKey: ['notifications'] });
         void qc.invalidateQueries({ queryKey: ['chat'] });
         client.subscribe('/user/queue/notifications', () => {
@@ -61,8 +64,17 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           callListeners.current.forEach((fn) => fn(e));
         });
       },
-      onWebSocketClose: () => setConnected(false),
-      onStompError: () => setConnected(false),
+      onWebSocketClose: (evt: CloseEvent) => {
+        setConnected(false);
+        if (evt.code !== 1000) setError((e) => e ?? `socket closed (${evt.code}${evt.reason ? `: ${evt.reason}` : ''})`);
+      },
+      onWebSocketError: () => setError((e) => e ?? 'socket error'),
+      onStompError: (frame) => {
+        setConnected(false);
+        const reason = frame.headers.message || frame.body || 'STOMP error';
+        setError(reason);
+        console.warn('[realtime] server refused the live connection:', reason, frame.body);
+      },
     });
     client.activate();
     return () => { void client.deactivate(); setConnected(false); };
@@ -70,9 +82,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<RealtimeValue>(() => ({
     connected,
+    error,
     onChat: (fn) => { listeners.current.add(fn); return () => { listeners.current.delete(fn); }; },
     onCall: (fn) => { callListeners.current.add(fn); return () => { callListeners.current.delete(fn); }; },
-  }), [connected]);
+  }), [connected, error]);
 
   return <RealtimeContext.Provider value={value}><VideoCallProvider>{children}</VideoCallProvider></RealtimeContext.Provider>;
 }

@@ -56,7 +56,9 @@ export function buildTheme(direction: 'rtl' | 'ltr', mode: PaletteMode) {
       MuiCard: {
         styleOverrides: { root: { border: `1px solid ${c.line}`, borderRadius: tokens.radius.panel, boxShadow: mode === 'light' ? '0 2px 12px rgba(23, 105, 224, 0.06)' : 'none' } },
       },
-      MuiTextField: { defaultProps: { fullWidth: true, size: 'small' } },
+      // Labels always sit above the box. Forms fill their fields after loading (react-hook-form reset), which MUI
+      // can't see, so a label inside the box would cover the value (and in RTL overlap the Arabic text).
+      MuiTextField: { defaultProps: { fullWidth: true, size: 'small', slotProps: { inputLabel: { shrink: true } } } },
       MuiTableCell: { styleOverrides: { head: { fontWeight: 600, color: c.inkMuted } } },
       MuiCssBaseline: {
         styleOverrides: {
