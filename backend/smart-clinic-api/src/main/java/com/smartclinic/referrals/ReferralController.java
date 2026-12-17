@@ -5,8 +5,6 @@ import com.smartclinic.authorization.Permission;
 import com.smartclinic.authorization.RequiresPermission;
 import com.smartclinic.authorization.TenantContexts;
 import com.smartclinic.common.api.ApiResponse;
-import com.smartclinic.common.error.BusinessException;
-import com.smartclinic.common.error.ErrorCode;
 import com.smartclinic.patients.repo.PatientRepository;
 import org.springframework.web.bind.annotation.*;
 
@@ -62,8 +60,7 @@ public class ReferralController {
 
     @GetMapping("/me/referrals")
     public ApiResponse<List<ReferralLetter>> mine() {
-        var p = patients.findByPlatformUserId(CurrentUser.require().userId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.PATIENT_NOT_FOUND, "Complete your patient profile first."));
-        return ApiResponse.ok(referrals.issuedFor(p.getId()));
+        return ApiResponse.ok(patients.findByPlatformUserId(CurrentUser.require().userId())
+                .map(p -> referrals.issuedFor(p.getId())).orElseGet(List::of));
     }
 }

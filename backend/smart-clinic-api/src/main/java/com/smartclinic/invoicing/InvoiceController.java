@@ -4,8 +4,6 @@ import com.smartclinic.authorization.Permission;
 import com.smartclinic.authorization.RequiresPermission;
 import com.smartclinic.authorization.TenantContexts;
 import com.smartclinic.common.api.ApiResponse;
-import com.smartclinic.common.error.BusinessException;
-import com.smartclinic.common.error.ErrorCode;
 import com.smartclinic.identity.service.CurrentUser;
 import com.smartclinic.patients.repo.PatientRepository;
 import org.springframework.web.bind.annotation.*;
@@ -84,8 +82,9 @@ public class InvoiceController {
     /** Patient portal: my invoices and balance. */
     @GetMapping("/me/invoices")
     public ApiResponse<PatientInvoiceService.Statement> mine() {
-        var p = patients.findByPlatformUserId(CurrentUser.require().userId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.PATIENT_NOT_FOUND, "Complete your patient profile first."));
-        return ApiResponse.ok(invoices.mine(p.getId()));
+        // A new patient without a saved profile simply has no invoices yet.
+        return ApiResponse.ok(patients.findByPlatformUserId(CurrentUser.require().userId())
+                .map(p -> invoices.mine(p.getId()))
+                .orElseGet(() -> new PatientInvoiceService.Statement(null, null, 0, 0, 0, 0, java.util.List.of())));
     }
 }
