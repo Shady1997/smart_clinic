@@ -41,6 +41,16 @@ if (Test-Path .env.ngrok) {
   Write-Host 'Moved your ngrok settings and keys from .env.ngrok into .env.'
 }
 
+# Settings added in newer versions: append them (with the example's value) so .env stays complete.
+$added = @(Read-Lines '.env.example' | Where-Object { $_ -match '^[A-Z][A-Z0-9_]*=' } | Where-Object {
+  $k = $_.Substring(0, $_.IndexOf('=')); -not ($lines | Where-Object { $_ -match "^$([regex]::Escape($k))=" }) })
+if ($added.Count -gt 0) {
+  $lines += ''
+  $lines += "# -- Added from .env.example on $(Get-Date -Format yyyy-MM-dd) (see .env.example for what each one does) --"
+  $lines += $added
+  Write-Host "Added $($added.Count) new setting(s) to .env: $(($added | ForEach-Object { $_.Substring(0, $_.IndexOf('=')) }) -join ' ')"
+}
+
 if (-not (Get-EnvValue $lines 'JWT_SECRET'))             { Set-EnvValue ([ref]$lines) 'JWT_SECRET' (New-Secret 64) }
 if (-not (Get-EnvValue $lines 'FIELD_ENCRYPTION_KEY'))   { Set-EnvValue ([ref]$lines) 'FIELD_ENCRYPTION_KEY' (New-Base64Key) }
 if (-not (Get-EnvValue $lines 'IDENTITY_HMAC_KEY'))      { Set-EnvValue ([ref]$lines) 'IDENTITY_HMAC_KEY' (New-Secret 48) }

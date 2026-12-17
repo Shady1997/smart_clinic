@@ -64,6 +64,7 @@ import { tokens } from '@/theme/tokens';
 import { alpha } from '@mui/material/styles';
 import { BrandLogo } from '@/components/BrandLogo';
 import type { Permission } from '@/types/api';
+import { isPageHidden, usePublicConfig } from '@/services/publicConfig';
 
 const SIDEBAR = 248;
 
@@ -81,6 +82,7 @@ export function AppLayout() {
   const knowledgeOn = useFeature('knowledge-base');
   const supportOn = useFeature('support-tickets');
   const fhirOn = useFeature('fhir-api');
+  const hiddenPages = usePublicConfig().data?.hiddenPages;
 
   const items: NavItem[] = [
     { to: '/', label: t('nav.dashboard'), icon: <TodayOutlined /> },
@@ -126,9 +128,12 @@ export function AppLayout() {
     { to: '/support', label: t('nav.support'), icon: <SupportAgentOutlined />, show: supportOn },
   ];
 
+  const menuPaths = items.map((i) => i.to);
+  const pageHidden = isPageHidden(location.pathname, hiddenPages, menuPaths);
+
   const nav = (
     <List sx={{ px: 1.5, py: 2 }} component="nav" aria-label={t('app.name')}>
-      {items.filter((i) => i.show !== false && (!i.perm || permissions.has(i.perm))).map((i) => (
+      {items.filter((i) => i.show !== false && (!i.perm || permissions.has(i.perm)) && !isPageHidden(i.to, hiddenPages, menuPaths)).map((i) => (
         <ListItemButton
           key={i.to}
           component={NavLink}
@@ -168,6 +173,10 @@ export function AppLayout() {
             {mfaBlocked && location.pathname !== '/security' ? (
               <Alert severity="warning" action={<Button component={RouterLink} to="/security" color="inherit">{t('mfa.turnOn')}</Button>}>
                 {t('mfa.requiredByOrg')}
+              </Alert>
+            ) : pageHidden ? (
+              <Alert severity="info" action={<Button component={RouterLink} to="/" color="inherit">{t('nav.dashboard')}</Button>}>
+                {t('nav.pageHidden')}
               </Alert>
             ) : (
               <>

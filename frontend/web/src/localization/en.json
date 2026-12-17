@@ -161,7 +161,8 @@
     "intelligence": "Clinic insights",
     "knowledge": "Knowledge base",
     "sso": "Single sign-on",
-    "support": "Help & support"
+    "support": "Help & support",
+    "pageHidden": "This page is turned off for this installation."
   },
   "context": {
     "organization": "Organization",

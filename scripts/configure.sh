@@ -22,6 +22,18 @@ if [[ -f .env.ngrok ]]; then
   echo "Moved your ngrok settings and keys from .env.ngrok into .env (old file kept as .env.ngrok.migrated)."
 fi
 
+# Settings added in newer versions: append them (with the example's value) so .env stays complete.
+added=()
+while IFS= read -r line; do
+  k="${line%%=*}"
+  grep -qE "^$k=" .env || added+=("$line")
+done < <(tr -d '\r' < .env.example | grep -E '^[A-Z][A-Z0-9_]*=')
+if ((${#added[@]})); then
+  { printf '\n# ── Added from .env.example on %s (see .env.example for what each one does) ──\n' "$(date +%F)"
+    printf '%s\n' "${added[@]}"; } >> .env
+  echo "Added ${#added[@]} new setting(s) to .env: $(printf '%s ' "${added[@]%%=*}")"
+fi
+
 [[ -n "$(env_get JWT_SECRET)" ]]             || env_set JWT_SECRET "$(rand_alnum 64)"
 [[ -n "$(env_get FIELD_ENCRYPTION_KEY)" ]]   || env_set FIELD_ENCRYPTION_KEY "$(openssl rand -base64 32)"
 [[ -n "$(env_get IDENTITY_HMAC_KEY)" ]]      || env_set IDENTITY_HMAC_KEY "$(rand_alnum 48)"

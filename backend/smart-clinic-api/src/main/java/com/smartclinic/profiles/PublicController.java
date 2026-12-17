@@ -26,22 +26,35 @@ public class PublicController {
     private final ProfileService profiles;
     private final ScheduleService schedules;
     private final com.smartclinic.ops.authguard.AuthProtectionProperties protection;
+    private final List<String> hiddenPages;
 
     public PublicController(ProfileService profiles, ScheduleService schedules,
-                            com.smartclinic.ops.authguard.AuthProtectionProperties protection) {
+                            com.smartclinic.ops.authguard.AuthProtectionProperties protection,
+                            @org.springframework.beans.factory.annotation.Value("${app.ui.hidden-pages:}") String hiddenPages) {
         this.profiles = profiles;
         this.schedules = schedules;
         this.protection = protection;
+        this.hiddenPages = parsePages(hiddenPages);
+    }
+
+    /** "Lab, /settings/loyalty/ ,inventory" → ["lab", "settings/loyalty", "inventory"]. */
+    static List<String> parsePages(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        return java.util.Arrays.stream(raw.split("[,;\\s]+"))
+                .map(s -> s.strip().toLowerCase(java.util.Locale.ROOT).replaceAll("^/+|/+$", ""))
+                .filter(s -> !s.isEmpty())
+                .distinct().toList();
     }
 
     public record CaptchaConfig(boolean enabled, String provider, String siteKey) {}
-    public record PublicConfig(CaptchaConfig captcha) {}
+    /** hiddenPages: staff menu pages switched off in .env (HIDDEN_PAGES). */
+    public record PublicConfig(CaptchaConfig captcha, List<String> hiddenPages) {}
 
     /** Settings the sign-in and sign-up pages need (only public values: the reCAPTCHA site key, never the secret). */
     @GetMapping("/config")
     public ApiResponse<PublicConfig> config() {
         boolean on = protection.captchaOn();
-        return ApiResponse.ok(new PublicConfig(new CaptchaConfig(on, "recaptcha", on ? protection.captcha().siteKey() : null)));
+        return ApiResponse.ok(new PublicConfig(new CaptchaConfig(on, "recaptcha", on ? protection.captcha().siteKey() : null), hiddenPages));
     }
 
     @GetMapping("/clinics/{slug}")

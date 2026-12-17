@@ -81,6 +81,10 @@ springdoc:
     path: /api/v1/docs
 
 app:
+  ui:
+    # Pages to hide from the staff side menu (comma-separated), e.g. "lab,inventory,insurance,settings/loyalty".
+    # Hiding is only for the menu and the page itself; what each person may do is still decided by their roles.
+    hidden-pages: ${HIDDEN_PAGES:}
   security:
     # All three MUST come from a secrets manager in staging/production.
     jwt-secret: ${JWT_SECRET:}
