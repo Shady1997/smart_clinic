@@ -66,6 +66,7 @@ bash deploy/k8s/k8s.sh mail               # emails at http://localhost:8025
 bash deploy/k8s/k8s.sh scale 3            # three API copies
 bash deploy/k8s/k8s.sh backup             # backup now → backups/k8s/
 bash deploy/k8s/k8s.sh stop               # stop the cluster to free memory; start brings it back
+bash deploy/k8s/k8s.sh realtime           # repair live updates ("Broker not available")
 ```
 
 Back to Docker at any time: `bash deploy/k8s/k8s.sh stop` then `bash deploy/ngrok/tunnel.sh up`.
@@ -145,6 +146,7 @@ metrics on the `api-management` Service (port 8081, with `prometheus.io/*` annot
 | Symptom | Fix |
 |---|---|
 | `api` pods restart a few times on the first deploy | Normal while the database user is being created; it settles in 1-3 min. |
+| Chat says "Reconnecting…" / "Broker not available" | The API can't sign in to RabbitMQ (usually the password in `.env` changed after RabbitMQ's first start): `bash deploy/k8s/k8s.sh realtime`. `deploy` also does this every time. |
 | `ngrok` pod restarts with "already online" | The Docker ngrok still runs: `bash deploy/ngrok/tunnel.sh down`. |
 | Uploads fail with "scanner unavailable" | ClamAV is still downloading signatures (up to 15 min on first start): `k8s.sh logs clamav`. |
 | Pod `Pending` | Not enough memory: `kubectl describe pod <name> -n <namespace>`; try `K8S_CLAMAV=false`. |

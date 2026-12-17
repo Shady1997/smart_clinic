@@ -191,6 +191,7 @@ The same app on Kubernetes: two or more API copies, a MongoDB replica set with s
 | What's running | `bash deploy/k8s/k8s.sh status` |
 | Logs of all API copies (also `web`, `mongo`, `rabbitmq`, `clamav`, `ngrok`…) | `bash deploy/k8s/k8s.sh logs api` |
 | Number of API copies | `bash deploy/k8s/k8s.sh scale 3` |
+| Chat stuck on "Reconnecting…" ("Broker not available") | `bash deploy/k8s/k8s.sh realtime` |
 | Backup now | `bash deploy/k8s/k8s.sh backup` |
 | Stop the cluster to free memory / start it again (data kept) | `bash deploy/k8s/k8s.sh stop` / `start` |
 | Back to Docker | `bash deploy/k8s/k8s.sh stop`, then `bash deploy/ngrok/tunnel.sh up` |
@@ -609,6 +610,7 @@ A list of what each test covers is in [documentation/features-and-tests.md](docu
 |---|---|
 | `api` stays *unhealthy* | Run `python3 scripts/check-config.py`, then `docker compose logs api` and look at the last error. A missing or invalid value in `.env` is the usual cause |
 | A setting in `.env` seems to do nothing | `python3 scripts/check-config.py` finds misspelled names; then apply it (`docker compose up -d`, or `k8s.sh deploy --no-build`) |
+| Chat stuck on "Reconnecting…"; hovering shows "Broker not available" (Kubernetes) | `bash deploy/k8s/k8s.sh realtime` resets the RabbitMQ user to the password in `.env` and checks the STOMP plugin; reload the page after a few seconds |
 | Pages load but requests fail with 502 (Kubernetes) | `bash deploy/ngrok/tunnel.sh down` (Docker's ngrok still answers on the same domain), then `kubectl -n smart-clinic get pods` and `k8s.sh logs api` |
 | Uploads say "virus scanner unavailable" | ClamAV is still downloading signatures (5–10 minutes after the first start), or there isn't enough RAM. Wait, or set `SCANNER_TYPE=none` for testing only |
 | Gmail: `Authentication failed` | Use an **App Password**, not your normal password; 2-Step Verification must be on; `MAIL_FROM` must be the same Gmail address |

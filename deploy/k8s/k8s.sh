@@ -15,6 +15,7 @@
 #   bash deploy/k8s/k8s.sh errors       # GlitchTip crash reports at http://localhost:8000   (needs K8S_OPS=true)
 #   bash deploy/k8s/k8s.sh status-page  # Uptime Kuma at http://localhost:3001                (needs K8S_OPS=true)
 #   bash deploy/k8s/k8s.sh stop | start # stop the whole cluster to free memory (data is kept) / start it again
+#   bash deploy/k8s/k8s.sh realtime     # repair live updates ("Broker not available"): RabbitMQ user/rights/STOMP
 #   bash deploy/k8s/k8s.sh domains      # route the clinics' own verified web addresses here (+ HTTPS on a server)
 #   bash deploy/k8s/k8s.sh argocd       # optional: install Argo CD (deploys from Git; see deploy/k8s/README.md)
 #   bash deploy/k8s/k8s.sh uninstall    # remove K3s and ALL cluster data (asks first)
@@ -299,6 +300,35 @@ remove_unused() { # parts switched off in .env since the last deploy (their stor
   return 0
 }
 
+# RabbitMQ creates its user only on its very first start (empty disk) and ignores the password afterwards. If
+# K8S_RABBITMQ_PASSWORD changed since, the API is refused and live updates say "Broker not available". So on every
+# deploy: make the user match .env (via rabbitmqctl inside the pod, which needs no password), give it rights on
+# the "/" vhost, set the queue clean-up rule, and check the STOMP plugin is on.
+ensure_rabbitmq() {
+  say "Checking the live-updates broker (RabbitMQ)"
+  kubectl -n "$DATA" rollout status statefulset/rabbitmq --timeout=300s >/dev/null || { warn "RabbitMQ did not become ready: bash deploy/k8s/k8s.sh logs rabbitmq"; return 0; }
+  local i
+  for i in $(seq 1 30); do
+    kubectl -n "$DATA" exec rabbitmq-0 -- rabbitmqctl -q await_startup >/dev/null 2>&1 && break
+    sleep 5
+  done
+  local rmq=(kubectl -n "$DATA" exec -i rabbitmq-0 --)
+  if ! "${rmq[@]}" rabbitmq-plugins -q is_enabled rabbitmq_stomp >/dev/null 2>&1; then
+    warn "RabbitMQ's STOMP plugin is off — live updates can't work. Check: kubectl -n $DATA exec rabbitmq-0 -- rabbitmq-plugins list"
+  fi
+  # The password is passed on stdin (not on this machine's command line).
+  local set_pw='read -r P; if rabbitmqctl -q list_users | grep -q "^smart-clinic[[:space:]]"; then rabbitmqctl -q change_password smart-clinic "$P"; else rabbitmqctl -q add_user smart-clinic "$P"; fi'
+  printf '%s\n' "$(env_get K8S_RABBITMQ_PASSWORD)" | "${rmq[@]}" sh -c "$set_pw" >/dev/null || warn "Could not set the RabbitMQ password (see above)"
+  "${rmq[@]}" rabbitmqctl -q set_user_tags smart-clinic administrator >/dev/null || warn "Could not set the RabbitMQ user tags"
+  "${rmq[@]}" rabbitmqctl -q set_permissions -p / smart-clinic '.*' '.*' '.*' >/dev/null  || warn "Could not set the RabbitMQ rights"
+  "${rmq[@]}" rabbitmqctl -q set_policy -p / --apply-to queues live-update-queues '.*-user' '{"expires":3600000,"message-ttl":60000}' >/dev/null || warn "Could not set the queue clean-up rule"
+  if printf '%s\n' "$(env_get K8S_RABBITMQ_PASSWORD)" | "${rmq[@]}" sh -c 'read -r P; rabbitmqctl -q authenticate_user smart-clinic "$P"' >/dev/null 2>&1; then
+    say "RabbitMQ ready: user, rights and STOMP checked"
+  else
+    warn "RabbitMQ refused the app's password even after resetting it — see: bash deploy/k8s/k8s.sh logs rabbitmq"
+  fi
+}
+
 cmd_deploy() {
   need_env; need_cluster
   local m tag url members=1 comps
@@ -328,6 +358,7 @@ cmd_deploy() {
   say "Waiting for the database"
   kubectl -n "$DATA" rollout status statefulset/mongo --timeout=600s
   kubectl -n "$DATA" wait --for=condition=complete job/mongo-init --timeout=600s >/dev/null || { kubectl -n "$DATA" logs job/mongo-init --tail=30; die "Database setup did not finish (log above)."; }
+  ensure_rabbitmq
   say "Waiting for the app (first start of the API takes 1-3 min)"
   kubectl -n "$APP" rollout status deploy/api --timeout=900s
   kubectl -n "$APP" rollout status deploy/web --timeout=300s
@@ -485,6 +516,7 @@ case "${1:-help}" in
   stop)      say "Stopping the cluster (data is kept)"; sudo systemctl stop k3s; sudo /usr/local/bin/k3s-killall.sh >/dev/null 2>&1 || true ;;
   start)     say "Starting the cluster"; sudo systemctl start k3s; sleep 5; export KUBECONFIG="$HOME/.kube/config"; kubectl wait --for=condition=Ready node --all --timeout=300s >/dev/null; say "Started. The app needs 1-3 minutes: bash deploy/k8s/k8s.sh status" ;;
   domains)   cmd_domains ;;
+  realtime)  need_env; need_cluster; ensure_rabbitmq; say "The API reconnects by itself within a few seconds — reload the page." ;;
   argocd)    cmd_argocd ;;
   uninstall)
     warn "This removes K3s and EVERYTHING stored in the cluster (database, files). Backups in $(backup_root)/k8s are kept."
