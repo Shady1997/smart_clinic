@@ -25,6 +25,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const qc = useQueryClient();
   const [selection, setSelection] = useState<WorkspaceSelection | null>(workspaceStore.get());
+  // Follow the store when the account changes (sign-out, or a different person signing in).
+  useEffect(() => workspaceStore.subscribe(() => {
+    const next = workspaceStore.get();
+    setSelection((cur) => (cur?.organizationId === next?.organizationId && cur?.clinicId === next?.clinicId ? cur : next));
+  }), []);
 
   const workspacesQuery = useQuery({
     queryKey: ['workspaces'],
@@ -58,7 +63,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const contextQuery = useQuery({
     queryKey: ['tenant-context', selection?.organizationId, selection?.clinicId],
     queryFn: () => api<TenantContextView>({ url: '/tenancy/context' }),
-    enabled: status === 'authenticated' && !!selection?.organizationId,
+    // Only once the selection is confirmed to be one of this account's workspaces.
+    enabled: status === 'authenticated' && !!selection?.organizationId && workspacesQuery.isSuccess
+      && workspaces.some((w) => w.organization.id === selection.organizationId),
   });
 
   const active = workspaces.find((w) => w.organization.id === selection?.organizationId) ?? null;

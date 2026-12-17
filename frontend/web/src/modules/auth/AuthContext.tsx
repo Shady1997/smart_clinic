@@ -31,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadMe = useCallback(async () => {
     const me = await api<Me>({ url: '/auth/me' });
+    workspaceStore.setUser(me.id);
     setUser(me);
     setSignedOut(false);
     setStatus('authenticated');
@@ -94,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api({ method: 'POST', url: '/auth/logout' });
     } finally {
       workspaceStore.set(null);
+      workspaceStore.setUser(null);
       setSignedOut(true);
       clear();
     }
