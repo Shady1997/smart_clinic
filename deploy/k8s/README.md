@@ -148,6 +148,8 @@ metrics on the `api-management` Service (port 8081, with `prometheus.io/*` annot
 | `api` pods restart a few times on the first deploy | Normal while the database user is being created; it settles in 1-3 min. |
 | `rabbitmq-0` in CrashLoopBackOff, log says "Cookie file … must be accessible by owner only" | Fixed in the manifests (the pod resets the file before starting). `deploy` replaces a crash-looping pod that has old settings; by hand: `kubectl -n smart-clinic-data delete pod rabbitmq-0`. |
 | Chat says "Reconnecting…" / "Broker not available" | The API can't sign in to RabbitMQ (usually the password in `.env` changed after RabbitMQ's first start): `bash deploy/k8s/k8s.sh realtime`. `deploy` also does this every time. |
+| ngrok log: "failed to fetch CRL … asn1: structure error" | The network returns something unreadable for ngrok's certificate-revocation download. Fixed: the agent skips only that check (`components/ngrok/ngrok-agent.yml`; Docker: `deploy/ngrok/ngrok-agent.yml`). |
+| Browser shows ERR_NGROK_3200 "endpoint is offline" | The ngrok pod has no tunnel. It now restarts itself within ~2 minutes; at once: `kubectl -n smart-clinic rollout restart deploy/ngrok`. Make sure Docker's ngrok is stopped (`bash deploy/ngrok/tunnel.sh down`). |
 | `ngrok` pod restarts with "already online" | The Docker ngrok still runs: `bash deploy/ngrok/tunnel.sh down`. |
 | Uploads fail with "scanner unavailable" | ClamAV is still downloading signatures (up to 15 min on first start): `k8s.sh logs clamav`. |
 | Pod `Pending` | Not enough memory: `kubectl describe pod <name> -n <namespace>`; try `K8S_CLAMAV=false`. |

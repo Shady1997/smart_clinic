@@ -18,16 +18,36 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: ngrok
-          image: ngrok/ngrok:3
-          args: ["http", "traefik.kube-system.svc.cluster.local:80", "--url=https://$(APP_DOMAIN)", "--log=stdout"]
+          image: ngrok/ngrok:3-alpine
+          args: ["http", "traefik.kube-system.svc.cluster.local:80", "--url=https://$(APP_DOMAIN)", "--log=stdout", "--config=/etc/ngrok/ngrok.yml"]
           env:
             - name: NGROK_AUTHTOKEN
               valueFrom: { secretKeyRef: { name: ngrok, key: NGROK_AUTHTOKEN } }
             - name: APP_DOMAIN
               valueFrom: { secretKeyRef: { name: ngrok, key: APP_DOMAIN } }
+          # "Running" isn't enough: the agent can stay up without a tunnel (e.g. it started while another agent
+          # still held the domain, or the network wasn't up yet). Its local API lists the open tunnels; with none for
+          # about two minutes, Kubernetes restarts it and it connects again.
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "wget -qO- http://127.0.0.1:4040/api/tunnels | grep -q public_url"]
+            initialDelaySeconds: 45
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 4
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "wget -qO- http://127.0.0.1:4040/api/tunnels | grep -q public_url"]
+            periodSeconds: 15
+            timeoutSeconds: 10
+          volumeMounts:
+            - { name: agent-config, mountPath: /etc/ngrok, readOnly: true }
           resources:
             requests: { cpu: 20m, memory: 32Mi }
             limits: { memory: 128Mi }
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
+      volumes:
+        - name: agent-config
+          configMap: { name: ngrok-agent }

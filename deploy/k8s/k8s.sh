@@ -384,6 +384,22 @@ cmd_deploy() {
   if [[ "$url" == https://* && "$m" == wsl ]]; then echo "  Also on this machine: http://localhost"; fi
 }
 
+cmd_start() {
+  say "Starting the cluster"
+  if docker ps --filter label=com.docker.compose.service=ngrok -q 2>/dev/null | grep -q .; then
+    warn "The Docker setup's ngrok is running and holds your ngrok address. Stopping Docker first: bash deploy/ngrok/tunnel.sh down"
+    bash deploy/ngrok/tunnel.sh down || true
+  fi
+  sudo systemctl start k3s; sleep 5; export KUBECONFIG="$HOME/.kube/config"
+  kubectl wait --for=condition=Ready node --all --timeout=300s >/dev/null
+  # Reconnect the tunnel now that the address is free (the old agent may have started before Docker let go of it).
+  if kubectl -n "$APP" get deploy/ngrok >/dev/null 2>&1; then
+    kubectl -n "$APP" rollout restart deploy/ngrok >/dev/null
+    say "Reconnecting ngrok"
+  fi
+  say "Started. The app needs 1-3 minutes: bash deploy/k8s/k8s.sh status"
+}
+
 cmd_status() {
   need_cluster
   for ns in "$APP" "$DATA" "$AI"; do echo "── $ns"; kubectl -n "$ns" get pods -o wide 2>/dev/null || true; done
@@ -394,7 +410,9 @@ cmd_logs() {
   need_cluster
   local what="${1:-api}" ns="$APP"
   case "$what" in mongo|valkey|rabbitmq|seaweedfs|clamav|backup) ns="$DATA";; whisper|ollama) ns="$AI";; esac
-  kubectl -n "$ns" logs -l "app=$what" --prefix --tail=200 -f --max-log-requests 10
+  # Follow live only when watched in a terminal; piped (| grep, | tail) it prints and ends.
+  local follow=(); [[ -t 1 ]] && follow=(-f)
+  kubectl -n "$ns" logs -l "app=$what" --prefix --tail=200 "${follow[@]}" --max-log-requests 10
 }
 
 cmd_migrate() {
@@ -532,7 +550,7 @@ case "${1:-help}" in
   errors)    need_cluster; say "GlitchTip: http://localhost:8000  (Ctrl+C to close)"; kubectl -n smart-clinic-ops port-forward svc/glitchtip 8000:8000 ;;
   status-page) need_cluster; say "Uptime Kuma: http://localhost:3001  (Ctrl+C to close)"; kubectl -n smart-clinic-ops port-forward svc/uptime-kuma 3001:3001 ;;
   stop)      say "Stopping the cluster (data is kept)"; sudo systemctl stop k3s; sudo /usr/local/bin/k3s-killall.sh >/dev/null 2>&1 || true ;;
-  start)     say "Starting the cluster"; sudo systemctl start k3s; sleep 5; export KUBECONFIG="$HOME/.kube/config"; kubectl wait --for=condition=Ready node --all --timeout=300s >/dev/null; say "Started. The app needs 1-3 minutes: bash deploy/k8s/k8s.sh status" ;;
+  start)     cmd_start ;;
   domains)   cmd_domains ;;
   realtime)  need_env; need_cluster; ensure_rabbitmq; say "The API reconnects by itself within a few seconds — reload the page." ;;
   argocd)    cmd_argocd ;;

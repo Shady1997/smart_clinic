@@ -1,0 +1,6 @@
+# ngrok agent settings (the authtoken comes from NGROK_AUTHTOKEN, the address from the command line).
+version: "2"
+# Skip only the certificate-revocation download before connecting. On some networks (proxies, company or ISP
+# filters) that download returns something else and the agent never connects ("failed to fetch CRL … asn1:
+# structure error"). The connection is still encrypted and ngrok's certificate is still verified.
+crl_noverify: true

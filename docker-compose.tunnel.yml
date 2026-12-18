@@ -39,7 +39,9 @@ services:
   ngrok:
     image: ngrok/ngrok:3
     restart: unless-stopped
-    command: ["http", "web:80", "--url=https://${APP_DOMAIN}", "--log=stdout"]
+    command: ["http", "web:80", "--url=https://${APP_DOMAIN}", "--log=stdout", "--config=/etc/ngrok/ngrok.yml"]
+    volumes:
+      - ./deploy/ngrok/ngrok-agent.yml:/etc/ngrok/ngrok.yml:ro   # see the file: skips only the revocation download
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?set NGROK_AUTHTOKEN in .env}
     depends_on:
