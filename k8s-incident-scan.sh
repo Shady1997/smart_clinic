@@ -114,10 +114,10 @@
 # v6.5: MULTIPLE NAMESPACES -- the namespace prompt (scan, change history, live logs) takes several numbers or ranges
 # ("5,7" or "5-7"); SCAN_NAMESPACE="a,b". Reads run per selected namespace; audit/event filters use the whole list.
 # Live logs can follow several pods at once (from several namespaces), each line prefixed [namespace/pod/container].
-# All prompts now use line editing (Backspace / arrow keys work in every terminal, incl. Windows Terminal / WSL).
+# All prompts now use line editing (Backspace / arrow keys work in every terminal).
 # v6.6: live logs "0 = all" follows each namespace with ONE kubectl stream (scales to hundreds of pods); the per-pod
 # limit (LIVE_LOGS_MAX) is now 50.
-# v6.7: fewer false alarms from real application logs: kubectl timestamps with a local offset (+02:00, k3s on WSL)
+# v6.7: fewer false alarms from real application logs: kubectl timestamps with a local offset (+02:00, host in a local time zone)
 # are converted to UTC; INFO lines in logfmt (lvl=info), Spring/Logback, RabbitMQ, CoreDNS, MongoDB ("s":"I"),
 # klog and Redis/Valkey formats, and HTTP access lines with a 1xx-3xx status, are no longer reported as errors;
 # numbers inside durations / ports (dur=502.1us, :4013) no longer count as HTTP 502/401; a line logged at WARN
@@ -135,7 +135,7 @@ set +e
 # --- v5.8: PREFLIGHT -- fail fast with a clear message instead of cryptic errors halfway through a scan ---------
 if [ -z "${BASH_VERSINFO:-}" ] || [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
     echo "ERROR: this scanner needs Bash 4 or later (found: ${BASH_VERSION:-not bash})." >&2
-    echo "       macOS ships Bash 3.2: install a newer one (e.g. 'brew install bash') and run:  /opt/homebrew/bin/bash $0" >&2
+    echo "       This script is supported on Linux only. Run it with bash (not sh):  bash $0" >&2
     exit 4
 fi
 _missing=""
@@ -1036,13 +1036,19 @@ record_fact() {
 extract_log_ts() {
     echo "$1" | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}' | head -1 | tr 'T' ' '
 }
-# v6.7: some runtimes (k3s/containerd on a host with a local time zone, e.g. WSL in Cairo) return the
+# v6.7: some runtimes (k3s/containerd on a host with a local time zone, e.g. Africa/Cairo) return the
 # `kubectl logs --timestamps` prefix with a local offset ("2026-12-19T18:35:00.55+02:00") instead of UTC "Z".
 # Rewrite that leading prefix to UTC "Z" in a downloaded log file so time windows, SINCE, traces and
 # noise filters all work the same everywhere. Only the local copy is changed; pure arithmetic, any awk.
 norm_log_ts() {
-    local f="$1" t
+    local f="$1" t esc
     [ -s "$f" ] || return 0
+    # v6.7: some apps (RabbitMQ, Spring with colour on) write ANSI colour codes into their logs; they are invisible
+    # on screen but broke the table layout and the INFO filters. Strip them from the local copy.
+    esc=$(printf '\033')
+    if grep -q "$esc" "$f" 2>/dev/null; then
+        sed "s/${esc}\[[0-9;]*[A-Za-z]//g" "$f" > "$f.ansi" 2>/dev/null && mv -f "$f.ansi" "$f"; rm -f "$f.ansi"
+    fi
     grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+[+-][0-9]{2}:[0-9]{2}[[:space:]]' "$f" 2>/dev/null || return 0
     t="$f.tsnorm"
     awk '
@@ -4062,7 +4068,7 @@ expected_cause() {
         PROBE_FAIL) echo "App does not answer on its own port although Kubernetes sees the pod -- app hung/crashed inside the container, or wrong port/path." ;;
         READINESS_FAIL) echo "Pod is Running but not Ready -- readiness probe failing or app still starting; it is removed from Service endpoints." ;;
         OOM) echo "Container exceeded its memory limit and was killed -- memory leak/spike or limit set too low." ;;
-        NODE_HOST_RESTART) echo "Many containers on this node stopped in the SAME second -- the node itself restarted (reboot, power/sleep, 'wsl --shutdown', k3s/containerd restart), not each app crashing. Kubernetes restarted them afterwards; only a problem if it repeats." ;;
+        NODE_HOST_RESTART) echo "Many containers on this node stopped in the SAME second -- the node itself restarted (reboot, power loss, sleep, k3s/containerd restart), not each app crashing. Kubernetes restarted them afterwards; only a problem if it repeats." ;;
         RESTART)
             code=$(echo "$d" | sed -n 's/.*exitCode=\([0-9]*\).*/\1/p')
             case "$code" in
@@ -4155,7 +4161,7 @@ resolve_since_ts() {
 # facts.tsv -> terminal-rows.tsv (one row per finding, sorted by severity, then time)
 # columns: layer sevnum sev since duration resource error cause owner
 # v6.7: containers of DIFFERENT pods on one node that all stopped in the same second were stopped by a node /
-# host restart (reboot, sleep, 'wsl --shutdown', k3s restart), not by N separate app crashes. Add one NODE finding
+# host restart (reboot, power loss, sleep, k3s restart), not by N separate app crashes. Add one NODE finding
 # per such moment; the restart rows then chain to it ("it runs on this node") instead of each getting a fix.
 HOST_RESTART_MIN_PODS="${HOST_RESTART_MIN_PODS:-2}"
 detect_host_restarts() {
@@ -4343,7 +4349,7 @@ function fixtext(i,   cat, ns, res, p, c, ctrl, nf, s, rb, v, nv, code, q, jb) {
     }
     if (cat == "NODE_HOST_RESTART") {
         s = add(s, "confirm", "on the node: uptime; last -x reboot | head; journalctl -u k3s --since \"" substr(SN[i], 1, 16) "\" | head -50")
-        s = add(s, "note", "nothing to fix in the pods; if the host (e.g. WSL) sleeps or shuts down, keep it running or move k3s to an always-on host")
+        s = add(s, "note", "nothing to fix in the pods; keep the node running (no sleep / shutdown), or move k3s to an always-on server")
         return s
     }
     if (cat == "OOM" || cat == "POD_MEM_HIGH" || (cat == "RESTART" && ER[i] ~ /exitCode=137/)) {
@@ -4686,7 +4692,7 @@ print_terminal_summary() {
     echo " Fix plan: commands are only SUGGESTIONS -- this tool is read-only and never runs them. They are given to the FIRST resource of each failure chain;"
     echo "           later resources say which # to fix instead. Chains are inferred from start times + relationships (same pod, Service backends, node, Deployment, errors that name another service) -- verify before acting."
     [ "$tw" -lt 165 ] && echo " Tip: this terminal is $tw columns wide; widen it to 165+ (or set TERMINAL_WIDTH=200) for the full table layout."
-    if [ "${MASK_PII:-0}" != "1" ] && awk -F'\t' '{ t = $7; gsub(/[0-9]+[.:,][0-9]+/, "", t); if (t ~ /[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]/) f = 1 } END { exit !f }' "$TERM_ROWS_FILE" 2>/dev/null; then
+    if [ "${MASK_PII:-0}" != "1" ] && awk -F'\t' '{ t = $7; gsub(/[0-9]+[.:,][0-9]+/, "", t); gsub(/[0-9A-Za-z]*[A-Za-z][0-9A-Za-z]*/, "x", t); if (t ~ /[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]/) f = 1 } END { exit !f }' "$TERM_ROWS_FILE" 2>/dev/null; then
         echo " Privacy: a long number (possible national ID / card number) appears in this output. Re-run with MASK_PII=1 before sharing it outside the team (an ID you searched for stays visible)."
     fi
     [ -n "$SEARCH_VALUE" ] && echo " With a search ID the table is ordered by SINCE (earliest failure first, all layers); ID=yes = the pod/service backend appears in the ID trail; * rows are point-in-time measurements or have an unknown start, so they sort last."
