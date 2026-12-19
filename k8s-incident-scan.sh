@@ -4330,13 +4330,25 @@ function hasword(t, w,   L, off, p, b, a) {
     }
     return 0
 }
+# v6.7: an IP counts only as a whole address (10.42.0.2 must not match inside 10.42.0.24)
+function hasip(t, ip,   off, p, b, a, L) {
+    L = length(ip); off = 1
+    while ((p = index(substr(t, off), ip)) > 0) {
+        p = p + off - 1
+        b = (p > 1) ? substr(t, p - 1, 1) : " "; a = substr(t, p + L, 1)
+        if (b !~ /[0-9.]/ && a !~ /[0-9]/ && !(a == "." && substr(t, p + L + 1, 1) ~ /[0-9]/)) return 1
+        off = p + L
+    }
+    return 0
+}
+function tsec(x,   d) { d = substr(x, 1, 19); gsub(/[-:T]/, " ", d); return mktime(d) }
 function nm(key) { return tolower(substr(key, index(key, "/") + 1)) }
 function mentions(j, i,   txt, pi, n, a, k, s, c) {
     txt = corp[pk[j]]; if (txt == "") return ""
     if (pk[i] != "") {
         pi = pk[i]
         if (hasword(txt, nm(pi))) return "its errors name pod " nm(pi)
-        if (pip[pi] != "" && index(txt, pip[pi]) > 0) return "its errors name " pip[pi]
+        if (pip[pi] != "" && hasip(txt, pip[pi])) return "its errors name " pip[pi]
         n = split(podsvc[pi], a, " ")
         for (k = 1; k <= n; k++) {
             s = a[k]
@@ -4348,7 +4360,7 @@ function mentions(j, i,   txt, pi, n, a, k, s, c) {
     } else if (sk[i] != "") {
         if (index(podsvc[pk[j]] " ", " " sk[i] " ") > 0) return ""
         if (hasword(txt, nm(sk[i]))) return "its errors mention Service " nm(sk[i])
-        if (sip[sk[i]] != "" && index(txt, sip[sk[i]]) > 0) return "its errors name " sip[sk[i]]
+        if (sip[sk[i]] != "" && hasip(txt, sip[sk[i]])) return "its errors name " sip[sk[i]]
     }
     return ""
 }
@@ -4363,6 +4375,8 @@ function causes(i, j,   ci, cj, r, q2) {
     if (ci == "API_RESTART") { r = ER[i]; sub(/[ \t]+$/, "", r); split(RE[j], q2, "/"); if (index(" " r ",", " " NS[j] "/" q2[1] ",") > 0) return "lost its API watch at the same moment"; return "" }
     if (ci == "NODE_HOST_RESTART") { r = ER[i]; sub(/[ \t]+$/, "", r); if (cj == "RESTART" && pk[j] != "" && index(" " r ",", " " pk[j] ",") > 0) return "stopped in the same second"; return "" }
     if (ci ~ /^NODE_/ && pk[j] != "" && pnode[pk[j]] == RE[i]) return "it runs on this node"
+    # v6.7: a restart does not explain log errors that start long after it (the pod was healthy in between)
+    if (pk[i] != "" && pk[i] == pk[j] && ci == "RESTART" && islog(cj) && SN[i] != "" && SN[j] != "" && tsec(SN[j]) - tsec(SN[i]) > 3600) return ""
     if (pk[i] != "" && pk[i] == pk[j]) return "same pod"
     if ((cj == "NO_ENDPOINTS" || cj == "PARTIAL_NOT_READY") && pk[i] != "" && NS[i] == NS[j] && index(sbacks[NS[j] "/" RE[j]] " ", " " nm(pk[i]) " ") > 0) return "its pod backs this Service"
     if (cj == "STATEFULSET_NOT_READY" && pk[i] != "" && NS[i] == NS[j] && index(nm(pk[i]), RE[j] "-") == 1) return "pod of this StatefulSet"
