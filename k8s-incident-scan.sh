@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ###############################################################################
-# Kubernetes Incident Diagnostic Scanner v6.2
+# Kubernetes Incident Diagnostic Scanner v6.3
 #
 # READ-ONLY / NON-MUTATING KUBERNETES RESOURCE SCANNER.
 # (Not "zero side effects": see the kubectl exec note below.)
@@ -107,6 +107,7 @@
 #
 # v6.2: change table shows LOCAL time (files/JSON keep UTC; HTML shows both), names wrap at "/" and "-", shorter notes,
 # no stray PRECHECK heading before the progress bar.
+# v6.3: Namespace changes shown as namespaces/<name>; event notes say "Ns earlier" instead of a UTC clock time.
 #
 # It requires NO public internet access -- only connectivity to your
 # Kubernetes API server via the existing kubeconfig, and writes report
@@ -134,7 +135,7 @@ unset _missing _t
 case "${1:-}" in
     -h|--help)
         cat <<'USAGE'
-Kubernetes Incident Diagnostic Scanner v6.2 -- read-only. Run without arguments for the interactive menu.
+Kubernetes Incident Diagnostic Scanner v6.3 -- read-only. Run without arguments for the interactive menu.
 
 Non-interactive use (all optional):
   SCAN_MINUTES=180            minutes back to scan (default 1440)
@@ -376,7 +377,7 @@ if [ "$FIRST_RUN" = "1" ]; then
 fi
 
 echo "============================================================"
-echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.2"
+echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.3"
 echo "============================================================"
 echo ""
 
@@ -1685,6 +1686,7 @@ run_change_history() {
                 if (res ~ /^(leases|events|tokenreviews|subjectaccessreviews|selfsubjectaccessreviews|selfsubjectrulesreviews|localsubjectaccessreviews|endpoints|endpointslices|serviceaccounts\/token)$/) next
                 if (sr == "status" || sr == "token" || sr == "binding" || sr == "eviction" && u ~ /^system:/) next
                 if (sel != "" && ns != "" && ns != sel) next
+                if (res == "namespaces") ns = ""   # a Namespace is cluster-level: show namespaces/<name>, not <name>/namespaces/<name>
                 if (!showsys && (u ~ /^system:(node|kube-|apiserver|volume-scheduler|k3s|rke2)/ || u ~ /^system:serviceaccount:kube-system:/)) next
                 code = ""; if (match($0, /"responseStatus":\{[^}]*"code":[0-9]+/)) { code = substr($0, RSTART, RLENGTH); sub(/.*"code":/, "", code) }
                 ip = ""; if (match($0, /"sourceIPs":\["[^"]*"/)) { ip = substr($0, RSTART, RLENGTH); sub(/.*\["/, "", ip); sub(/"$/, "", ip) }
@@ -1825,7 +1827,7 @@ run_change_history() {
                         if (d < bd) { bd = d; best = j }
                     }
                 }
-                if (best) { R[i, 4] = R[best, 4]; R[i, 8] = R[i, 8] "; after " R[best, 6] " by " R[best, 4] " at " substr(R[best, 1], 12, 8) " (audit log)" }
+                if (best) { R[i, 4] = R[best, 4]; R[i, 8] = R[i, 8] "; after " R[best, 6] " by " R[best, 4] " " (bd == 0 ? "in the same second" : bd "s earlier") " (audit log)" }
             }
             for (i = 1; i <= n; i++) {
                 if (used[i]) continue
@@ -2100,7 +2102,7 @@ if [ "$SCAN_MODE" = "changes" ]; then
         awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" \
             -v k8s="$K8S_AUDIT_STATUS" -v vlt="$VAULT_AUDIT_STATUS" -v evo="${CHG_EVT_OLDEST:-}" '
             function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
-            BEGIN { printf "{\n  \"scanner_version\": \"6.2\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
+            BEGIN { printf "{\n  \"scanner_version\": \"6.3\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
         changes_json_array
         printf '\n  ],\n  "stale_config": ['
         awk -F'\t' '
@@ -5129,7 +5131,7 @@ FJ_ERR=$(awk -F'\t' '$3=="ERR"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 FJ_WARN=$(awk -F'\t' '$3=="WARN"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 {
     awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$SCAN_START_UTC" -v we="$SCAN_END_UTC" \
-        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.2" '
+        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.3" '
         function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
         BEGIN {
             printf "{\n  \"scanner_version\": %s,\n  \"context\": %s,\n  \"scope\": %s,\n", j(ver), j(ctx), j(scope)
