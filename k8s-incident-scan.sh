@@ -5181,3 +5181,29 @@ echo ""
 echo "Returning to the first question... (Ctrl+C to exit)"
 
 done
+
+#Create /etc/rancher/k3s/audit-policy.yaml:
+#yaml
+#apiVersion: audit.k8s.io/v1
+#kind: Policy
+#omitStages: ["RequestReceived"]
+#rules:
+#  - level: Metadata            # record who read Secrets, never their values
+#    resources: [{group: "", resources: ["secrets"]}]
+#  - level: None
+#    verbs: ["get", "list", "watch"]
+#  - level: None
+#    resources:
+#      - {group: "", resources: ["events"]}
+#      - {group: "coordination.k8s.io", resources: ["leases"]}
+#  - level: Metadata            # every change: who, what, when, from where
+#Add to /etc/rancher/k3s/config.yaml:
+#yaml
+#kube-apiserver-arg:
+#  - audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log
+#  - audit-policy-file=/etc/rancher/k3s/audit-policy.yaml
+#  - audit-log-maxage=30
+#  - audit-log-maxbackup=10
+#  - audit-log-maxsize=100
+#Run mkdir -p /var/lib/rancher/k3s/server/logs && systemctl restart k3s.
+
