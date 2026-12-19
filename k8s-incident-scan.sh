@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ###############################################################################
-# Kubernetes Incident Diagnostic Scanner v6.3
+# Kubernetes Incident Diagnostic Scanner v6.4
 #
 # READ-ONLY / NON-MUTATING KUBERNETES RESOURCE SCANNER.
 # (Not "zero side effects": see the kubectl exec note below.)
@@ -108,6 +108,9 @@
 # v6.2: change table shows LOCAL time (files/JSON keep UTC; HTML shows both), names wrap at "/" and "-", shorter notes,
 # no stray PRECHECK heading before the progress bar.
 # v6.3: Namespace changes shown as namespaces/<name>; event notes say "Ns earlier" instead of a UTC clock time.
+# v6.4: FIX -- the HTTP result of an audit entry is now read correctly (real entries nest {} before "code"), so failed
+# requests show as FAILED (no change made), and deletes of objects that did not exist (404) are hidden as no-ops
+# (CHANGE_AUDIT_SHOW_NOOPS=1 to list them).
 #
 # It requires NO public internet access -- only connectivity to your
 # Kubernetes API server via the existing kubeconfig, and writes report
@@ -135,7 +138,7 @@ unset _missing _t
 case "${1:-}" in
     -h|--help)
         cat <<'USAGE'
-Kubernetes Incident Diagnostic Scanner v6.3 -- read-only. Run without arguments for the interactive menu.
+Kubernetes Incident Diagnostic Scanner v6.4 -- read-only. Run without arguments for the interactive menu.
 
 Non-interactive use (all optional):
   SCAN_MINUTES=180            minutes back to scan (default 1440)
@@ -367,6 +370,7 @@ K8S_AUDIT_LOG_HOOK="${K8S_AUDIT_LOG_HOOK:-}"
 VAULT_AUDIT_LOG_SOURCE="${VAULT_AUDIT_LOG_SOURCE:-}"
 VAULT_AUDIT_LOG_HOOK="${VAULT_AUDIT_LOG_HOOK:-}"
 AUDIT_SHOW_SYSTEM_USERS="${AUDIT_SHOW_SYSTEM_USERS:-0}"
+CHANGE_AUDIT_SHOW_NOOPS="${CHANGE_AUDIT_SHOW_NOOPS:-0}"   # 1 = also list deletes of objects that did not exist (HTTP 404)
 
 CHANGE_EVENTS="${CHANGE_EVENTS:-1}"           # restarts / deletions / rollouts / scaling / evictions from Kubernetes events
 CHANGE_EVENTS_ALL="${CHANGE_EVENTS_ALL:-0}"   # 1 = every event reason, not only the activity ones
@@ -377,7 +381,7 @@ if [ "$FIRST_RUN" = "1" ]; then
 fi
 
 echo "============================================================"
-echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.3"
+echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.4"
 echo "============================================================"
 echo ""
 
@@ -1422,7 +1426,7 @@ chg_init_files() {
     CHG_KINDS_READ=0; CHG_KINDS_DENIED=""; CHG_SECRETS_NOTE=""
     K8S_AUDIT_STATUS="not supplied"; VAULT_AUDIT_STATUS="not supplied"; K8S_AUDIT_USED=0; K8S_AUDIT_HINT=""
     CHG_TOTAL=0; CHG_N_PERSON=0; CHG_N_DEPLOY=0; CHG_N_SECRETS=0; CHG_N_VAULT=0; CHG_N_ACTIVITY=0; CHG_N_FAILED=0
-    CHG_N_STALE=0; CHG_HIDDEN_SYSTEM=0; CHG_EVT_OLDEST=""
+    CHG_N_STALE=0; CHG_HIDDEN_SYSTEM=0; CHG_EVT_OLDEST=""; CHG_AUDIT_NOOPS=0
 }
 
 # --- v6.1: AUTOMATIC KUBERNETES AUDIT LOG (K8S_AUDIT_LOG_SOURCE=auto, the default) -----------------------------------
@@ -1672,7 +1676,7 @@ run_change_history() {
     esac
     if [ -s "$CHG_K8S_AUDIT_RAW" ]; then
         CHG_AUD_LINES=$(grep -c . "$CHG_K8S_AUDIT_RAW" 2>/dev/null)
-        awk -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" -v sel="$SELECTED_NS" -v showsys="$AUDIT_SHOW_SYSTEM_USERS" "$CHG_CLASSIFY_AWK"'
+        awk -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" -v sel="$SELECTED_NS" -v showsys="$AUDIT_SHOW_SYSTEM_USERS" -v shownoop="$CHANGE_AUDIT_SHOW_NOOPS" -v noopf="$CHG_DIR/audit-noops.count" "$CHG_CLASSIFY_AWK"'
             function grab(s, key,   m) { if (match(s, "\"" key "\":\"[^\"]*\"")) { m = substr(s, RSTART, RLENGTH); sub("^\"" key "\":\"", "", m); sub(/"$/, "", m); return m } return "" }
             function uname(s, obj,   m) { if (match(s, "\"" obj "\":\\{\"username\":\"[^\"]*\"")) { m = substr(s, RSTART, RLENGTH); sub(/.*"username":"/, "", m); sub(/"$/, "", m); return m } return "" }
             /"stage":"ResponseComplete"/ {
@@ -1688,7 +1692,11 @@ run_change_history() {
                 if (sel != "" && ns != "" && ns != sel) next
                 if (res == "namespaces") ns = ""   # a Namespace is cluster-level: show namespaces/<name>, not <name>/namespaces/<name>
                 if (!showsys && (u ~ /^system:(node|kube-|apiserver|volume-scheduler|k3s|rke2)/ || u ~ /^system:serviceaccount:kube-system:/)) next
-                code = ""; if (match($0, /"responseStatus":\{[^}]*"code":[0-9]+/)) { code = substr($0, RSTART, RLENGTH); sub(/.*"code":/, "", code) }
+                # v6.4: real audit entries look like "responseStatus":{"metadata":{},"status":"Failure",...,"details":{...},"code":404}
+                # -- nested braces, so take the first "code" AFTER "responseStatus" instead of matching up to the first "}"
+                code = ""; reason = ""; rsp = index($0, "\"responseStatus\":")
+                if (rsp > 0) { rtail = substr($0, rsp); if (match(rtail, /"code":[0-9]+/)) code = substr(rtail, RSTART + 7, RLENGTH - 7); reason = grab(rtail, "reason") }
+                if (code == "404" && verb ~ /^delete/ && !shownoop) { noops++; next }   # nothing existed, nothing changed
                 ip = ""; if (match($0, /"sourceIPs":\["[^"]*"/)) { ip = substr($0, RSTART, RLENGTH); sub(/.*\["/, "", ip); sub(/"$/, "", ip) }
                 ua = grab($0, "userAgent"); sub(/ .*/, "", ua); sub(/\/.*/, "", ua)
                 if (u ~ /^system:serviceaccount:/) { cls = classify(u); if (cls == "PERSON") cls = "OTHER" } else cls = "PERSON"
@@ -1696,9 +1704,11 @@ run_change_history() {
                 act = verb; if (sr != "") act = verb " " sr
                 object = res "/" (nm == "" ? "*" : nm); if (ns != "") object = ns "/" object
                 note = "from " (ip == "" ? "?" : ip)
-                if (code != "" && code + 0 >= 400) note = note "; FAILED (HTTP " code ")"
+                if (code != "" && code + 0 >= 400) { note = note "; FAILED (HTTP " code (reason != "" ? " " reason : "") ") -- no change made"; act = act " FAILED" }
                 print t, "K8S-AUDIT", cls, who, (ua == "" ? "-" : ua), act, object, note, res "|" ns "|" nm
-            }' "$CHG_K8S_AUDIT_RAW" >> "$CHG_ROWS"
+            }
+            END { print noops + 0 > noopf }' "$CHG_K8S_AUDIT_RAW" >> "$CHG_ROWS"
+        CHG_AUDIT_NOOPS=$(tr -dc '0-9' < "$CHG_DIR/audit-noops.count" 2>/dev/null); CHG_AUDIT_NOOPS=${CHG_AUDIT_NOOPS:-0}
         K8S_AUDIT_USED=1
         case "$K8S_AUDIT_STATUS" in auto*) ;; *) K8S_AUDIT_STATUS="supplied (${CHG_AUD_LINES:-0} line(s) read)" ;; esac
     else
@@ -1900,7 +1910,7 @@ run_change_history() {
         echo "CHANGES AND ACTIVITY  $CHG_START_HUMAN -> $CHG_END_HUMAN local  ($CHG_START_UTC -> $CHG_END_UTC UTC), $( [ "$CHANGES_ORDER" = "desc" ] && echo "newest first" || echo "oldest first")"
         echo "Scope: $(scope_description)"
         echo "Sources: object metadata ($CHG_KINDS_READ kind(s) read) | events ($([ "$CHANGE_EVENTS" = "1" ] && echo "oldest retained: ${CHG_EVT_OLDEST:-none} UTC" || echo "off")) | Kubernetes audit log: $K8S_AUDIT_STATUS | Vault audit log: $VAULT_AUDIT_STATUS"
-        echo "Hidden: $CHG_HIDDEN_SYSTEM routine change(s) by Kubernetes itself (CHANGE_AUDIT_SHOW_SYSTEM=1 to show)"
+        echo "Hidden: $CHG_HIDDEN_SYSTEM routine change(s) by Kubernetes itself (CHANGE_AUDIT_SHOW_SYSTEM=1 to show); $CHG_AUDIT_NOOPS delete request(s) for objects that did not exist (CHANGE_AUDIT_SHOW_NOOPS=1 to show)"
         echo ""
         printf '%-20s  %-11s  %-8s  %-28s  %-26s  %-16s  %s\n' "TIME (UTC)" "SOURCE" "CLASS" "WHO" "VIA (TOOL)" "ACTION" "OBJECT / NOTE"
         awk -F'\t' '{ printf "%-20s  %-11s  %-8s  %-28s  %-26s  %-16s  %s%s\n", $1, $2, $3, $4, $5, $6, $7, ($8 == "" ? "" : "  -- " $8) }' "$CHANGES_TSV"
@@ -2031,6 +2041,7 @@ print_changes_block() {
     [ -z "$VAULT_AUDIT_LOG_SOURCE$VAULT_AUDIT_LOG_HOOK" ] && echo "  Changes made inside Vault (e.g. a rotated password) are only visible with the Vault audit log (VAULT_AUDIT_LOG_SOURCE / VAULT_AUDIT_LOG_HOOK)."
     [ "$CHANGE_EVENTS" = "1" ] && [ -n "${CHG_EVT_OLDEST:-}" ] && [[ "${CHG_EVT_OLDEST}Z" > "$CHG_START_UTC" ]] && echo "  Note: the oldest Kubernetes event still kept by the cluster is from $(epoch_local "$(ts_to_epoch "$CHG_EVT_OLDEST")") (local) -- restarts/deletions before that are visible only in the audit log."
     [ "${CHG_HIDDEN_SYSTEM:-0}" -gt 0 ] && echo "  ${CHG_HIDDEN_SYSTEM} routine change(s) made by Kubernetes itself are hidden (CHANGE_AUDIT_SHOW_SYSTEM=1 to show)."
+    [ "${CHG_AUDIT_NOOPS:-0}" -gt 0 ] && echo "  ${CHG_AUDIT_NOOPS} delete request(s) for objects that did not exist are hidden -- nothing was deleted (CHANGE_AUDIT_SHOW_NOOPS=1 to show)."
 }
 
 
@@ -2102,7 +2113,7 @@ if [ "$SCAN_MODE" = "changes" ]; then
         awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" \
             -v k8s="$K8S_AUDIT_STATUS" -v vlt="$VAULT_AUDIT_STATUS" -v evo="${CHG_EVT_OLDEST:-}" '
             function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
-            BEGIN { printf "{\n  \"scanner_version\": \"6.3\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
+            BEGIN { printf "{\n  \"scanner_version\": \"6.4\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
         changes_json_array
         printf '\n  ],\n  "stale_config": ['
         awk -F'\t' '
@@ -5131,7 +5142,7 @@ FJ_ERR=$(awk -F'\t' '$3=="ERR"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 FJ_WARN=$(awk -F'\t' '$3=="WARN"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 {
     awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$SCAN_START_UTC" -v we="$SCAN_END_UTC" \
-        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.3" '
+        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.4" '
         function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
         BEGIN {
             printf "{\n  \"scanner_version\": %s,\n  \"context\": %s,\n  \"scope\": %s,\n", j(ver), j(ctx), j(scope)
@@ -5206,4 +5217,3 @@ done
 #  - audit-log-maxbackup=10
 #  - audit-log-maxsize=100
 #Run mkdir -p /var/lib/rancher/k3s/server/logs && systemctl restart k3s.
-
