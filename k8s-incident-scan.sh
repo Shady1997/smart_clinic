@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ###############################################################################
-# Kubernetes Incident Diagnostic Scanner v6.5
+# Kubernetes Incident Diagnostic Scanner v6.6
 #
 # READ-ONLY / NON-MUTATING KUBERNETES RESOURCE SCANNER.
 # (Not "zero side effects": see the kubectl exec note below.)
@@ -115,6 +115,8 @@
 # ("5,7" or "5-7"); SCAN_NAMESPACE="a,b". Reads run per selected namespace; audit/event filters use the whole list.
 # Live logs can follow several pods at once (from several namespaces), each line prefixed [namespace/pod/container].
 # All prompts now use line editing (Backspace / arrow keys work in every terminal, incl. Windows Terminal / WSL).
+# v6.6: live logs "0 = all" follows each namespace with ONE kubectl stream (scales to hundreds of pods); the per-pod
+# limit (LIVE_LOGS_MAX) is now 50.
 #
 # It requires NO public internet access -- only connectivity to your
 # Kubernetes API server via the existing kubeconfig, and writes report
@@ -142,7 +144,7 @@ unset _missing _t
 case "${1:-}" in
     -h|--help)
         cat <<'USAGE'
-Kubernetes Incident Diagnostic Scanner v6.5 -- read-only. Run without arguments for the interactive menu.
+Kubernetes Incident Diagnostic Scanner v6.6 -- read-only. Run without arguments for the interactive menu.
 
 Non-interactive use (all optional):
   SCAN_MINUTES=180            minutes back to scan (default 1440)
@@ -153,7 +155,7 @@ Non-interactive use (all optional):
   FAIL_ON=none|warn|err|crit  exit 1/2/3 when findings of that severity or worse exist (4 = scan could not run)
   REPORT_DIR=<dir>            output folder;  ARCHIVE_REPORT=1 also writes <dir>.tar.gz
   LOG_PARALLELISM=4           parallel log pulls (1-16);  KUBECTL_REQUEST_TIMEOUT=30s (0 = none)
-  LIVE_LOGS_POD=<ns>/<pod>[,<ns>/<pod>...]   just stream logs of one or more pods, no scan (LIVE_LOGS_MAX=30)
+  LIVE_LOGS_POD=<ns>/<pod>[,<ns>/<pod>...]   just stream logs of one or more pods, no scan (LIVE_LOGS_MAX=50)
   MASK_PII=1  SCAN_VERBOSE=1  TERMINAL_WIDTH=200  LOG_TAIL_LINES=5000  SEARCH_TABLE_ALL=1
   SCAN_MODE=scan|changes|live  skip the start menu (changes = change history only, no health scan)
 Change history (who changed what, what happened):  CHANGE_AUDIT=1|0 (asked when not set),
@@ -426,7 +428,7 @@ if [ "$FIRST_RUN" = "1" ]; then
 fi
 
 echo "============================================================"
-echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.5"
+echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.6"
 echo "============================================================"
 echo ""
 
@@ -461,7 +463,7 @@ elif [ -t 0 ]; then
     echo "  1. Full diagnostic scan (health, logs, root causes, and optionally who changed what)"
     echo "  2. Change history only -- who changed what and what happened during a period"
     echo "     (deploys, restarts, deletions, scaling, config / Secret / RBAC changes, Vault changes)"
-    echo "  3. Watch LIVE LOGS of one pod"
+    echo "  3. Watch LIVE LOGS of one or more pods"
     echo ""
     if ! read -e -r -p "Enter 1, 2 or 3 [default: 1]: " MODE_CHOICE; then
         echo ""; echo "Input closed (Ctrl+D) -- exiting."; exit 0   # never loop on a closed terminal
@@ -478,7 +480,8 @@ fi
 
 if [ "$WANT_LIVE_LOGS" = "y" ]; then
     # v6.5: one or more pods, from one or more namespaces. LIVE_TARGETS = "ns/pod" lines.
-    LIVE_TARGETS=""
+    # v6.6: "0 = all" follows each chosen namespace with ONE kubectl stream (LIVE_NS_STREAMS) instead of one per pod.
+    LIVE_TARGETS=""; LIVE_NS_STREAMS=""
     if [ -n "$LIVE_LOGS_POD" ]; then
         LIVE_TARGETS=$(printf '%s' "$LIVE_LOGS_POD" | tr ', ' '\n\n' | awk -F/ 'NF == 2 && $1 != "" && $2 != ""')
         [ -z "$LIVE_TARGETS" ] && { echo "LIVE_LOGS_POD must be namespace/pod[,namespace/pod...] -- continuing to the normal scan instead."; WANT_LIVE_LOGS="n"; }
@@ -519,6 +522,7 @@ if [ "$WANT_LIVE_LOGS" = "y" ]; then
                     read -e -r -p "Enter pod number(s) to watch, e.g. 2 or 1,4 or 2-6, 0 = all [Enter to cancel]: " LIVE_POD_NUM
                     if [ "$LIVE_POD_NUM" = "0" ]; then
                         LIVE_TARGETS=$(printf '%s\n' "${LIVE_POD_ARRAY[@]}")
+                        LIVE_NS_STREAMS="${LIVE_NS_SEL# }"
                     else
                         for n in $(parse_number_list "$LIVE_POD_NUM" "${#LIVE_POD_ARRAY[@]}"); do
                             LIVE_TARGETS="${LIVE_TARGETS:+$LIVE_TARGETS$'\n'}${LIVE_POD_ARRAY[$((n-1))]}"
@@ -535,15 +539,22 @@ if [ "$WANT_LIVE_LOGS" = "y" ]; then
 fi
 
 if [ "$WANT_LIVE_LOGS" = "y" ] && [ -n "$LIVE_TARGETS" ]; then
-    LIVE_MAX="${LIVE_LOGS_MAX:-30}"
+    LIVE_MAX="${LIVE_LOGS_MAX:-50}"
+    case "$LIVE_MAX" in ''|*[!0-9]*) LIVE_MAX=50 ;; esac
     LIVE_COUNT=$(printf '%s\n' "$LIVE_TARGETS" | grep -c .)
-    if [ "$LIVE_COUNT" -gt "$LIVE_MAX" ]; then
-        echo "Watching the first $LIVE_MAX of $LIVE_COUNT pods (LIVE_LOGS_MAX=$LIVE_MAX limits the load on the API server)."
+    if [ -n "$LIVE_NS_STREAMS" ]; then
+        : # whole namespaces: one stream per namespace, no per-pod limit
+    elif [ "$LIVE_COUNT" -gt "$LIVE_MAX" ]; then
+        echo "Watching the first $LIVE_MAX of $LIVE_COUNT pods (LIVE_LOGS_MAX=$LIVE_MAX: one kubectl process per pod; to follow every pod of a namespace, choose 0 = all in the menu)."
         LIVE_TARGETS=$(printf '%s\n' "$LIVE_TARGETS" | head -n "$LIVE_MAX"); LIVE_COUNT=$LIVE_MAX
     fi
     echo ""
     echo "============================================================"
-    if [ "$LIVE_COUNT" -eq 1 ]; then
+    if [ -n "$LIVE_NS_STREAMS" ]; then
+        echo " LIVE LOGS: all $LIVE_COUNT pods of: $LIVE_NS_STREAMS"
+        echo " (read-only: one kubectl logs -f stream per namespace). Each line starts with [namespace/pod/container]."
+        echo " Pods created after this point are not included -- press Ctrl+C and start again to pick them up."
+    elif [ "$LIVE_COUNT" -eq 1 ]; then
         echo " LIVE LOGS: $LIVE_TARGETS  (read-only: kubectl logs -f)"
     else
         echo " LIVE LOGS: $LIVE_COUNT pods (read-only: kubectl logs -f). Each line starts with"
@@ -553,7 +564,7 @@ if [ "$WANT_LIVE_LOGS" = "y" ] && [ -n "$LIVE_TARGETS" ]; then
     echo " Press Ctrl+C to stop watching. No scan will run."
     echo "============================================================"
     echo ""
-    if [ "$LIVE_COUNT" -eq 1 ]; then
+    if [ "$LIVE_COUNT" -eq 1 ] && [ -z "$LIVE_NS_STREAMS" ]; then
         # NOTE: the trap does not call exit -- exit inside a trap ends the whole script, not this loop iteration.
         trap 'echo ""; echo "Stopped watching logs."' INT
         kubectl logs "${LIVE_TARGETS#*/}" -n "${LIVE_TARGETS%%/*}" -f --all-containers --timestamps --max-log-requests=20
@@ -563,6 +574,15 @@ if [ "$WANT_LIVE_LOGS" = "y" ] && [ -n "$LIVE_TARGETS" ]; then
         # read-only; counted in the call log). Background processes ignore Ctrl+C in a script, so the trap stops them.
         LIVE_PIDS=""
         LIVE_KX=(); [ -n "$KUBE_CONTEXT" ] && LIVE_KX+=("--context=$KUBE_CONTEXT")
+        # whole namespaces: the label selector "!<label that no pod has>" matches every pod; --max-log-requests must
+        # cover every container stream, so it is sized from the pod count (4 containers per pod, at least 20)
+        for lns in $LIVE_NS_STREAMS; do
+            nsp=$(printf '%s\n' "$LIVE_TARGETS" | grep -c "^$lns/"); mlr=$(( nsp * 4 )); [ "$mlr" -lt 20 ] && mlr=20
+            [ -n "$KCALL_LOG" ] && [ -w "$(dirname "$KCALL_LOG")" ] && echo "logs" >> "$KCALL_LOG"
+            ( exec kubectl logs -n "$lns" -l '!k8s-incident-scanner.local/none' "${LIVE_KX[@]}" -f --all-containers --timestamps --prefix --tail=10 --max-log-requests="$mlr" 2>&1 | sed -u "s#^\[pod/#[$lns/#" ) &
+            LIVE_PIDS="$LIVE_PIDS $!"
+        done
+        [ -n "$LIVE_NS_STREAMS" ] && LIVE_TARGETS=""   # nothing left to follow pod by pod
         while IFS= read -r tgt; do
             [ -z "$tgt" ] && continue
             [ -n "$KCALL_LOG" ] && [ -w "$(dirname "$KCALL_LOG")" ] && echo "logs" >> "$KCALL_LOG"
@@ -2157,7 +2177,7 @@ if [ "$SCAN_MODE" = "changes" ]; then
         awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" \
             -v k8s="$K8S_AUDIT_STATUS" -v vlt="$VAULT_AUDIT_STATUS" -v evo="${CHG_EVT_OLDEST:-}" '
             function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
-            BEGIN { printf "{\n  \"scanner_version\": \"6.5\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
+            BEGIN { printf "{\n  \"scanner_version\": \"6.6\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
         changes_json_array
         printf '\n  ],\n  "stale_config": ['
         awk -F'\t' '
@@ -5188,7 +5208,7 @@ FJ_ERR=$(awk -F'\t' '$3=="ERR"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 FJ_WARN=$(awk -F'\t' '$3=="WARN"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 {
     awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$SCAN_START_UTC" -v we="$SCAN_END_UTC" \
-        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.5" '
+        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.6" '
         function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
         BEGIN {
             printf "{\n  \"scanner_version\": %s,\n  \"context\": %s,\n  \"scope\": %s,\n", j(ver), j(ctx), j(scope)
