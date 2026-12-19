@@ -2104,6 +2104,7 @@ print_changes_block() {
     echo ""
     if [ "$n" -eq 0 ] && [ "$CHANGE_AUDIT" != "1" ]; then
         echo "${B}[ CHANGES & ACTIVITY ]${NC0}  not requested for this run (answer Y at the CHANGE HISTORY question, or CHANGE_AUDIT=1)"
+        return 0   # v6.7: nothing was read, so say nothing about audit logs / Vault here
     elif [ "$n" -eq 0 ]; then
         echo "${B}[ CHANGES & ACTIVITY ]${NC0}  none found in this window and scope$([ "${CHG_HIDDEN_SYSTEM:-0}" -gt 0 ] && echo " (${CHG_HIDDEN_SYSTEM} routine Kubernetes-internal change(s) hidden)")"
     else
@@ -4737,7 +4738,11 @@ print_terminal_summary() {
     printf ' %-10s: %s kubectl call(s): get %s, logs %s, describe %s, top %s -- %s (guard blocked %s other attempt(s))\n' "API calls" "${kc_total:-0}" "${kc_get:-0}" "${kc_logs:-0}" "${kc_desc:-0}" "${kc_top:-0}" "$kc_note" "${kc_block:-0}"
     kc_capped=$(grep -c . "$CAPPED_LOGS_FILE" 2>/dev/null)
     [ "${kc_capped:-0}" -gt 0 ] && printf ' %-10s: %s container log(s) hit LOG_TAIL_LINES=%s -- older lines inside the window were not scanned (raise LOG_TAIL_LINES to scan them)\n' "Log cap" "$kc_capped" "$LOG_TAIL_LINES"
+    if [ "$CHANGE_AUDIT" != "1" ]; then   # v6.7: not run -> do not print zero counts that look like results
+        printf ' %-10s: not requested for this run -- who changed what and the stale Secret/ConfigMap check were skipped (answer Y at CHANGE HISTORY, or CHANGE_AUDIT=1)\n' "Changes"
+    else
     printf ' %-10s: %s row(s) in the period -- %s by people/kubectl, %s deploy tools, %s secret sync, %s in Vault, %s activity events; %s running pod(s) use an OLD Secret/ConfigMap value   (K8s audit log: %s | Vault audit log: %s)\n' "Changes" "${CHG_TOTAL:-0}" "${CHG_N_PERSON:-0}" "${CHG_N_DEPLOY:-0}" "${CHG_N_SECRETS:-0}" "${CHG_N_VAULT:-0}" "${CHG_N_ACTIVITY:-0}" "${CHG_N_STALE:-0}" "${K8S_AUDIT_STATUS:-not supplied}" "${VAULT_AUDIT_STATUS:-not supplied}"
+    fi
     echo " Findings  : ${RD}CRIT $n_crit${NC0}   ${YL}ERR $n_err${NC0}   ${CY}WARN $n_warn${NC0}"
 
     if [ ! -s "$TERM_ROWS_FILE" ]; then
