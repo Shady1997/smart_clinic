@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ###############################################################################
-# Kubernetes Incident Diagnostic Scanner v6.1
+# Kubernetes Incident Diagnostic Scanner v6.2
 #
 # READ-ONLY / NON-MUTATING KUBERNETES RESOURCE SCANNER.
 # (Not "zero side effects": see the kubectl exec note below.)
@@ -105,6 +105,9 @@
 # k3s / RKE2 / kubeadm locations, reads the apiserver pod log when audit goes to stdout, and -- only with K8S_AUDIT_SSH --
 # fetches it read-only over SSH. When nothing can be read it says why (audit OFF, file on another node, managed cluster).
 #
+# v6.2: change table shows LOCAL time (files/JSON keep UTC; HTML shows both), names wrap at "/" and "-", shorter notes,
+# no stray PRECHECK heading before the progress bar.
+#
 # It requires NO public internet access -- only connectivity to your
 # Kubernetes API server via the existing kubeconfig, and writes report
 # files locally.
@@ -131,7 +134,7 @@ unset _missing _t
 case "${1:-}" in
     -h|--help)
         cat <<'USAGE'
-Kubernetes Incident Diagnostic Scanner v6.1 -- read-only. Run without arguments for the interactive menu.
+Kubernetes Incident Diagnostic Scanner v6.2 -- read-only. Run without arguments for the interactive menu.
 
 Non-interactive use (all optional):
   SCAN_MINUTES=180            minutes back to scan (default 1440)
@@ -373,7 +376,7 @@ if [ "$FIRST_RUN" = "1" ]; then
 fi
 
 echo "============================================================"
-echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.1"
+echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.2"
 echo "============================================================"
 echo ""
 
@@ -1646,9 +1649,9 @@ run_change_history() {
                 cls = classify($5); act = ($7 == "created") ? "create" : (($7 == "scaled") ? "scale" : action_of($5, $6))
                 obj = $2 "/" $4; if ($3 != "-") obj = $3 "/" obj
                 note = ""
-                if (cls == "PERSON") note = "changed with " $5 " by a person"
-                else if (cls == "SECRETS") note = "synced/rotated by " $5
-                else if (cls == "DEPLOY") note = "deployed by " $5
+                if (cls == "PERSON") note = "manual change"
+                else if (cls == "SECRETS") note = "secret sync / rotation"
+                else if (cls == "DEPLOY") note = "deploy tool"
                 if ($8 != "") note = note (note == "" ? "" : "; ") "change-cause: " $8
                 print $1, "K8S-OBJECT", cls, "?", $5, act, obj, note, $2 "|" ($3 == "-" ? "" : $3) "|" $4
             }' "$CHG_OBJ_ALL" >> "$CHG_ROWS"
@@ -1923,12 +1926,13 @@ changes_html_section() {
     echo "<p style=\"color:#9aa0aa;font-size:13px\">Period: ${CHG_START_HUMAN} -> ${CHG_END_HUMAN} (local), ${CHG_START_UTC} -> ${CHG_END_UTC} UTC. Every change and activity in the period, $([ "$CHANGES_ORDER" = "desc" ] && echo "newest" || echo "oldest") first. <b>VIA</b> is the tool recorded on the object (Kubernetes keeps the tool, not the person, and only its latest change per object). <b>WHO</b> comes from the Kubernetes API audit log (${K8S_AUDIT_STATUS:-not supplied}) or the Vault audit log (${VAULT_AUDIT_STATUS:-not supplied}); '?' means it was not recorded. <b>K8S-EVENT</b> rows (restarts, deletions, rollouts, scaling, evictions, node events) come from Kubernetes events, kept by the cluster only for a short time. ${CHG_HIDDEN_SYSTEM:-0} routine change(s) by Kubernetes itself are hidden. Full list: <code>changes-in-window.txt</code>.</p>"
     if [ -s "$CHANGES_TSV" ]; then
         echo '<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'
-        echo '<tr style="text-align:left;border-bottom:2px solid #333"><th style="padding:6px">Time (UTC)</th><th style="padding:6px">Source</th><th style="padding:6px">Class</th><th style="padding:6px">Who</th><th style="padding:6px">Via (tool)</th><th style="padding:6px">Action</th><th style="padding:6px">Object</th><th style="padding:6px">Note</th></tr>'
+        echo '<tr style="text-align:left;border-bottom:2px solid #333"><th style="padding:6px">Time (local)</th><th style="padding:6px">UTC</th><th style="padding:6px">Source</th><th style="padding:6px">Class</th><th style="padding:6px">Who</th><th style="padding:6px">Via (tool)</th><th style="padding:6px">Action</th><th style="padding:6px">Object</th><th style="padding:6px">Note</th></tr>'
         redact < "$CHANGES_TSV" | awk -F'\t' '
             function esc(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); return s }
             { b = "warn"; if ($3 == "PERSON") b = "err"; else if ($3 == "SYMPTOM") b = "crit"; else if ($3 == "DEPLOY" || $3 == "OTHER" || $3 == "ACTIVITY") b = "ok"
-              printf "<tr style=\"border-bottom:1px solid #2a2d36\"><td style=\"padding:6px;white-space:nowrap\">%s</td><td style=\"padding:6px\">%s</td><td style=\"padding:6px\"><span class=\"badge %s\">%s</span></td><td style=\"padding:6px\"><b>%s</b></td><td style=\"padding:6px\">%s</td><td style=\"padding:6px\">%s</td><td style=\"padding:6px;font-family:monospace;font-size:12px\">%s</td><td style=\"padding:6px\">%s</td></tr>\n", esc($1), esc($2), b, esc($3), esc($4), esc($5), esc($6), esc($7), esc($8) }'
+              printf "<tr style=\"border-bottom:1px solid #2a2d36\"><td class=\"lt\" data-utc=\"%s\" style=\"padding:6px;white-space:nowrap\"></td><td style=\"padding:6px;white-space:nowrap;color:#9aa0aa\">%s</td><td style=\"padding:6px\">%s</td><td style=\"padding:6px\"><span class=\"badge %s\">%s</span></td><td style=\"padding:6px\"><b>%s</b></td><td style=\"padding:6px\">%s</td><td style=\"padding:6px\">%s</td><td style=\"padding:6px;font-family:monospace;font-size:12px\">%s</td><td style=\"padding:6px\">%s</td></tr>\n", esc($1), esc($1), esc($2), b, esc($3), esc($4), esc($5), esc($6), esc($7), esc($8) }'
         echo '</table></div>'
+        echo '<script>document.querySelectorAll("td.lt").forEach(function(c){var d=new Date(c.dataset.utc);c.textContent=isNaN(d)?c.dataset.utc:d.toLocaleString(undefined,{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});});</script>'
     else
         echo '<div class="card">No changes found in this window and scope.</div>'
     fi
@@ -1961,9 +1965,31 @@ print_changes_block() {
     else
         shown=$n; [ "$n" -gt "$CHANGES_TERMINAL_MAX" ] && shown=$CHANGES_TERMINAL_MAX
         echo "${B}[ CHANGES & ACTIVITY ]  who changed what, and what happened -- ${n} row(s), ${order_lbl}, ${CHG_START_HUMAN} -> ${CHG_END_HUMAN} (local)$([ "$shown" -lt "$n" ] && echo ", showing the ${shown} most recent")${NC0}"
-        { if [ "$CHANGES_ORDER" = "desc" ]; then head -n "$shown" "$CHANGES_TSV"; else tail -n "$shown" "$CHANGES_TSV"; fi; } | \
-        awk -F'\t' -v TW="$tw" -v color="$color" '
+        # v6.2: the table shows LOCAL time (like the period line); files and JSON keep UTC
+        local rows_f="$CHG_DIR/terminal-rows.tsv" tsmap_f="$CHG_DIR/terminal-tsmap.tsv" tzlbl t ep
+        { if [ "$CHANGES_ORDER" = "desc" ]; then head -n "$shown" "$CHANGES_TSV"; else tail -n "$shown" "$CHANGES_TSV"; fi; } > "$rows_f"
+        cut -f1 "$rows_f" | sort -u | while read -r t; do
+            ep=$(ts_to_epoch "$t"); [ -n "$ep" ] && printf '%s\t%s\n' "$t" "$(epoch_local "$ep")"
+        done > "$tsmap_f"
+        tzlbl=$(date +%Z 2>/dev/null); [ -z "$tzlbl" ] && tzlbl="local"
+        awk -F'\t' -v TW="$tw" -v color="$color" -v tsmap="$tsmap_f" -v tzlbl="$tzlbl" '
             function rep(c, n,   s) { s = ""; while (n-- > 0) s = s c; return s }
+            # wrap names at "/" or "-" instead of in the middle of a word (smart-clinic/deployments/web)
+            function wrapname(s, w, out,   n, i, c, tok, ntok, line, cnt, t) {
+                split("", out); split("", tok); ntok = 0; t = ""
+                for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); t = t c; if (c == "/" || c == "-" || c == " ") { tok[++ntok] = t; t = "" } }
+                if (t != "") tok[++ntok] = t
+                cnt = 0; line = ""
+                for (i = 1; i <= ntok; i++) {
+                    t = tok[i]
+                    if (length(line) + length(t) <= w) { line = line t; continue }
+                    if (line != "") { sub(/ +$/, "", line); out[++cnt] = line; line = "" }
+                    while (length(t) > w) { out[++cnt] = substr(t, 1, w); t = substr(t, w + 1) }
+                    line = t
+                }
+                sub(/ +$/, "", line); if (line != "" || cnt == 0) out[++cnt] = line
+                return cnt
+            }
             function cell(s, w) { return sprintf("%-" w "s", s) }
             function wrap(s, w, out,   n, words, i, line, cnt, word) {
                 split("", out); cnt = 0; line = ""; n = split(s, words, " ")
@@ -1975,24 +2001,25 @@ print_changes_block() {
             }
             function sep() { print "+" rep("-", wT+2) "+" rep("-", wK+2) "+" rep("-", wW+2) "+" rep("-", wV+2) "+" rep("-", wA+2) "+" rep("-", wO+2) "+" rep("-", wN+2) "+" }
             BEGIN {
+                while ((getline l < tsmap) > 0) { split(l, a, "\t"); LT[a[1]] = a[2] }
                 wT = 19; wK = 8; wW = 20; wV = 20; wA = 14
                 flex = TW - (wT + wK + wW + wV + wA) - 7 * 3 - 1; if (flex < 40) flex = 40
-                wO = int(flex * 0.45); wN = flex - wO
+                wO = int(flex * 0.55); wN = flex - wO
                 cc["PERSON"] = "\033[1;35m"; cc["SECRETS"] = "\033[1;33m"; cc["DEPLOY"] = "\033[0;36m"; cc["SYMPTOM"] = "\033[1;31m"; cc["ACTIVITY"] = "\033[0;32m"
-                sep(); h = "| " cell("TIME (UTC)", wT) " | " cell("CLASS", wK) " | " cell("WHO", wW) " | " cell("VIA (TOOL)", wV) " | " cell("ACTION", wA) " | " cell("OBJECT", wO) " | " cell("NOTE", wN) " |"
+                sep(); h = "| " cell("TIME (" tzlbl ")", wT) " | " cell("CLASS", wK) " | " cell("WHO", wW) " | " cell("VIA (TOOL)", wV) " | " cell("ACTION", wA) " | " cell("OBJECT", wO) " | " cell("NOTE", wN) " |"
                 if (color == 1) print "\033[1m" h "\033[0m"; else print h
                 sep()
             }
             {
-                t = substr($1, 1, 10) " " substr($1, 12, 8)
-                nW = wrap($4, wW, wa); nV = wrap($5, wV, va); nA = wrap($6, wA, aa); nO = wrap($7, wO, oa); nN = wrap($8, wN, na)
+                t = ($1 in LT) ? LT[$1] : substr($1, 1, 10) " " substr($1, 12, 8) "Z"
+                nW = wrapname($4, wW, wa); nV = wrapname($5, wV, va); nA = wrap($6, wA, aa); nO = wrapname($7, wO, oa); nN = wrap($8, wN, na)
                 m = nW; if (nV > m) m = nV; if (nA > m) m = nA; if (nO > m) m = nO; if (nN > m) m = nN
                 for (k = 1; k <= m; k++) {
                     kc = cell(k == 1 ? $3 : "", wK); if (color == 1 && k == 1 && ($3 in cc)) kc = cc[$3] kc "\033[0m"
                     print "| " cell(k == 1 ? t : "", wT) " | " kc " | " cell(k <= nW ? wa[k] : "", wW) " | " cell(k <= nV ? va[k] : "", wV) " | " cell(k <= nA ? aa[k] : "", wA) " | " cell(k <= nO ? oa[k] : "", wO) " | " cell(k <= nN ? na[k] : "", wN) " |"
                 }
                 sep()
-            }' | redact
+            }' "$rows_f" | redact
     fi
     [ "${CHG_N_STALE:-0}" -gt 0 ] && echo "  ${CHG_N_STALE} pod(s) still run with an OLD Secret/ConfigMap value -- $([ "$SCAN_MODE" = "changes" ] && echo "listed below" || echo "see CONFIG_STALE rows in the findings above")."
     if [ "${K8S_AUDIT_USED:-0}" != "1" ]; then
@@ -2000,7 +2027,7 @@ print_changes_block() {
         [ -n "${K8S_AUDIT_HINT:-}" ] && echo "  -> ${K8S_AUDIT_HINT}"
     fi
     [ -z "$VAULT_AUDIT_LOG_SOURCE$VAULT_AUDIT_LOG_HOOK" ] && echo "  Changes made inside Vault (e.g. a rotated password) are only visible with the Vault audit log (VAULT_AUDIT_LOG_SOURCE / VAULT_AUDIT_LOG_HOOK)."
-    [ "$CHANGE_EVENTS" = "1" ] && [ -n "${CHG_EVT_OLDEST:-}" ] && [[ "${CHG_EVT_OLDEST}Z" > "$CHG_START_UTC" ]] && echo "  Note: the oldest Kubernetes event still kept by the cluster is from ${CHG_EVT_OLDEST} UTC -- restarts/deletions before that are visible only in the audit log."
+    [ "$CHANGE_EVENTS" = "1" ] && [ -n "${CHG_EVT_OLDEST:-}" ] && [[ "${CHG_EVT_OLDEST}Z" > "$CHG_START_UTC" ]] && echo "  Note: the oldest Kubernetes event still kept by the cluster is from $(epoch_local "$(ts_to_epoch "$CHG_EVT_OLDEST")") (local) -- restarts/deletions before that are visible only in the audit log."
     [ "${CHG_HIDDEN_SYSTEM:-0}" -gt 0 ] && echo "  ${CHG_HIDDEN_SYSTEM} routine change(s) made by Kubernetes itself are hidden (CHANGE_AUDIT_SHOW_SYSTEM=1 to show)."
 }
 
@@ -2011,7 +2038,7 @@ chg_init_files   # change-history file names + counters (the functions above are
 # PRECHECK
 ###############################################################################
 
-section "PRECHECK"
+[ "${SCAN_VERBOSE:-0}" = "1" ] && section "PRECHECK"   # v6.2: no stray heading before the progress bar
 
 if ! command_exists kubectl; then
     echo "ERROR: kubectl is not installed or not in PATH."
@@ -2073,7 +2100,7 @@ if [ "$SCAN_MODE" = "changes" ]; then
         awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" \
             -v k8s="$K8S_AUDIT_STATUS" -v vlt="$VAULT_AUDIT_STATUS" -v evo="${CHG_EVT_OLDEST:-}" '
             function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
-            BEGIN { printf "{\n  \"scanner_version\": \"6.1\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
+            BEGIN { printf "{\n  \"scanner_version\": \"6.2\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
         changes_json_array
         printf '\n  ],\n  "stale_config": ['
         awk -F'\t' '
@@ -5102,7 +5129,7 @@ FJ_ERR=$(awk -F'\t' '$3=="ERR"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 FJ_WARN=$(awk -F'\t' '$3=="WARN"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 {
     awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$SCAN_START_UTC" -v we="$SCAN_END_UTC" \
-        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.1" '
+        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.2" '
         function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
         BEGIN {
             printf "{\n  \"scanner_version\": %s,\n  \"context\": %s,\n  \"scope\": %s,\n", j(ver), j(ctx), j(scope)
