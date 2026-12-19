@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ###############################################################################
-# Kubernetes Incident Diagnostic Scanner v5.8
+# Kubernetes Incident Diagnostic Scanner v6.1
 #
 # READ-ONLY / NON-MUTATING KUBERNETES RESOURCE SCANNER.
 # (Not "zero side effects": see the kubectl exec note below.)
@@ -88,6 +88,23 @@
 #     packs the report as a .tar.gz for the incident ticket.
 #   * Security: report files are created owner-only (umask 077); PROBE_PATH is validated before use in exec.
 #
+# v5.9: CHANGE HISTORY ("who changed what during the window"), section 7B. Lists every change to Secrets,
+# ConfigMaps, workloads, Services, RBAC, webhooks, nodes and secret/GitOps CRDs in the window with the tool that made
+# it (from managedFields), the USER when a kube-apiserver audit log is supplied (K8S_AUDIT_LOG_SOURCE/HOOK), and
+# Vault-side changes + failed Vault logins when a Vault audit log is supplied (VAULT_AUDIT_LOG_SOURCE/HOOK). Flags pods
+# still running with an OLD Secret/ConfigMap value (CONFIG_STALE finding) -- e.g. after a Vault password rotation.
+#
+# v6.0: START MENU (1 full scan | 2 change history only | 3 live logs; SCAN_MODE=scan|changes|live). The change history
+# is OPTIONAL (asked, CHANGE_AUDIT=0/1) and has its OWN PERIOD (CHANGES_PERIOD: minutes, 6h/2d, a start time, or
+# "start to end"). New activity timeline from Kubernetes events: restarts, pod deletions, rollouts, scaling, autoscaling,
+# evictions, node cordon/reboot -- with the user taken from the audit log when supplied. Scaling (scale subresource),
+# Pods, Jobs, PDBs, quotas, PVs, StorageClasses and Gateway API objects are now tracked too.
+#
+# v6.1: K8S_AUDIT_LOG_SOURCE defaults to "auto": the scanner reads --audit-log-path from the cluster (kube-apiserver pod
+# or k3s/rke2 node-args), reads that file (and its rotated copies) when it runs on that node, falls back to the standard
+# k3s / RKE2 / kubeadm locations, reads the apiserver pod log when audit goes to stdout, and -- only with K8S_AUDIT_SSH --
+# fetches it read-only over SSH. When nothing can be read it says why (audit OFF, file on another node, managed cluster).
+#
 # It requires NO public internet access -- only connectivity to your
 # Kubernetes API server via the existing kubeconfig, and writes report
 # files locally.
@@ -114,7 +131,7 @@ unset _missing _t
 case "${1:-}" in
     -h|--help)
         cat <<'USAGE'
-Kubernetes Incident Diagnostic Scanner v5.8 -- read-only. Run without arguments for the interactive menu.
+Kubernetes Incident Diagnostic Scanner v6.1 -- read-only. Run without arguments for the interactive menu.
 
 Non-interactive use (all optional):
   SCAN_MINUTES=180            minutes back to scan (default 1440)
@@ -127,6 +144,16 @@ Non-interactive use (all optional):
   LOG_PARALLELISM=4           parallel log pulls (1-16);  KUBECTL_REQUEST_TIMEOUT=30s (0 = none)
   LIVE_LOGS_POD=<ns>/<pod>    just stream one pod's logs, no scan
   MASK_PII=1  SCAN_VERBOSE=1  TERMINAL_WIDTH=200  LOG_TAIL_LINES=5000  SEARCH_TABLE_ALL=1
+  SCAN_MODE=scan|changes|live  skip the start menu (changes = change history only, no health scan)
+Change history (who changed what, what happened):  CHANGE_AUDIT=1|0 (asked when not set),
+  CHANGES_PERIOD=90 | 6h | 2d | "2026-12-15 08:00" | "2026-12-15 08:00 to 2026-12-15 12:30"  (local time; default = scan window)
+  CHANGE_EVENTS=1|0 (restarts/deletions/rollouts from events), CHANGE_EVENTS_ALL=1, CHANGE_AUDIT_SECRETS=0,
+  CHANGES_ORDER=asc|desc, CHANGE_AUDIT_SHOW_SYSTEM=1, CHANGE_AUDIT_EXTRA_KINDS="kind.group ..."
+  K8S_AUDIT_LOG_SOURCE=auto (default) | none | <file|dir>   user names from the kube-apiserver audit log;
+    auto = find --audit-log-path from the cluster and read it on this machine (run on a control-plane node with sudo)
+  K8S_AUDIT_SSH=<user> | <user@host>   with auto: fetch it read-only over SSH (sudo -n tail) from the control-plane node(s)
+  K8S_AUDIT_LOG_HOOK=<exe>              your own export script (stdout is read)
+  VAULT_AUDIT_LOG_SOURCE=<file|dir> / VAULT_AUDIT_LOG_HOOK=<exe>  changes and failed logins from the Vault audit log
 Opt-in, off by default: ENABLE_ENDPOINT_PROBE=1, ENABLE_POD_NETWORK_TEST=1, F5_LOG_SOURCE / F5_LOG_HOOK.
 USAGE
         exit 0 ;;
@@ -238,6 +265,9 @@ ORIG_SEARCH_VALUE="${SEARCH_VALUE:-}"
 ORIG_SCAN_NAMESPACE="${SCAN_NAMESPACE:-}"
 ORIG_SCAN_POD_SELECTION="${SCAN_POD_SELECTION:-}"
 ORIG_REPORT_DIR="${REPORT_DIR:-}"
+ORIG_SCAN_MODE="${SCAN_MODE:-}"
+ORIG_CHANGE_AUDIT="${CHANGE_AUDIT:-}"
+ORIG_CHANGES_PERIOD="${CHANGES_PERIOD:-}"
 
 FIRST_RUN=1
 
@@ -257,6 +287,51 @@ case "$FAIL_ON" in none|warn|err|crit) ;; *) echo "WARNING: FAIL_ON must be none
 ARCHIVE_REPORT="${ARCHIVE_REPORT:-0}"
 should_exit_after_run() { [ "$RUN_ONCE" = "1" ] || [ ! -t 0 ]; }
 
+# --- v6.0: PERIOD PARSING for the change history ----------------------------------------------------------------------
+# Accepted forms (local time of the machine running the scanner):
+#   90 | 90m | 6h | 2d                                  -> that long back from now
+#   "2026-12-15 08:00"                                  -> from that time until now
+#   "2026-12-15 08:00 to 2026-12-15 12:30"              -> exactly that period   (seconds optional, "T" accepted)
+to_epoch_local() {
+    local s="${1/T/ }"
+    s=$(printf '%s' "$s" | sed 's/^ *//; s/ *$//')
+    case "$s" in
+        [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) s="$s 00:00:00" ;;
+        [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\ [0-9][0-9]:[0-9][0-9]) s="$s:00" ;;
+        [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\ [0-9][0-9]:[0-9][0-9]:[0-9][0-9]) ;;
+        *) return 1 ;;
+    esac
+    date -d "$s" +%s 2>/dev/null || date -j -f '%Y-%m-%d %H:%M:%S' "$s" +%s 2>/dev/null
+}
+parse_period() {
+    # $1 period text -> PERIOD_START_EPOCH / PERIOD_END_EPOCH; returns 1 if it cannot be understood
+    local p a b now n u
+    now=$(date +%s)
+    p=$(printf '%s' "$1" | sed 's/^ *//; s/ *$//')
+    [ -z "$p" ] && return 1
+    if printf '%s' "$p" | grep -Eq '^[0-9]+[mhdMHD]?$'; then
+        n="${p%[mhdMHD]}"; u="${p#$n}"
+        case "$u" in h|H) n=$((n*60)) ;; d|D) n=$((n*1440)) ;; esac
+        [ "$n" -ge 1 ] 2>/dev/null || return 1
+        PERIOD_START_EPOCH=$((now - n*60)); PERIOD_END_EPOCH=$now
+        return 0
+    fi
+    case "$p" in *" to "*) a="${p%% to *}"; b="${p#* to }" ;; *) a="$p"; b="" ;; esac
+    PERIOD_START_EPOCH=$(to_epoch_local "$a") || return 1
+    [ -n "$PERIOD_START_EPOCH" ] || return 1
+    if [ -n "$b" ]; then
+        PERIOD_END_EPOCH=$(to_epoch_local "$b") || return 1
+        [ -n "$PERIOD_END_EPOCH" ] || return 1
+    else
+        PERIOD_END_EPOCH=$now
+    fi
+    [ "$PERIOD_END_EPOCH" -gt "$now" ] && PERIOD_END_EPOCH=$now
+    [ "$PERIOD_START_EPOCH" -lt "$PERIOD_END_EPOCH" ] || return 1
+    return 0
+}
+epoch_utc()   { date -u -d "@$1" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -r "$1" '+%Y-%m-%dT%H:%M:%SZ'; }
+epoch_local() { date -d "@$1" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -r "$1" '+%Y-%m-%d %H:%M:%S'; }
+
 # The whole script body runs inside this loop: after a scan (or a live-log
 # session) finishes, execution falls through to "done" at the very bottom
 # and loops back here -- no need to relaunch the script. Ctrl+C at any
@@ -270,6 +345,27 @@ SEARCH_VALUE="$ORIG_SEARCH_VALUE"
 SCAN_NAMESPACE="$ORIG_SCAN_NAMESPACE"
 SCAN_POD_SELECTION="$ORIG_SCAN_POD_SELECTION"
 REPORT_DIR="$ORIG_REPORT_DIR"
+SCAN_MODE="$ORIG_SCAN_MODE"
+CHANGE_AUDIT="$ORIG_CHANGE_AUDIT"
+CHANGES_PERIOD="$ORIG_CHANGES_PERIOD"
+
+# --- change history settings (v5.9/v6.0); CHANGE_AUDIT and CHANGES_PERIOD are asked below when not set ---------------
+
+CHANGE_AUDIT_SECRETS="${CHANGE_AUDIT_SECRETS:-1}"
+CHANGE_AUDIT_SHOW_SYSTEM="${CHANGE_AUDIT_SHOW_SYSTEM:-0}"
+CHANGE_AUDIT_EXTRA_KINDS="${CHANGE_AUDIT_EXTRA_KINDS:-}"
+CHANGES_ORDER="${CHANGES_ORDER:-asc}"
+CHANGES_TERMINAL_MAX="${CHANGES_TERMINAL_MAX:-40}"
+K8S_AUDIT_LOG_SOURCE="${K8S_AUDIT_LOG_SOURCE:-auto}"   # v6.1: auto = find this cluster's audit log | none | <file or folder>
+K8S_AUDIT_SSH="${K8S_AUDIT_SSH:-}"                      # optional ssh user (or user@host) to fetch the audit log read-only
+K8S_AUDIT_TAIL_LINES="${K8S_AUDIT_TAIL_LINES:-500000}"
+K8S_AUDIT_LOG_HOOK="${K8S_AUDIT_LOG_HOOK:-}"
+VAULT_AUDIT_LOG_SOURCE="${VAULT_AUDIT_LOG_SOURCE:-}"
+VAULT_AUDIT_LOG_HOOK="${VAULT_AUDIT_LOG_HOOK:-}"
+AUDIT_SHOW_SYSTEM_USERS="${AUDIT_SHOW_SYSTEM_USERS:-0}"
+
+CHANGE_EVENTS="${CHANGE_EVENTS:-1}"           # restarts / deletions / rollouts / scaling / evictions from Kubernetes events
+CHANGE_EVENTS_ALL="${CHANGE_EVENTS_ALL:-0}"   # 1 = every event reason, not only the activity ones
 
 if [ "$FIRST_RUN" = "1" ]; then
     print_first_run_banner
@@ -277,7 +373,7 @@ if [ "$FIRST_RUN" = "1" ]; then
 fi
 
 echo "============================================================"
-echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v5.8"
+echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.1"
 echo "============================================================"
 echo ""
 
@@ -298,14 +394,33 @@ echo ""
 LIVE_LOGS_POD="${LIVE_LOGS_POD:-}"   # optional non-interactive "namespace/podname" override
 WANT_LIVE_LOGS="n"
 
+# v6.0: start menu. SCAN_MODE=scan|changes|live skips it (LIVE_LOGS_POD implies live).
 if [ -n "$LIVE_LOGS_POD" ]; then
-    WANT_LIVE_LOGS="y"
-elif [ -t 0 ]; then
-    read -r -p "Do you want to watch LIVE LOGS of a pod right now, instead of running a scan? [y/N]: " LIVE_LOGS_CHOICE
-    case "$LIVE_LOGS_CHOICE" in
-        [Yy]*) WANT_LIVE_LOGS="y" ;;
-        *) WANT_LIVE_LOGS="n" ;;
+    WANT_LIVE_LOGS="y"; SCAN_MODE="live"
+elif [ -n "$SCAN_MODE" ]; then
+    case "$SCAN_MODE" in
+        live) WANT_LIVE_LOGS="y" ;;
+        changes|scan) ;;
+        *) echo "WARNING: SCAN_MODE must be scan, changes or live -- using scan."; SCAN_MODE="scan" ;;
     esac
+elif [ -t 0 ]; then
+    echo "What do you want to do?"
+    echo "  1. Full diagnostic scan (health, logs, root causes, and optionally who changed what)"
+    echo "  2. Change history only -- who changed what and what happened during a period"
+    echo "     (deploys, restarts, deletions, scaling, config / Secret / RBAC changes, Vault changes)"
+    echo "  3. Watch LIVE LOGS of one pod"
+    echo ""
+    if ! read -r -p "Enter 1, 2 or 3 [default: 1]: " MODE_CHOICE; then
+        echo ""; echo "Input closed (Ctrl+D) -- exiting."; exit 0   # never loop on a closed terminal
+    fi
+    case "$MODE_CHOICE" in
+        2) SCAN_MODE="changes" ;;
+        3) SCAN_MODE="live"; WANT_LIVE_LOGS="y" ;;
+        *) SCAN_MODE="scan" ;;
+    esac
+    echo ""
+else
+    SCAN_MODE="scan"
 fi
 
 if [ "$WANT_LIVE_LOGS" = "y" ]; then
@@ -410,21 +525,46 @@ if [ "$WANT_LIVE_LOGS" = "y" ] && [ -n "${LIVE_NS:-}" ] && [ -n "${LIVE_POD:-}" 
     continue
 fi
 
+[ "$SCAN_MODE" = "live" ] && SCAN_MODE="scan"   # live viewer was cancelled -> normal scan
+
 ###############################################################################
-# 0. INTERACTIVE INPUT: SCAN WINDOW + SEARCH FILTER
+# 0. INTERACTIVE INPUT: SCAN WINDOW + SEARCH FILTER  (or CHANGE PERIOD in change-history-only mode)
 ###############################################################################
 
 DEFAULT_MINUTES=1440   # 24 hours
 
+# Allow non-interactive override via env vars (for cron / CI use)
+SCAN_MINUTES="${SCAN_MINUTES:-}"
+SEARCH_VALUE="${SEARCH_VALUE:-}"
+PERIOD_HELP='Period: minutes back (90), or 6h / 2d, or a start time "2026-12-15 08:00" (until now), or "2026-12-15 08:00 to 2026-12-15 12:30". Local time.'
+
+if [ "$SCAN_MODE" = "changes" ]; then
+    echo "------------------------------------------------------------"
+    echo "1. CHANGE PERIOD  (change history only)"
+    echo "------------------------------------------------------------"
+    echo "$PERIOD_HELP"
+    echo ""
+    [ -z "$CHANGES_PERIOD" ] && [ -n "$SCAN_MINUTES" ] && CHANGES_PERIOD="$SCAN_MINUTES"
+    if [ -z "$CHANGES_PERIOD" ] && [ -t 0 ]; then
+        for _try in 1 2 3; do
+            read -r -p "Enter period [default: ${DEFAULT_MINUTES:-1440} minutes]: " CHANGES_PERIOD
+            CHANGES_PERIOD="${CHANGES_PERIOD:-1440}"
+            parse_period "$CHANGES_PERIOD" && break
+            echo "  Not understood: '$CHANGES_PERIOD'. $PERIOD_HELP"; CHANGES_PERIOD=""
+        done
+    fi
+    CHANGES_PERIOD="${CHANGES_PERIOD:-1440}"
+    if ! parse_period "$CHANGES_PERIOD"; then
+        echo "WARNING: could not understand period '$CHANGES_PERIOD' -- using the last 1440 minutes."
+        CHANGES_PERIOD=1440; parse_period 1440
+    fi
+    SCAN_MINUTES=$(( (PERIOD_END_EPOCH - PERIOD_START_EPOCH + 59) / 60 ))
+else
 echo "------------------------------------------------------------"
 echo "1. SCAN TIME WINDOW"
 echo "------------------------------------------------------------"
 echo "Examples: 15=15min  60=1h  180=3h  720=12h  1440=24h"
 echo ""
-
-# Allow non-interactive override via env vars (for cron / CI use)
-SCAN_MINUTES="${SCAN_MINUTES:-}"
-SEARCH_VALUE="${SEARCH_VALUE:-}"
 
 if [ -t 0 ] && [ -z "$SCAN_MINUTES" ]; then
     read -r -p "Enter minutes back to scan [default: ${DEFAULT_MINUTES}]: " INPUT_MINUTES
@@ -438,6 +578,7 @@ case "$SCAN_MINUTES" in
     ''|*[!0-9]*) SCAN_MINUTES="$DEFAULT_MINUTES" ;;
 esac
 [ "$SCAN_MINUTES" -lt 1 ] 2>/dev/null && SCAN_MINUTES="$DEFAULT_MINUTES"
+fi
 
 echo ""
 echo "------------------------------------------------------------"
@@ -501,7 +642,9 @@ elif [ -t 0 ]; then
     fi
 fi
 
-if [ -n "$SELECTED_NS" ]; then
+if [ -n "$SELECTED_NS" ] && [ "$SCAN_MODE" = "changes" ]; then
+    SCOPE_MODE="NAMESPACE_ALL_PODS"   # change history covers the whole namespace
+elif [ -n "$SELECTED_NS" ]; then
     echo ""
     echo "------------------------------------------------------------"
     echo "2b. SELECT POD(S) IN NAMESPACE: $SELECTED_NS"
@@ -560,6 +703,7 @@ if [ -n "$SELECTED_NS" ]; then
     fi
 fi
 
+if [ "$SCAN_MODE" != "changes" ]; then
 echo ""
 echo "------------------------------------------------------------"
 echo "3. TARGETED SEARCH (optional)"
@@ -574,6 +718,31 @@ if [ -t 0 ] && [ -z "$SEARCH_VALUE" ]; then
     SEARCH_VALUE="$INPUT_SEARCH"
 fi
 
+echo ""
+echo "------------------------------------------------------------"
+echo "4. CHANGE HISTORY (optional)"
+echo "------------------------------------------------------------"
+echo "List who changed what and what happened (deploys, restarts, deletions, scaling,"
+echo "config / Secret / RBAC changes, Vault changes) during a period of your choice."
+echo ""
+if [ -z "$CHANGE_AUDIT" ] && [ -t 0 ]; then
+    read -r -p "Include the change history? [Y/n]: " CHG_CHOICE
+    case "$CHG_CHOICE" in [Nn]*) CHANGE_AUDIT=0 ;; *) CHANGE_AUDIT=1 ;; esac
+fi
+CHANGE_AUDIT="${CHANGE_AUDIT:-1}"
+if [ "$CHANGE_AUDIT" = "1" ] && [ -z "$CHANGES_PERIOD" ] && [ -t 0 ]; then
+    echo "$PERIOD_HELP"
+    for _try in 1 2 3; do
+        read -r -p "Change history period [default: same as the scan window]: " CHANGES_PERIOD
+        [ -z "$CHANGES_PERIOD" ] && break
+        parse_period "$CHANGES_PERIOD" && break
+        echo "  Not understood: '$CHANGES_PERIOD'."; CHANGES_PERIOD=""
+    done
+fi
+else
+    CHANGE_AUDIT=1
+fi
+
 # Treat the search value as literal DATA only. Never evaluate it.
 SEARCH_MODE="FULL_SCAN"
 if [ -n "$SEARCH_VALUE" ]; then
@@ -582,11 +751,25 @@ fi
 
 SCAN_END_EPOCH=$(date +%s)
 SCAN_START_EPOCH=$((SCAN_END_EPOCH - SCAN_MINUTES*60))
+if [ "$SCAN_MODE" = "changes" ]; then   # change-history-only: the window IS the chosen period
+    SCAN_START_EPOCH=$PERIOD_START_EPOCH; SCAN_END_EPOCH=$PERIOD_END_EPOCH
+fi
 SCAN_START_HUMAN=$(date -d "@$SCAN_START_EPOCH" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -r "$SCAN_START_EPOCH" '+%Y-%m-%d %H:%M:%S')
 SCAN_END_HUMAN=$(date -d "@$SCAN_END_EPOCH" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -r "$SCAN_END_EPOCH" '+%Y-%m-%d %H:%M:%S')
 # v5.8: set here (not in section 3) so trace filters in earlier sections never reuse the previous loop run's value
 SCAN_START_UTC=$(date -u -d "@$SCAN_START_EPOCH" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -r "$SCAN_START_EPOCH" '+%Y-%m-%dT%H:%M:%SZ')
 SCAN_END_UTC=$(date -u -d "@$SCAN_END_EPOCH" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -r "$SCAN_END_EPOCH" '+%Y-%m-%dT%H:%M:%SZ')
+# v6.0: change-history period -- its own CHANGES_PERIOD, otherwise the scan window
+CHG_START_EPOCH=$SCAN_START_EPOCH; CHG_END_EPOCH=$SCAN_END_EPOCH; CHG_PERIOD_NOTE="same as the scan window"
+if [ "$SCAN_MODE" != "changes" ] && [ "$CHANGE_AUDIT" = "1" ] && [ -n "$CHANGES_PERIOD" ]; then
+    if parse_period "$CHANGES_PERIOD"; then
+        CHG_START_EPOCH=$PERIOD_START_EPOCH; CHG_END_EPOCH=$PERIOD_END_EPOCH; CHG_PERIOD_NOTE="CHANGES_PERIOD=$CHANGES_PERIOD"
+    else
+        echo "WARNING: could not understand CHANGES_PERIOD='$CHANGES_PERIOD' -- using the scan window for the change history."
+    fi
+fi
+CHG_START_UTC=$(epoch_utc "$CHG_START_EPOCH"); CHG_END_UTC=$(epoch_utc "$CHG_END_EPOCH")
+CHG_START_HUMAN=$(epoch_local "$CHG_START_EPOCH"); CHG_END_HUMAN=$(epoch_local "$CHG_END_EPOCH")
 
 # Shared scope description, used everywhere (Confirm Scan, FINAL SUMMARY,
 # HTML report, README) so the three scope modes are described consistently
@@ -601,15 +784,23 @@ scope_description() {
 
 echo ""
 echo "------------------------------------------------------------"
-echo "4. CONFIRM SCAN"
+echo "$([ "$SCAN_MODE" = "changes" ] && echo "3" || echo "5"). CONFIRM $([ "$SCAN_MODE" = "changes" ] && echo "CHANGE HISTORY" || echo "SCAN")"
 echo "------------------------------------------------------------"
 CONFIRM_CTX=$(active_context)
 CONFIRM_SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}' 2>/dev/null)
 echo "Cluster    : context '${CONFIRM_CTX:-<none>}'${KUBE_CONTEXT:+ (pinned via KUBE_CONTEXT)}  API server: ${CONFIRM_SERVER:-unknown}"
+if [ "$SCAN_MODE" = "changes" ]; then
+echo "Mode       : CHANGE HISTORY ONLY (who changed what, and what happened) -- no health scan"
+echo "Period     : ${CHG_START_HUMAN} -> ${CHG_END_HUMAN} local  (${CHG_START_UTC} -> ${CHG_END_UTC} UTC)"
+echo "Scope      : $(scope_description)"
+else
 echo "Time range : last ${SCAN_MINUTES} minutes (${SCAN_START_HUMAN} -> ${SCAN_END_HUMAN})"
 echo "Scope      : $(scope_description)"
 echo "Search     : ${SEARCH_VALUE:-<none, full scan>}"
 echo "Mode       : ${SEARCH_MODE}"
+echo "Changes    : $([ "$CHANGE_AUDIT" = "1" ] && echo "YES -- ${CHG_START_HUMAN} -> ${CHG_END_HUMAN} (${CHG_PERIOD_NOTE})" || echo "no")"
+fi
+echo "User names : Kubernetes audit log $(case "$K8S_AUDIT_LOG_SOURCE" in auto|AUTO|"") echo "AUTO (found and read at scan time${K8S_AUDIT_SSH:+, SSH as $K8S_AUDIT_SSH if needed})" ;; none|off|NONE|OFF) echo "OFF (WHO shows '?')" ;; *) echo "from $K8S_AUDIT_LOG_SOURCE" ;; esac) | Vault audit log $([ -n "$VAULT_AUDIT_LOG_SOURCE$VAULT_AUDIT_LOG_HOOK" ] && echo "supplied" || echo "not supplied")"
 echo ""
 echo "kubectl exec diagnostics : DISABLED by default (ENABLE_POD_NETWORK_TEST=1 to enable)"
 echo "Endpoint GET probes      : ${ENABLE_ENDPOINT_PROBE:-0} (0=disabled by default; ENABLE_ENDPOINT_PROBE=1 to enable, GET only)"
@@ -1194,6 +1385,629 @@ probe_service_endpoints() {
 }
 
 ###############################################################################
+# CHANGE HISTORY -- WHO CHANGED WHAT, AND WHAT HAPPENED (v5.9, extended in v6.0)
+#
+# Optional (asked at start, CHANGE_AUDIT=0/1), with its own period (CHANGES_PERIOD, default = scan window). Runs as
+# part of a full scan (section 7B) or ON ITS OWN ("Change history only" in the start menu, SCAN_MODE=changes).
+# Sources, merged into one chronological list (data/changes.tsv, changes-in-window.txt, HTML, terminal, JSON):
+#  1. K8S-OBJECT  (always): metadata.managedFields -> WHAT changed, WHEN, through WHICH TOOL (kubectl-edit, helm,
+#                 argocd, external-secrets, ...), incl. kubectl scale / HPA (scale subresource). Never the person,
+#                 and only the latest change per tool per object; deleted objects leave nothing behind.
+#  2. K8S-EVENT   (CHANGE_EVENTS=1, default): Kubernetes events -> restarts (container stopped / crash restart / OOM),
+#                 pod created/deleted, rollouts and scaling, autoscaling, evictions, node cordon/reboot/not-ready,
+#                 load-balancer changes. Events never carry a user and are kept by the cluster for a short time.
+#  3. K8S-AUDIT   (K8S_AUDIT_LOG_SOURCE / _HOOK): the kube-apiserver audit log -> the USER of every create / update /
+#                 patch / delete / exec, deleted objects included. Also used to put a user on rows 1 and 2.
+#  4. VAULT-AUDIT (VAULT_AUDIT_LOG_SOURCE / _HOOK): changes made inside Vault + failed Vault logins.
+# Plus STALE CONFIG: pods started before a Secret/ConfigMap they use was changed (CONFIG_STALE finding).
+# Read-only: only `kubectl get` and `kubectl api-resources` (through the read-only guard). Secret values are never
+# printed or stored; Helm release secrets are skipped. Hooks are YOUR scripts: the scanner only reads their stdout.
+###############################################################################
+
+html_escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+
+chg_init_files() {
+    CHG_DIR="$REPORT_DIR/data/changes"; mkdir -p "$CHG_DIR"
+    CHG_OBJ_ALL="$CHG_DIR/object-history-all.tsv"; : > "$CHG_OBJ_ALL"     # every managedFields entry (any time)
+    CHG_ROWS="$CHG_DIR/rows.tsv"; : > "$CHG_ROWS"                          # unmerged rows from all sources
+    CHANGES_TSV="$REPORT_DIR/data/changes.tsv"; : > "$CHANGES_TSV"        # merged, window-filtered, ordered
+    CHANGES_TXT="$REPORT_DIR/changes-in-window.txt"
+    STALE_TSV="$CHG_DIR/stale-config.tsv"; : > "$STALE_TSV"
+    CHG_K8S_AUDIT_RAW="$CHG_DIR/k8s-audit.raw"; : > "$CHG_K8S_AUDIT_RAW"
+    CHG_VAULT_AUDIT_RAW="$CHG_DIR/vault-audit.raw"; : > "$CHG_VAULT_AUDIT_RAW"
+    CHG_KINDS_READ=0; CHG_KINDS_DENIED=""; CHG_SECRETS_NOTE=""
+    K8S_AUDIT_STATUS="not supplied"; VAULT_AUDIT_STATUS="not supplied"; K8S_AUDIT_USED=0; K8S_AUDIT_HINT=""
+    CHG_TOTAL=0; CHG_N_PERSON=0; CHG_N_DEPLOY=0; CHG_N_SECRETS=0; CHG_N_VAULT=0; CHG_N_ACTIVITY=0; CHG_N_FAILED=0
+    CHG_N_STALE=0; CHG_HIDDEN_SYSTEM=0; CHG_EVT_OLDEST=""
+}
+
+# --- v6.1: AUTOMATIC KUBERNETES AUDIT LOG (K8S_AUDIT_LOG_SOURCE=auto, the default) -----------------------------------
+# Finds where THIS cluster's API server writes its audit log and reads it, so user names appear without any setting:
+#  1. Asks the cluster (read-only `get`) for the API server arguments:
+#       - kube-apiserver static pod in kube-system (kubeadm, RKE2, most self-managed clusters)
+#       - k3s.io/node-args / rke2.io/node-args annotation on server nodes (k3s runs the API server inside k3s)
+#     and takes --audit-log-path from them (also tells whether audit logging is ON at all).
+#  2. Reads that file -- plus its rotated copies changed since the period start -- if it is on THIS machine
+#     (i.e. the scanner runs on a control-plane node with read access, usually via sudo). Standard locations are
+#     tried too: k3s, RKE2, kubeadm, OpenShift-style paths.
+#  3. --audit-log-path=- (audit to stdout): reads the kube-apiserver pod log with `kubectl logs` (read-only).
+#  4. Optional K8S_AUDIT_SSH=<user> (or user@host): runs `sudo -n tail -n K8S_AUDIT_TAIL_LINES <path>` over SSH on
+#     each control-plane node found in step 1. This is the only step that runs a command on another machine; it only
+#     reads the file, and is off unless you set K8S_AUDIT_SSH.
+# K8S_AUDIT_LOG_SOURCE=none switches this off; a file or folder name uses exactly that (as before).
+K8S_AUDIT_DEFAULT_PATHS="/var/lib/rancher/k3s/server/logs/audit.log /var/lib/rancher/rke2/server/logs/audit.log /var/log/kubernetes/audit/audit.log /var/log/kubernetes/audit.log /var/log/kube-apiserver/audit.log /var/log/kubernetes/kube-apiserver-audit.log"
+k8s_audit_prefilter() {   # keep only write requests: the audit log is mostly reads and can be gigabytes
+    grep -E '"verb":"(create|update|patch|delete|deletecollection)"' 2>/dev/null
+}
+discover_k8s_audit() {
+    # -> appends audit lines to $CHG_K8S_AUDIT_RAW; sets K8S_AUDIT_STATUS, K8S_AUDIT_HINT, K8S_AUDIT_DISCOVERY
+    local nodes="$CHG_DIR/apiserver-nodes.tsv" disc="$CHG_DIR/audit-discovery.tsv" p f dir base got=0 ip node pod path
+    local readable="" unreadable="" lines
+    K8S_AUDIT_HINT=""
+    # node name, InternalIP, k3s/rke2 server args (agents and other nodes have no "server" argument)
+    kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{range .status.addresses[?(@.type=="InternalIP")]}{.address}{end}{"\t"}{.metadata.annotations.k3s\.io/node-args}{.metadata.annotations.rke2\.io/node-args}{"\n"}{end}' 2>/dev/null > "$nodes"
+    {
+        awk -F'\t' -v OFS='\t' '$3 ~ /"server"/ { print "node-args", $1, $2, "-", $3 }' "$nodes"
+        kubectl get pods -n kube-system -l component=kube-apiserver -o jsonpath='{range .items[*]}{.spec.nodeName}{"\t"}{.metadata.name}{"\t"}{.spec.containers[0].command}{" "}{.spec.containers[0].args}{"\n"}{end}' 2>/dev/null \
+            | awk -F'\t' -v OFS='\t' -v nf="$nodes" 'BEGIN { while ((getline l < nf) > 0) { split(l, a, "\t"); ip[a[1]] = a[2] } } NF >= 2 { print "apiserver-pod", $1, ip[$1], $2, $3 }'
+    } | awk -F'\t' -v OFS='\t' '
+        { a = $5; path = ""; hook = ""
+          if (match(a, /audit-log-path[=" ,]+[^", \]]+/)) { path = substr(a, RSTART, RLENGTH); sub(/^audit-log-path[=" ,]+/, "", path) }
+          if (a ~ /audit-webhook-config-file/) hook = "webhook"
+          print $1, $2, $3, $4, (path == "" ? "-none-" : path), hook }' | dash_tsv > "$disc"
+    if [ ! -s "$disc" ]; then
+        K8S_AUDIT_DISCOVERY="unknown"
+    elif awk -F'\t' '$5 != "-none-"' "$disc" | grep -q .; then
+        K8S_AUDIT_DISCOVERY="enabled"
+    elif awk -F'\t' '$6 == "webhook"' "$disc" | grep -q .; then
+        K8S_AUDIT_DISCOVERY="webhook"
+    else
+        K8S_AUDIT_DISCOVERY="disabled"
+    fi
+
+    # 2. local files: discovered paths first, then the standard locations
+    for p in $(awk -F'\t' '$5 != "-none-" && $5 != "-" { print $5 }' "$disc" | sort -u) $K8S_AUDIT_DEFAULT_PATHS; do
+        case " $readable $unreadable " in *" $p "*) continue ;; esac
+        if [ -f "$p" ] && [ -r "$p" ]; then
+            readable="$readable $p"
+            dir=$(dirname "$p"); base=$(basename "$p"); base="${base%.log}"
+            # current file + rotated copies (audit-2026-12-15T10-00-00.000.log[.gz]) changed since the period start
+            for f in $( { echo "$p"; find "$dir" -maxdepth 1 -type f -name "${base}*" -newermt "$CHG_START_HUMAN" 2>/dev/null; } | sort -u ); do
+                [ -r "$f" ] || continue
+                case "$f" in
+                    *.gz) command_exists gzip && gzip -dc "$f" 2>/dev/null | k8s_audit_prefilter ;;
+                    *)    k8s_audit_prefilter < "$f" ;;
+                esac
+            done >> "$CHG_K8S_AUDIT_RAW"
+            got=1
+        elif [ -e "$p" ]; then
+            unreadable="$unreadable $p"
+        fi
+    done
+    if [ "$got" = "1" ]; then
+        lines=$(grep -c . "$CHG_K8S_AUDIT_RAW"); K8S_AUDIT_STATUS="auto: read$readable on this machine ($lines change request(s))"
+        return 0
+    fi
+
+    # 3. audit written to the API server's own log (--audit-log-path=-)
+    while IFS=$'\t' read -r _src node ip pod path _hook; do
+        [ "$path" = "-" ] && [ "$pod" != "-" ] || continue
+        kubectl logs "$pod" -n kube-system --since-time="$CHG_START_UTC" 2>/dev/null | grep -F '"kind":"Event"' | k8s_audit_prefilter >> "$CHG_K8S_AUDIT_RAW"
+        got=1
+    done < "$disc"
+    if [ "$got" = "1" ] && [ -s "$CHG_K8S_AUDIT_RAW" ]; then
+        K8S_AUDIT_STATUS="auto: read from the kube-apiserver pod log (audit-log-path=-)"; return 0
+    fi
+
+    # 4. optional SSH to the control-plane node(s)
+    if [ -n "${K8S_AUDIT_SSH:-}" ] && [ "$K8S_AUDIT_DISCOVERY" = "enabled" ] && command_exists ssh; then
+        local target done_ips=" " fetched=""
+        while IFS=$'\t' read -r _src node ip pod path _hook; do
+            case "$path" in -none-|-) continue ;; esac
+            if ! printf '%s' "$path" | grep -Eq '^/[A-Za-z0-9._/-]+$'; then warn "Audit log path '$path' has unexpected characters -- not fetched over SSH."; continue; fi
+            case "$K8S_AUDIT_SSH" in *@*) target="$K8S_AUDIT_SSH" ;; *) [ "$ip" != "-" ] || continue; target="$K8S_AUDIT_SSH@$ip" ;; esac
+            case "$done_ips" in *" $target "*) continue ;; esac
+            done_ips="$done_ips$target "
+            info "Fetching the audit log over SSH: $target:$path (sudo -n tail -n ${K8S_AUDIT_TAIL_LINES}) -- read-only."
+            if { if command_exists timeout; then timeout 180 ssh -o BatchMode=yes -o ConnectTimeout=10 "$target" "sudo -n tail -n ${K8S_AUDIT_TAIL_LINES} $path"; else ssh -o BatchMode=yes -o ConnectTimeout=10 "$target" "sudo -n tail -n ${K8S_AUDIT_TAIL_LINES} $path"; fi; } 2>>"$CHG_DIR/ssh-stderr.log" | k8s_audit_prefilter >> "$CHG_K8S_AUDIT_RAW"; then
+                fetched="$fetched $target:$path"
+            fi
+            case "$K8S_AUDIT_SSH" in *@*) break ;; esac
+        done < "$disc"
+        if [ -s "$CHG_K8S_AUDIT_RAW" ]; then K8S_AUDIT_STATUS="auto via SSH:$fetched"; return 0; fi
+        K8S_AUDIT_HINT="SSH fetch failed (see data/changes/ssh-stderr.log): check key-based SSH as '$K8S_AUDIT_SSH' and passwordless 'sudo tail' on the control-plane node."
+    fi
+
+    # nothing could be read: say exactly why
+    local where
+    where=$(awk -F'\t' '$5 != "-none-" && $5 != "-" { printf "%s%s on node %s%s", (n++ ? ", " : ""), $5, $2, ($3 != "-" ? " (" $3 ")" : "") }' "$disc")
+    case "$K8S_AUDIT_DISCOVERY" in
+        enabled)
+            K8S_AUDIT_STATUS="audit logging is ON ($where) but the file is not readable from this machine"
+            [ -n "$unreadable" ] && K8S_AUDIT_STATUS="audit logging is ON ($where) but this user cannot read$unreadable -- re-run with sudo"
+            [ -z "$K8S_AUDIT_HINT" ] && K8S_AUDIT_HINT="Run the scanner on that node with sudo, or set K8S_AUDIT_SSH=<ssh user> to fetch it read-only, or K8S_AUDIT_LOG_SOURCE=<copied file>." ;;
+        webhook)
+            K8S_AUDIT_STATUS="the API server sends its audit log to a webhook (no file)"
+            K8S_AUDIT_HINT="Export the audit events from the system that receives the webhook and pass them with K8S_AUDIT_LOG_SOURCE / K8S_AUDIT_LOG_HOOK." ;;
+        disabled)
+            K8S_AUDIT_STATUS="audit logging appears to be OFF on the API server (no audit-log-path in its arguments)"
+            K8S_AUDIT_HINT="User names cannot be recovered for this period. To record them from now on, enable API server audit logging (a configuration change that needs approval)." ;;
+        *)
+            K8S_AUDIT_STATUS="not found (managed cluster, or the API server settings are not visible to this account)"
+            K8S_AUDIT_HINT="Managed clusters keep it in the provider's logging (EKS: CloudWatch, AKS: Log Analytics, GKE: Cloud Logging): export it and use K8S_AUDIT_LOG_SOURCE or K8S_AUDIT_LOG_HOOK." ;;
+    esac
+    return 1
+}
+
+run_change_history() {
+    # Read a file, a directory (recursively, .gz included) or a hook's stdout into $3.
+    ingest_log_source() {
+        # $1 source path  $2 hook  $3 output file  $4 label
+        local src="$1" hook="$2" out="$3" label="$4" f
+        if [ -n "$hook" ]; then
+            if [ -x "$hook" ]; then
+                info "Running $label hook: $hook (must be read-only by design of the hook itself; only its stdout is read)."
+                if command_exists timeout; then timeout 120 "$hook" >> "$out" 2>>"$CHG_DIR/hook-stderr.log"; else "$hook" >> "$out" 2>>"$CHG_DIR/hook-stderr.log"; fi
+            else
+                warn "$label hook '$hook' is not an executable file -- skipped."
+            fi
+        fi
+        if [ -n "$src" ]; then
+            if [ -f "$src" ] || [ -d "$src" ]; then
+                find "$src" -type f 2>/dev/null | sort | while read -r f; do
+                    case "$f" in
+                        *.gz) command_exists gzip && gzip -dc "$f" 2>/dev/null ;;
+                        *)    cat "$f" 2>/dev/null ;;
+                    esac
+                done >> "$out"
+            else
+                warn "$label source '$src' is not a readable file or directory -- skipped."
+            fi
+        fi
+    }
+
+    # --- 1. K8S-OBJECT: managedFields of every relevant kind (one read per kind) ---------------------------------
+    CHG_NS_KINDS="configmaps deployments statefulsets daemonsets cronjobs jobs pods services ingresses networkpolicies serviceaccounts roles rolebindings horizontalpodautoscalers persistentvolumeclaims poddisruptionbudgets resourcequotas limitranges"
+    [ "$CHANGE_AUDIT_SECRETS" = "1" ] && CHG_NS_KINDS="secrets $CHG_NS_KINDS"
+    CHG_CLUSTER_KINDS="namespaces nodes clusterroles clusterrolebindings mutatingwebhookconfigurations validatingwebhookconfigurations persistentvolumes storageclasses ingressclasses priorityclasses"
+    # Secret / identity / GitOps CRDs, read only if the cluster has them
+    CHG_OPTIONAL_KINDS="externalsecrets.external-secrets.io secretstores.external-secrets.io clustersecretstores.external-secrets.io vaultstaticsecrets.secrets.hashicorp.com vaultdynamicsecrets.secrets.hashicorp.com vaultauths.secrets.hashicorp.com vaultconnections.secrets.hashicorp.com secretproviderclasses.secrets-store.csi.x-k8s.io certificates.cert-manager.io issuers.cert-manager.io clusterissuers.cert-manager.io applications.argoproj.io helmreleases.helm.toolkit.fluxcd.io kustomizations.kustomize.toolkit.fluxcd.io gateways.gateway.networking.k8s.io httproutes.gateway.networking.k8s.io"
+    MF_JP='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.metadata.creationTimestamp}{"\t"}{range .metadata.managedFields[*]}{.manager}{"|"}{.operation}{"|"}{.time}{"|"}{.subresource}{";"}{end}{"\t"}{.metadata.annotations.kubernetes\.io/change-cause}{"\n"}{end}'
+
+    # classify a field manager / user agent into PERSON | DEPLOY | SECRETS | SYSTEM | OTHER (awk, shared below)
+    CHG_CLASSIFY_AWK='
+    function classify(m,   l) {
+        l = tolower(m)
+        if (l ~ /^kubectl/ || l ~ /^(k9s|lens|openlens|headlamp|mozilla|kubernetes-dashboard|dashboard|rancher|octant|kubie|kubectx)/) return "PERSON"
+        if (l ~ /^(kube-controller-manager|kubelet|kube-scheduler|kube-apiserver|k3s|cloud-controller-manager|before-first-apply|kube-proxy|eks|aks|gke|node-controller|endpointslice|garbage-collector|namespace-controller|token-controller|service-account-controller|clusterrole-aggregation|deploy@|rke2)/) return "SYSTEM"
+        if (l ~ /external-secrets|vault|secrets-store|sealed-secrets|cert-manager|^vso|secret-manager|csi-secrets/) return "SECRETS"
+        if (l ~ /^helm|argo|flux|kustomize-controller|helm-controller|terraform|pulumi|spinnaker|jenkins|gitlab|github|tekton|crossplane|kapp|skaffold/) return "DEPLOY"
+        return "OTHER"
+    }
+    function action_of(m, op,   l) {
+        l = tolower(m)
+        if (l ~ /^kubectl-/) { sub(/^kubectl-/, "", l); sub(/client-side-/, "", l); return l }
+        if (l == "kubectl") return (op == "Apply" ? "apply" : "create/update")
+        return (op == "Apply" ? "apply" : "update")
+    }'
+
+    CHG_SCOPE="$BULK_SCOPE"
+    if true; then
+        progress "${CHG_PROGRESS:-92}" "Reading change history (who changed what)" s
+        CHG_AVAILABLE=$(kubectl api-resources -o name 2>/dev/null)
+        CHG_KIND_LIST="$CHG_NS_KINDS"
+        [ "$NS_ONLY" != "1" ] && CHG_KIND_LIST="$CHG_KIND_LIST $CHG_CLUSTER_KINDS"
+        for k in $CHG_OPTIONAL_KINDS $CHANGE_AUDIT_EXTRA_KINDS; do
+            if [ -z "$CHG_AVAILABLE" ] || printf '%s\n' "$CHG_AVAILABLE" | grep -Fxq -- "$k"; then
+                [ -n "$CHG_AVAILABLE" ] && CHG_KIND_LIST="$CHG_KIND_LIST $k"
+            fi
+        done
+        for k in $CHANGE_AUDIT_EXTRA_KINDS; do   # user-supplied kinds are always tried, even if api-resources failed
+            case " $CHG_KIND_LIST " in *" $k "*) ;; *) CHG_KIND_LIST="$CHG_KIND_LIST $k" ;; esac
+        done
+        for k in $CHG_KIND_LIST; do
+            CHG_OUT="$CHG_DIR/mf-${k}.tsv"; CHG_ERR="$CHG_DIR/mf-${k}.err"
+            CHG_SEL=""; [ "$k" = "secrets" ] && CHG_SEL="-l owner!=helm"
+            case " $CHG_CLUSTER_KINDS " in *" $k "*) CHG_KSCOPE="" ;; *) CHG_KSCOPE="$CHG_SCOPE" ;; esac
+            # --show-managed-fields keeps managedFields in the output (kubectl >= 1.21); retried without it for older kubectl
+            if ! kubectl get "$k" $CHG_KSCOPE $CHG_SEL --show-managed-fields -o jsonpath="$MF_JP" > "$CHG_OUT" 2> "$CHG_ERR"; then
+                if grep -qi 'unknown flag' "$CHG_ERR"; then
+                    kubectl get "$k" $CHG_KSCOPE $CHG_SEL -o jsonpath="$MF_JP" > "$CHG_OUT" 2> "$CHG_ERR"
+                fi
+            fi
+            if grep -qiE 'forbidden|cannot list' "$CHG_ERR" 2>/dev/null; then
+                CHG_KINDS_DENIED="$CHG_KINDS_DENIED $k"
+                [ "$k" = "secrets" ] && CHG_SECRETS_NOTE="Secrets could not be read (RBAC: list secrets denied) -- Secret changes and stale-Secret checks are missing."
+                continue
+            fi
+            CHG_KINDS_READ=$((CHG_KINDS_READ+1))
+            # one row per managedFields entry
+            awk -F'\t' -v OFS='\t' -v kind="$k" '
+                NF >= 2 {
+                    ns = ($1 == "") ? "-" : $1; name = $2; created = $3; cause = $5; gsub(/[\t\r]/, " ", cause)
+                    n = split($4, ent, ";")
+                    for (i = 1; i <= n; i++) {
+                        if (ent[i] == "") continue
+                        split(ent[i], f, "|"); mgr = f[1]; op = f[2]; t = f[3]; sr = f[4]
+                        # status updates are controllers reporting state (skipped); "scale" = kubectl scale / HPA (kept)
+                        if (t == "" || (sr != "" && sr != "scale")) continue
+                        st = (sr == "scale") ? "scaled" : ((substr(t, 1, 19) == substr(created, 1, 19)) ? "created" : "changed")
+                        print substr(t, 1, 19) "Z", kind, ns, name, mgr, op, st, (st == "scaled" ? "" : cause)
+                    }
+                }' "$CHG_OUT" >> "$CHG_OBJ_ALL"
+        done
+        [ -n "$CHG_KINDS_DENIED" ] && warn "Change history: no permission to list:$CHG_KINDS_DENIED -- changes to those kinds are not shown."
+        [ -n "$CHG_SECRETS_NOTE" ] && warn "$CHG_SECRETS_NOTE"
+
+        # window-filtered object rows -> common row format:
+        # 1 time  2 source  3 class  4 who  5 via  6 action  7 object  8 note  9 match-key (resource|ns|name)
+        awk -F'\t' -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" "$CHG_CLASSIFY_AWK"'
+            $1 >= ws && $1 <= we {
+                cls = classify($5); act = ($7 == "created") ? "create" : (($7 == "scaled") ? "scale" : action_of($5, $6))
+                obj = $2 "/" $4; if ($3 != "-") obj = $3 "/" obj
+                note = ""
+                if (cls == "PERSON") note = "changed with " $5 " by a person"
+                else if (cls == "SECRETS") note = "synced/rotated by " $5
+                else if (cls == "DEPLOY") note = "deployed by " $5
+                if ($8 != "") note = note (note == "" ? "" : "; ") "change-cause: " $8
+                print $1, "K8S-OBJECT", cls, "?", $5, act, obj, note, $2 "|" ($3 == "-" ? "" : $3) "|" $4
+            }' "$CHG_OBJ_ALL" >> "$CHG_ROWS"
+    fi
+
+    # --- 2. K8S-AUDIT: kube-apiserver audit log (JSON lines, one event per line) ------------------------------------
+    case "$K8S_AUDIT_LOG_SOURCE" in
+        auto|AUTO|"")
+            progress "${CHG_PROGRESS:-92}" "Looking for this cluster's API audit log (user names)"
+            discover_k8s_audit
+            [ -n "$K8S_AUDIT_LOG_HOOK" ] && ingest_log_source "" "$K8S_AUDIT_LOG_HOOK" "$CHG_K8S_AUDIT_RAW" "Kubernetes audit log" ;;
+        none|off|NONE|OFF)
+            K8S_AUDIT_STATUS="off (K8S_AUDIT_LOG_SOURCE=none)"
+            [ -n "$K8S_AUDIT_LOG_HOOK" ] && ingest_log_source "" "$K8S_AUDIT_LOG_HOOK" "$CHG_K8S_AUDIT_RAW" "Kubernetes audit log" ;;
+        *)
+            ingest_log_source "$K8S_AUDIT_LOG_SOURCE" "$K8S_AUDIT_LOG_HOOK" "$CHG_K8S_AUDIT_RAW" "Kubernetes audit log" ;;
+    esac
+    if [ -s "$CHG_K8S_AUDIT_RAW" ]; then
+        CHG_AUD_LINES=$(grep -c . "$CHG_K8S_AUDIT_RAW" 2>/dev/null)
+        awk -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" -v sel="$SELECTED_NS" -v showsys="$AUDIT_SHOW_SYSTEM_USERS" "$CHG_CLASSIFY_AWK"'
+            function grab(s, key,   m) { if (match(s, "\"" key "\":\"[^\"]*\"")) { m = substr(s, RSTART, RLENGTH); sub("^\"" key "\":\"", "", m); sub(/"$/, "", m); return m } return "" }
+            function uname(s, obj,   m) { if (match(s, "\"" obj "\":\\{\"username\":\"[^\"]*\"")) { m = substr(s, RSTART, RLENGTH); sub(/.*"username":"/, "", m); sub(/"$/, "", m); return m } return "" }
+            /"stage":"ResponseComplete"/ {
+                verb = grab($0, "verb")
+                if (verb !~ /^(create|update|patch|delete|deletecollection)$/) next
+                ts = grab($0, "requestReceivedTimestamp"); if (ts == "") ts = grab($0, "stageTimestamp")
+                t = substr(ts, 1, 19) "Z"; if (t < ws || t > we) next
+                u = uname($0, "user"); imp = uname($0, "impersonatedUser")
+                obj = ""; if (match($0, /"objectRef":\{[^}]*\}/)) obj = substr($0, RSTART, RLENGTH)
+                res = grab(obj, "resource"); ns = grab(obj, "namespace"); nm = grab(obj, "name"); sr = grab(obj, "subresource")
+                if (res ~ /^(leases|events|tokenreviews|subjectaccessreviews|selfsubjectaccessreviews|selfsubjectrulesreviews|localsubjectaccessreviews|endpoints|endpointslices|serviceaccounts\/token)$/) next
+                if (sr == "status" || sr == "token" || sr == "binding" || sr == "eviction" && u ~ /^system:/) next
+                if (sel != "" && ns != "" && ns != sel) next
+                if (!showsys && (u ~ /^system:(node|kube-|apiserver|volume-scheduler|k3s|rke2)/ || u ~ /^system:serviceaccount:kube-system:/)) next
+                code = ""; if (match($0, /"responseStatus":\{[^}]*"code":[0-9]+/)) { code = substr($0, RSTART, RLENGTH); sub(/.*"code":/, "", code) }
+                ip = ""; if (match($0, /"sourceIPs":\["[^"]*"/)) { ip = substr($0, RSTART, RLENGTH); sub(/.*\["/, "", ip); sub(/"$/, "", ip) }
+                ua = grab($0, "userAgent"); sub(/ .*/, "", ua); sub(/\/.*/, "", ua)
+                if (u ~ /^system:serviceaccount:/) { cls = classify(u); if (cls == "PERSON") cls = "OTHER" } else cls = "PERSON"
+                who = u; if (imp != "") who = u " as " imp
+                act = verb; if (sr != "") act = verb " " sr
+                object = res "/" (nm == "" ? "*" : nm); if (ns != "") object = ns "/" object
+                note = "from " (ip == "" ? "?" : ip)
+                if (code != "" && code + 0 >= 400) note = note "; FAILED (HTTP " code ")"
+                print t, "K8S-AUDIT", cls, who, (ua == "" ? "-" : ua), act, object, note, res "|" ns "|" nm
+            }' "$CHG_K8S_AUDIT_RAW" >> "$CHG_ROWS"
+        K8S_AUDIT_USED=1
+        case "$K8S_AUDIT_STATUS" in auto*) ;; *) K8S_AUDIT_STATUS="supplied (${CHG_AUD_LINES:-0} line(s) read)" ;; esac
+    else
+        case "$K8S_AUDIT_LOG_SOURCE" in
+            auto|AUTO|"") warn "User names: $K8S_AUDIT_STATUS. $K8S_AUDIT_HINT" ;;
+            none|off|NONE|OFF) ;;
+            *) K8S_AUDIT_STATUS="configured but empty"; warn "K8S_AUDIT_LOG_SOURCE/HOOK produced no data -- user names cannot be shown." ;;
+        esac
+    fi
+
+    # --- 3. VAULT-AUDIT: Vault file audit device (JSON lines) --------------------------------------------------------
+    if [ -n "$VAULT_AUDIT_LOG_SOURCE$VAULT_AUDIT_LOG_HOOK" ]; then
+        ingest_log_source "$VAULT_AUDIT_LOG_SOURCE" "$VAULT_AUDIT_LOG_HOOK" "$CHG_VAULT_AUDIT_RAW" "Vault audit log"
+        CHG_VAULT_LINES=$(grep -c . "$CHG_VAULT_AUDIT_RAW" 2>/dev/null)
+        awk -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" '
+            function grab(s, key,   m) { if (match(s, "\"" key "\":\"[^\"]*\"")) { m = substr(s, RSTART, RLENGTH); sub("^\"" key "\":\"", "", m); sub(/"$/, "", m); return m } return "" }
+            /"type":"response"/ {
+                t = grab($0, "time"); t = substr(t, 1, 19) "Z"; if (t < ws || t > we) next
+                p = index($0, "\"request\":"); if (p == 0) next
+                rq = substr($0, p); op = grab(rq, "operation"); path = grab(rq, "path"); ra = grab(rq, "remote_address")
+                a = index($0, "\"auth\":"); au = (a > 0) ? substr($0, a, (p > a ? p - a : length($0))) : ""
+                who = grab(au, "display_name"); if (who == "") who = grab(au, "entity_id"); if (who == "") who = "?"
+                err = grab($0, "error")
+                if (path ~ /^auth\/[^\/]+\/login/ || path ~ /\/login$/) {
+                    if (err == "") next      # successful logins are routine; failed ones are the symptom we want
+                    k = path SUBSEP ra; cnt[k]++; if (!(k in first)) { first[k] = t; e1[k] = err }; last[k] = t
+                    next
+                }
+                if (op !~ /^(create|update|delete|patch|revoke)$/) next
+                if (path ~ /^(sys\/leases\/(renew|lookup)|auth\/token\/(renew|renew-self|lookup|lookup-self|revoke-self)|sys\/capabilities|sys\/wrapping\/|sys\/internal\/)/) next
+                note = "from " (ra == "" ? "?" : ra); if (err != "") note = note "; FAILED: " substr(err, 1, 80)
+                gsub(/\t/, " ", note)
+                print t, "VAULT-AUDIT", "PERSON", who, "vault", op, "vault:" path, note, ""
+            }
+            END {
+                for (k in cnt) {
+                    split(k, kk, SUBSEP)
+                    e = e1[k]; gsub(/\t/, " ", e)
+                    print first[k], "VAULT-AUDIT", "SYMPTOM", "-", "vault", "login FAILED x" cnt[k], "vault:" kk[1], "client " (kk[2] == "" ? "?" : kk[2]) ", " cnt[k] " failed login(s) " first[k] " -> " last[k] ": " substr(e, 1, 80), ""
+                }
+            }' "$CHG_VAULT_AUDIT_RAW" >> "$CHG_ROWS"
+        VAULT_AUDIT_STATUS="supplied (${CHG_VAULT_LINES:-0} line(s) read)"
+        [ "${CHG_VAULT_LINES:-0}" -eq 0 ] 2>/dev/null && { VAULT_AUDIT_STATUS="configured but empty"; warn "VAULT_AUDIT_LOG_SOURCE/HOOK produced no data."; }
+    fi
+
+    # --- 4. K8S-EVENT: activity recorded as Kubernetes events (restarts, deletions, rollouts, scaling, evictions, nodes) --
+    # Events say WHAT happened and WHEN, and which component did it -- never the user. When the API audit log is supplied,
+    # the user is taken from the audit entry for the same object up to 2 minutes earlier (e.g. "kubectl delete pod" by a
+    # user -> "container stopped" event; "kubectl rollout restart" -> "rollout/scale" event). Events are kept only for a
+    # short time by the cluster (default 1 hour), so older activity is visible only in the audit log.
+    if [ "$CHANGE_EVENTS" = "1" ]; then
+        CHG_EVT_JP='{range .items[*]}{.lastTimestamp}{"\t"}{.eventTime}{"\t"}{.firstTimestamp}{"\t"}{.metadata.creationTimestamp}{"\t"}{.type}{"\t"}{.reason}{"\t"}{.involvedObject.kind}{"\t"}{.involvedObject.namespace}{"\t"}{.involvedObject.name}{"\t"}{.source.component}{"\t"}{.reportingComponent}{"\t"}{.count}{"\t"}{.message}{"\n"}{end}'
+        kubectl get events $CHG_SCOPE -o jsonpath="$CHG_EVT_JP" > "$CHG_DIR/events.tsv" 2> "$CHG_DIR/events.err"
+        CHG_EVT_OLDEST=$(awk -F'\t' 'NF >= 13 { t = ($1 != "") ? $1 : (($2 != "") ? $2 : $4); if (t != "" && (o == "" || t < o)) o = t } END { print substr(o, 1, 19) }' "$CHG_DIR/events.tsv")
+        awk -F'\t' -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" -v all="$CHANGE_EVENTS_ALL" '
+            function plural(k) {
+                if (k == "Pod") return "pods"; if (k == "Deployment") return "deployments"; if (k == "ReplicaSet") return "replicasets"
+                if (k == "StatefulSet") return "statefulsets"; if (k == "DaemonSet") return "daemonsets"; if (k == "Service") return "services"
+                if (k == "Node") return "nodes"; if (k == "Job") return "jobs"; if (k == "CronJob") return "cronjobs"
+                if (k == "HorizontalPodAutoscaler") return "horizontalpodautoscalers"; return tolower(k) "s"
+            }
+            NF >= 13 {
+                t = ($1 != "") ? $1 : (($2 != "") ? $2 : $4); if (t == "") next
+                t = substr(t, 1, 19) "Z"; if (t < ws || t > we) next
+                rsn = $6; kind = $7; ns = $8; nm = $9; comp = ($10 != "") ? $10 : $11; cnt = $12
+                msg = $13; for (i = 14; i <= NF; i++) msg = msg " " $i
+                if (kind == "Node") ns = ""
+                act = ""; extra = ""
+                if (rsn == "Killing") act = "container stopped"
+                else if (rsn == "BackOff" && msg ~ /[Rr]estarting/) act = "crash restart"
+                else if (rsn == "OOMKilling") act = "OOM kill"
+                else if (rsn == "Evicted" || rsn == "Preempting" || rsn == "TaintManagerEviction") act = "evicted"
+                else if (rsn == "ScalingReplicaSet") act = "rollout/scale"
+                else if (rsn == "SuccessfulCreate") act = (kind == "CronJob") ? "job started" : "pod created"
+                else if (rsn == "SuccessfulDelete") act = (kind == "CronJob") ? "job deleted" : "pod deleted"
+                else if (rsn == "SuccessfulRescale") act = "autoscaled"
+                else if (rsn ~ /^Recreating/) act = "pod recreated"
+                else if (kind == "Node" && rsn ~ /^(NodeNotReady|NodeReady|Rebooted|NodeNotSchedulable|NodeSchedulable|RegisteredNode|RemovingNode|Starting)$/) {
+                    act = (rsn == "NodeNotSchedulable") ? "cordoned" : ((rsn == "NodeSchedulable") ? "uncordoned" : ((rsn == "Starting") ? "kubelet started" : ((rsn == "Rebooted") ? "rebooted" : ((rsn == "NodeNotReady") ? "node not ready" : ((rsn == "NodeReady") ? "node ready" : tolower(rsn))))))
+                }
+                else if (kind == "Service" && rsn ~ /LoadBalancer$/) act = "load balancer " tolower(substr(rsn, 1, index(rsn, "LoadBalancer") - 1))
+                else if (all == "1") act = rsn
+                else next
+                obj = tolower(kind) "/" nm; if (ns != "") obj = ns "/" obj
+                if (match(msg, /(Created|Deleted) pod: [^ ]+/)) { pn = substr(msg, RSTART, RLENGTH); sub(/.*pod: /, "", pn); extra = ";pods|" ns "|" pn }
+                note = msg; gsub(/\t/, " ", note); if (length(note) > 160) note = substr(note, 1, 157) "..."
+                if (cnt != "" && cnt + 0 > 1) note = note " (x" cnt ")"
+                print t, "K8S-EVENT", "ACTIVITY", "-", (comp == "" ? "-" : comp), act, obj, note, "E:" plural(kind) "|" ns "|" nm extra
+            }' "$CHG_DIR/events.tsv" >> "$CHG_ROWS"
+        if grep -qiE 'forbidden|cannot list' "$CHG_DIR/events.err" 2>/dev/null; then
+            warn "Change history: no permission to list events -- restarts, deletions and rollouts are visible only through the audit log."
+        fi
+    fi
+
+    # --- merge: fill WHO on object rows from a matching audit row (same object, <= 5 s apart), drop that audit row,
+    #     hide SYSTEM rows unless asked, order by time ----------------------------------------------------------------
+    awk -F'\t' -v OFS='\t' -v showsys="$CHANGE_AUDIT_SHOW_SYSTEM" '
+        function sec(t) { return substr(t, 12, 2) * 3600 + substr(t, 15, 2) * 60 + substr(t, 18, 2) }
+        { if (dup[$0]++) next        # the same event can arrive twice (e.g. a log and its rotated .gz copy)
+          n++; for (c = 1; c <= 9; c++) R[n, c] = $c
+          if ($2 == "K8S-AUDIT" && $9 != "") { split($9, kk, "|"); key = kk[1] "|" kk[2] "|" kk[3]; aud[key] = aud[key] " " n } }
+        END {
+            for (i = 1; i <= n; i++) {
+                if (R[i, 2] != "K8S-OBJECT" || R[i, 9] == "") continue
+                m = split(aud[R[i, 9]], cand, " "); best = 0; bd = 6
+                for (c = 1; c <= m; c++) {
+                    j = cand[c]; if (used[j] || substr(R[j, 1], 1, 10) != substr(R[i, 1], 1, 10)) continue
+                    d = sec(R[j, 1]) - sec(R[i, 1]); if (d < 0) d = -d
+                    if (d < bd) { bd = d; best = j }
+                }
+                if (best) {
+                    used[best] = 1; R[i, 4] = R[best, 4]
+                    R[i, 8] = R[i, 8] (R[i, 8] == "" ? "" : "; ") R[best, 8] " (user from audit log)"
+                    if (R[i, 3] == "SYSTEM" || R[i, 3] == "OTHER") R[i, 3] = R[best, 3]
+                }
+            }
+            # events: user from an audit entry on the same object up to 2 minutes BEFORE the event (the audit row stays)
+            for (i = 1; i <= n; i++) {
+                if (R[i, 2] != "K8S-EVENT" || R[i, 9] !~ /^E:/) continue
+                nk = split(substr(R[i, 9], 3), ks, ";"); best = 0; bd = 121
+                for (q = 1; q <= nk; q++) {
+                    m = split(aud[ks[q]], cand, " ")
+                    for (c = 1; c <= m; c++) {
+                        j = cand[c]; if (substr(R[j, 1], 1, 10) != substr(R[i, 1], 1, 10)) continue
+                        d = sec(R[i, 1]) - sec(R[j, 1]); if (d < -2) continue; if (d < 0) d = 0
+                        if (d < bd) { bd = d; best = j }
+                    }
+                }
+                if (best) { R[i, 4] = R[best, 4]; R[i, 8] = R[i, 8] "; after " R[best, 6] " by " R[best, 4] " at " substr(R[best, 1], 12, 8) " (audit log)" }
+            }
+            for (i = 1; i <= n; i++) {
+                if (used[i]) continue
+                if (R[i, 3] == "SYSTEM" && !showsys) { hidden++; continue }
+                line = R[i, 1]; for (c = 2; c <= 8; c++) line = line OFS R[i, c]
+                print line
+            }
+            print hidden + 0 > "/dev/stderr"
+        }' "$CHG_ROWS" 2> "$CHG_DIR/hidden-system.count" | sort -t$'\t' -k1,1 -k7,7 > "$CHANGES_TSV"
+    [ "$CHANGES_ORDER" = "desc" ] && { sort -r -t$'\t' -k1,1 "$CHANGES_TSV" -o "$CHANGES_TSV"; }
+    CHG_HIDDEN_SYSTEM=$(cat "$CHG_DIR/hidden-system.count" 2>/dev/null | tr -dc '0-9'); CHG_HIDDEN_SYSTEM=${CHG_HIDDEN_SYSTEM:-0}
+    CHG_TOTAL=$(grep -c . "$CHANGES_TSV")
+    CHG_N_PERSON=$(awk -F'\t' '$3=="PERSON" && $2!="VAULT-AUDIT"' "$CHANGES_TSV" | grep -c .)
+    CHG_N_DEPLOY=$(awk -F'\t' '$3=="DEPLOY"' "$CHANGES_TSV" | grep -c .)
+    CHG_N_SECRETS=$(awk -F'\t' '$3=="SECRETS"' "$CHANGES_TSV" | grep -c .)
+    CHG_N_VAULT=$(awk -F'\t' '$2=="VAULT-AUDIT"' "$CHANGES_TSV" | grep -c .)
+    CHG_N_ACTIVITY=$(awk -F'\t' '$2=="K8S-EVENT"' "$CHANGES_TSV" | grep -c .)
+    CHG_N_FAILED=$(awk -F'\t' '$3=="SYMPTOM" || $8 ~ /FAILED/' "$CHANGES_TSV" | grep -c .)
+
+    # --- STALE CONFIG: pods started before a Secret/ConfigMap they use was last changed -----------------------------
+    if [ -s "$CHG_OBJ_ALL" ]; then
+        POD_REFS_JP='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.status.phase}{"\t"}{.status.startTime}{"\t"}{range .status.containerStatuses[*]}{.state.running.startedAt}{","}{end}{"\t"}{range .spec.containers[*]}{range .env[*]}{.valueFrom.secretKeyRef.name}{","}{end}{range .envFrom[*]}{.secretRef.name}{","}{end}{end}{"\t"}{range .spec.containers[*]}{range .env[*]}{.valueFrom.configMapKeyRef.name}{","}{end}{range .envFrom[*]}{.configMapRef.name}{","}{end}{end}{"\t"}{range .spec.volumes[*]}{.secret.secretName}{","}{end}{range .spec.volumes[*].projected.sources[*]}{.secret.name}{","}{end}{"\t"}{range .spec.volumes[*]}{.configMap.name}{","}{end}{range .spec.volumes[*].projected.sources[*]}{.configMap.name}{","}{end}{"\n"}{end}'
+        kubectl get pods $BULK_SCOPE -o jsonpath="$POD_REFS_JP" 2>/dev/null > "$CHG_DIR/pod-refs.tsv"
+        if [ "$SCOPE_MODE" = "NAMESPACE_SELECTED" ]; then
+            awk -F'\t' -v keep=" $SELECTED_PODS " 'index(keep, " " $2 " ") > 0' "$CHG_DIR/pod-refs.tsv" > "$CHG_DIR/pod-refs.tmp" && mv "$CHG_DIR/pod-refs.tmp" "$CHG_DIR/pod-refs.tsv"
+        fi
+        awk -F'\t' -v OFS='\t' '
+            FNR == NR {
+                if ($2 != "secrets" && $2 != "configmaps") next
+                k = $2 "|" $3 "|" $4
+                if (!(k in t) || $1 > t[k]) { t[k] = $1; who[k] = $5 }
+                next
+            }
+            {
+                if ($3 == "Succeeded" || $3 == "Failed") next
+                st = ""; n = split($5, cs, ","); for (i = 1; i <= n; i++) if (cs[i] != "" && (st == "" || cs[i] < st)) st = cs[i]
+                if (st == "") st = $4; if (st == "") next
+                st = substr(st, 1, 19) "Z"
+                delete seen
+                chk($1, $2, st, "secrets", "Secret", $6, "env")
+                chk($1, $2, st, "configmaps", "ConfigMap", $7, "env")
+                chk($1, $2, st, "secrets", "Secret", $8, "volume")
+                chk($1, $2, st, "configmaps", "ConfigMap", $9, "volume")
+            }
+            function chk(ns, pod, st, res, kind, list, how,   n, a, i, k) {
+                n = split(list, a, ",")
+                for (i = 1; i <= n; i++) {
+                    if (a[i] == "") continue
+                    k = res "|" ns "|" a[i]
+                    if (!(k in t) || t[k] <= st || (kind SUBSEP a[i]) in seen) continue
+                    seen[kind SUBSEP a[i]] = 1
+                    print ns, pod, kind, a[i], t[k], who[k], st, how
+                }
+            }' "$CHG_OBJ_ALL" "$CHG_DIR/pod-refs.tsv" > "$STALE_TSV"
+        while IFS=$'\t' read -r s_ns s_pod s_kind s_name s_t s_who s_start s_how; do
+            [ -z "$s_pod" ] && continue
+            if [ "$s_how" = "env" ]; then
+                error "Pod $s_ns/$s_pod reads $s_kind $s_name through env vars, but $s_name was changed at $s_t (via $s_who) AFTER its containers started ($s_start) -- the pod is still using the OLD value."
+                record_fact 25 CONFIG_STALE "$s_ns" "$s_pod" "developer-or-infra" "$s_kind $s_name changed at $s_t via $s_who after the pod started at $s_start (read through env vars) -- the pod still holds the OLD value until it is restarted" "$(iso_to_ts "$s_t")"
+            else
+                warn "Pod $s_ns/$s_pod mounts $s_kind $s_name, which was changed at $s_t (via $s_who) after its containers started ($s_start) -- mounted files refresh within about a minute, but subPath mounts never do and many apps only read credentials at start-up."
+                record_fact 25 CONFIG_STALE "$s_ns" "$s_pod" "developer-or-infra" "$s_kind $s_name changed at $s_t via $s_who after the pod started at $s_start (mounted as a volume) -- files refresh, but subPath mounts do not and the app may cache the old value" "$(iso_to_ts "$s_t")"
+            fi
+        done < "$STALE_TSV"
+    fi
+    CHG_N_STALE=$(cut -f1,2 "$STALE_TSV" 2>/dev/null | sort -u | grep -c .); CHG_N_STALE=${CHG_N_STALE:-0}
+
+    # --- text report -------------------------------------------------------------------------------------------------
+    {
+        echo "CHANGES AND ACTIVITY  $CHG_START_HUMAN -> $CHG_END_HUMAN local  ($CHG_START_UTC -> $CHG_END_UTC UTC), $( [ "$CHANGES_ORDER" = "desc" ] && echo "newest first" || echo "oldest first")"
+        echo "Scope: $(scope_description)"
+        echo "Sources: object metadata ($CHG_KINDS_READ kind(s) read) | events ($([ "$CHANGE_EVENTS" = "1" ] && echo "oldest retained: ${CHG_EVT_OLDEST:-none} UTC" || echo "off")) | Kubernetes audit log: $K8S_AUDIT_STATUS | Vault audit log: $VAULT_AUDIT_STATUS"
+        echo "Hidden: $CHG_HIDDEN_SYSTEM routine change(s) by Kubernetes itself (CHANGE_AUDIT_SHOW_SYSTEM=1 to show)"
+        echo ""
+        printf '%-20s  %-11s  %-8s  %-28s  %-26s  %-16s  %s\n' "TIME (UTC)" "SOURCE" "CLASS" "WHO" "VIA (TOOL)" "ACTION" "OBJECT / NOTE"
+        awk -F'\t' '{ printf "%-20s  %-11s  %-8s  %-28s  %-26s  %-16s  %s%s\n", $1, $2, $3, $4, $5, $6, $7, ($8 == "" ? "" : "  -- " $8) }' "$CHANGES_TSV"
+        [ "$CHG_TOTAL" -eq 0 ] && echo "(no changes found in this window and scope)"
+        if [ -s "$STALE_TSV" ]; then
+            echo ""
+            echo "PODS RUNNING WITH AN OLD SECRET / CONFIGMAP VALUE:"
+            awk -F'\t' '{ printf "  %s/%s uses %s %s (%s): changed %s via %s, pod started %s\n", $1, $2, $3, $4, $8, $5, $6, $7 }' "$STALE_TSV"
+        fi
+        echo ""
+        echo "WHO = user name. It comes only from the Kubernetes audit log ($K8S_AUDIT_STATUS) or the Vault audit log."
+        [ "${K8S_AUDIT_USED:-0}" != "1" ] && [ -n "${K8S_AUDIT_HINT:-}" ] && echo "      $K8S_AUDIT_HINT"
+        echo "      '?' = not recorded: Kubernetes objects keep the TOOL that changed them (VIA), not the person, and only the"
+        echo "      latest change per tool per object. Deleted objects appear only in the audit log."
+        echo "      K8S-EVENT rows (restarts, deletions, rollouts, scaling, evictions, node events) come from Kubernetes events,"
+        echo "      which the cluster keeps only for a short time (default 1 hour); WHO is filled from the audit log when supplied."
+    } | redact > "$CHANGES_TXT"
+
+    info "Change history: $CHG_TOTAL row(s) in the period ($CHG_N_PERSON by people/kubectl, $CHG_N_DEPLOY by deploy tools, $CHG_N_SECRETS by secret sync, $CHG_N_VAULT from Vault, $CHG_N_ACTIVITY activity events); $CHG_N_STALE pod(s) running with an older Secret/ConfigMap value. Kubernetes audit log: $K8S_AUDIT_STATUS. Vault audit log: $VAULT_AUDIT_STATUS."
+    [ "${K8S_AUDIT_USED:-0}" != "1" ] && info "User names are not available. Kubernetes audit log: $K8S_AUDIT_STATUS."
+}
+
+changes_html_section() {
+    echo "<h2>Changes &amp; Activity -- who changed what, and what happened (${CHG_TOTAL:-0})</h2>"
+    echo "<p style=\"color:#9aa0aa;font-size:13px\">Period: ${CHG_START_HUMAN} -> ${CHG_END_HUMAN} (local), ${CHG_START_UTC} -> ${CHG_END_UTC} UTC. Every change and activity in the period, $([ "$CHANGES_ORDER" = "desc" ] && echo "newest" || echo "oldest") first. <b>VIA</b> is the tool recorded on the object (Kubernetes keeps the tool, not the person, and only its latest change per object). <b>WHO</b> comes from the Kubernetes API audit log (${K8S_AUDIT_STATUS:-not supplied}) or the Vault audit log (${VAULT_AUDIT_STATUS:-not supplied}); '?' means it was not recorded. <b>K8S-EVENT</b> rows (restarts, deletions, rollouts, scaling, evictions, node events) come from Kubernetes events, kept by the cluster only for a short time. ${CHG_HIDDEN_SYSTEM:-0} routine change(s) by Kubernetes itself are hidden. Full list: <code>changes-in-window.txt</code>.</p>"
+    if [ -s "$CHANGES_TSV" ]; then
+        echo '<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'
+        echo '<tr style="text-align:left;border-bottom:2px solid #333"><th style="padding:6px">Time (UTC)</th><th style="padding:6px">Source</th><th style="padding:6px">Class</th><th style="padding:6px">Who</th><th style="padding:6px">Via (tool)</th><th style="padding:6px">Action</th><th style="padding:6px">Object</th><th style="padding:6px">Note</th></tr>'
+        redact < "$CHANGES_TSV" | awk -F'\t' '
+            function esc(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); return s }
+            { b = "warn"; if ($3 == "PERSON") b = "err"; else if ($3 == "SYMPTOM") b = "crit"; else if ($3 == "DEPLOY" || $3 == "OTHER" || $3 == "ACTIVITY") b = "ok"
+              printf "<tr style=\"border-bottom:1px solid #2a2d36\"><td style=\"padding:6px;white-space:nowrap\">%s</td><td style=\"padding:6px\">%s</td><td style=\"padding:6px\"><span class=\"badge %s\">%s</span></td><td style=\"padding:6px\"><b>%s</b></td><td style=\"padding:6px\">%s</td><td style=\"padding:6px\">%s</td><td style=\"padding:6px;font-family:monospace;font-size:12px\">%s</td><td style=\"padding:6px\">%s</td></tr>\n", esc($1), esc($2), b, esc($3), esc($4), esc($5), esc($6), esc($7), esc($8) }'
+        echo '</table></div>'
+    else
+        echo '<div class="card">No changes found in this window and scope.</div>'
+    fi
+    if [ -s "$STALE_TSV" ]; then
+        echo '<div class="card"><p><b>Pods still running with an OLD Secret / ConfigMap value</b> (the object changed after the pod started):</p><pre>'
+        awk -F'\t' '{ printf "%s/%s uses %s %s (%s): changed %s via %s, pod started %s\n", $1, $2, $3, $4, $8, $5, $6, $7 }' "$STALE_TSV" | html_escape
+        echo '</pre></div>'
+    fi
+}
+
+changes_json_array() {   # prints the elements of the "changes" JSON array (no brackets)
+    if [ -s "$CHANGES_TSV" ]; then
+        redact < "$CHANGES_TSV" | awk -F'\t' '
+            function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
+            { printf "%s\n    {\"time_utc\": %s, \"source\": %s, \"class\": %s, \"who\": %s, \"via\": %s, \"action\": %s, \"object\": %s, \"note\": %s}", (NR > 1 ? "," : ""), j($1), j($2), j($3), j($4), j($5), j($6), j($7), j($8) }'
+    fi
+}
+
+# --- terminal block: who changed what, and what happened ---------------------------------------------------------------
+print_changes_block() {
+    # $1 color  $2 terminal width
+    local color="$1" tw="$2" n shown order_lbl
+    n=$(grep -c . "$CHANGES_TSV" 2>/dev/null); n=${n:-0}
+    order_lbl="oldest first"; [ "$CHANGES_ORDER" = "desc" ] && order_lbl="newest first"
+    echo ""
+    if [ "$n" -eq 0 ] && [ "$CHANGE_AUDIT" != "1" ]; then
+        echo "${B}[ CHANGES & ACTIVITY ]${NC0}  not requested for this run (answer Y at the CHANGE HISTORY question, or CHANGE_AUDIT=1)"
+    elif [ "$n" -eq 0 ]; then
+        echo "${B}[ CHANGES & ACTIVITY ]${NC0}  none found in this window and scope$([ "${CHG_HIDDEN_SYSTEM:-0}" -gt 0 ] && echo " (${CHG_HIDDEN_SYSTEM} routine Kubernetes-internal change(s) hidden)")"
+    else
+        shown=$n; [ "$n" -gt "$CHANGES_TERMINAL_MAX" ] && shown=$CHANGES_TERMINAL_MAX
+        echo "${B}[ CHANGES & ACTIVITY ]  who changed what, and what happened -- ${n} row(s), ${order_lbl}, ${CHG_START_HUMAN} -> ${CHG_END_HUMAN} (local)$([ "$shown" -lt "$n" ] && echo ", showing the ${shown} most recent")${NC0}"
+        { if [ "$CHANGES_ORDER" = "desc" ]; then head -n "$shown" "$CHANGES_TSV"; else tail -n "$shown" "$CHANGES_TSV"; fi; } | \
+        awk -F'\t' -v TW="$tw" -v color="$color" '
+            function rep(c, n,   s) { s = ""; while (n-- > 0) s = s c; return s }
+            function cell(s, w) { return sprintf("%-" w "s", s) }
+            function wrap(s, w, out,   n, words, i, line, cnt, word) {
+                split("", out); cnt = 0; line = ""; n = split(s, words, " ")
+                for (i = 1; i <= n; i++) { word = words[i]
+                    while (length(word) > w) { if (line != "") { out[++cnt] = line; line = "" } out[++cnt] = substr(word, 1, w); word = substr(word, w + 1) }
+                    if (line == "") line = word; else if (length(line) + 1 + length(word) <= w) line = line " " word; else { out[++cnt] = line; line = word } }
+                if (line != "" || cnt == 0) out[++cnt] = line
+                return cnt
+            }
+            function sep() { print "+" rep("-", wT+2) "+" rep("-", wK+2) "+" rep("-", wW+2) "+" rep("-", wV+2) "+" rep("-", wA+2) "+" rep("-", wO+2) "+" rep("-", wN+2) "+" }
+            BEGIN {
+                wT = 19; wK = 8; wW = 20; wV = 20; wA = 14
+                flex = TW - (wT + wK + wW + wV + wA) - 7 * 3 - 1; if (flex < 40) flex = 40
+                wO = int(flex * 0.45); wN = flex - wO
+                cc["PERSON"] = "\033[1;35m"; cc["SECRETS"] = "\033[1;33m"; cc["DEPLOY"] = "\033[0;36m"; cc["SYMPTOM"] = "\033[1;31m"; cc["ACTIVITY"] = "\033[0;32m"
+                sep(); h = "| " cell("TIME (UTC)", wT) " | " cell("CLASS", wK) " | " cell("WHO", wW) " | " cell("VIA (TOOL)", wV) " | " cell("ACTION", wA) " | " cell("OBJECT", wO) " | " cell("NOTE", wN) " |"
+                if (color == 1) print "\033[1m" h "\033[0m"; else print h
+                sep()
+            }
+            {
+                t = substr($1, 1, 10) " " substr($1, 12, 8)
+                nW = wrap($4, wW, wa); nV = wrap($5, wV, va); nA = wrap($6, wA, aa); nO = wrap($7, wO, oa); nN = wrap($8, wN, na)
+                m = nW; if (nV > m) m = nV; if (nA > m) m = nA; if (nO > m) m = nO; if (nN > m) m = nN
+                for (k = 1; k <= m; k++) {
+                    kc = cell(k == 1 ? $3 : "", wK); if (color == 1 && k == 1 && ($3 in cc)) kc = cc[$3] kc "\033[0m"
+                    print "| " cell(k == 1 ? t : "", wT) " | " kc " | " cell(k <= nW ? wa[k] : "", wW) " | " cell(k <= nV ? va[k] : "", wV) " | " cell(k <= nA ? aa[k] : "", wA) " | " cell(k <= nO ? oa[k] : "", wO) " | " cell(k <= nN ? na[k] : "", wN) " |"
+                }
+                sep()
+            }' | redact
+    fi
+    [ "${CHG_N_STALE:-0}" -gt 0 ] && echo "  ${CHG_N_STALE} pod(s) still run with an OLD Secret/ConfigMap value -- $([ "$SCAN_MODE" = "changes" ] && echo "listed below" || echo "see CONFIG_STALE rows in the findings above")."
+    if [ "${K8S_AUDIT_USED:-0}" != "1" ]; then
+        echo "  WHO '?' = no user name. Kubernetes audit log: ${K8S_AUDIT_STATUS}."
+        [ -n "${K8S_AUDIT_HINT:-}" ] && echo "  -> ${K8S_AUDIT_HINT}"
+    fi
+    [ -z "$VAULT_AUDIT_LOG_SOURCE$VAULT_AUDIT_LOG_HOOK" ] && echo "  Changes made inside Vault (e.g. a rotated password) are only visible with the Vault audit log (VAULT_AUDIT_LOG_SOURCE / VAULT_AUDIT_LOG_HOOK)."
+    [ "$CHANGE_EVENTS" = "1" ] && [ -n "${CHG_EVT_OLDEST:-}" ] && [[ "${CHG_EVT_OLDEST}Z" > "$CHG_START_UTC" ]] && echo "  Note: the oldest Kubernetes event still kept by the cluster is from ${CHG_EVT_OLDEST} UTC -- restarts/deletions before that are visible only in the audit log."
+    [ "${CHG_HIDDEN_SYSTEM:-0}" -gt 0 ] && echo "  ${CHG_HIDDEN_SYSTEM} routine change(s) made by Kubernetes itself are hidden (CHANGE_AUDIT_SHOW_SYSTEM=1 to show)."
+}
+
+
+chg_init_files   # change-history file names + counters (the functions above are now defined)
+
+###############################################################################
 # PRECHECK
 ###############################################################################
 
@@ -1241,6 +2055,89 @@ progress 1 "Starting scan" s
 
 kubectl version >> "$REPORT" 2>&1
 echo "$CLUSTER_INFO_OUT" >> "$REPORT"
+
+###############################################################################
+# v6.0: CHANGE HISTORY ONLY (start menu option 2 / SCAN_MODE=changes)
+# Reads only what the change history needs (object metadata, events, pods' Secret/ConfigMap references, the audit
+# logs you supply) -- no health checks, no container logs -- and exits or returns to the menu.
+###############################################################################
+if [ "$SCAN_MODE" = "changes" ]; then
+    NS_ONLY=0; [ -n "$SELECTED_NS" ] && NS_ONLY=1
+    BULK_SCOPE="-A"; [ -n "$SELECTED_NS" ] && BULK_SCOPE="-n $SELECTED_NS"
+    section "CHANGE HISTORY"
+    CHG_PROGRESS=10 run_change_history
+    progress 90 "Writing the change report" s
+
+    CHANGES_JSON="$REPORT_DIR/changes.json"
+    {
+        awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" \
+            -v k8s="$K8S_AUDIT_STATUS" -v vlt="$VAULT_AUDIT_STATUS" -v evo="${CHG_EVT_OLDEST:-}" '
+            function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
+            BEGIN { printf "{\n  \"scanner_version\": \"6.1\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
+        changes_json_array
+        printf '\n  ],\n  "stale_config": ['
+        awk -F'\t' '
+            function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
+            NF >= 8 { printf "%s\n    {\"namespace\": %s, \"pod\": %s, \"kind\": %s, \"name\": %s, \"changed_utc\": %s, \"via\": %s, \"pod_started_utc\": %s, \"used_as\": %s}", (NR > 1 ? "," : ""), j($1), j($2), j($3), j($4), j($5), j($6), j($7), j($8) }' "$STALE_TSV"
+        printf '\n  ]\n}\n'
+    } > "$CHANGES_JSON"
+
+    HTML_CONTEXT=$(printf '%s' "$CURRENT_CONTEXT" | html_escape)
+    {
+        echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>K8s Change History - '"$HTML_CONTEXT"'</title><style>'
+        echo 'body{font-family:-apple-system,Segoe UI,Arial,sans-serif;background:#0f1115;color:#e6e6e6;margin:0;padding:24px}h2{border-bottom:1px solid #333;padding-bottom:6px;margin-top:32px}.card{background:#1a1d24;border:1px solid #2a2d36;border-radius:8px;padding:16px;margin:10px 0}pre{background:#0b0d11;border:1px solid #2a2d36;border-radius:6px;padding:12px;white-space:pre-wrap;font-size:12px}.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px}.badge.crit{background:#3a1414;color:#ff5c5c}.badge.err{background:#3a2414;color:#ff8c42}.badge.warn{background:#3a3414;color:#ffd166}.badge.ok{background:#123a2c;color:#06d6a0}table{font-size:13px}th{color:#9aa0aa}'
+        echo '</style></head><body>'
+        echo "<h1>Kubernetes Change History</h1><div class=\"card\">Context: <b>$HTML_CONTEXT</b> &middot; Scope: $(scope_description | html_escape) &middot; Period: ${CHG_START_HUMAN} &rarr; ${CHG_END_HUMAN} local (${CHG_START_UTC} &rarr; ${CHG_END_UTC} UTC)</div>"
+        changes_html_section
+        echo "<h2>Safety Confirmation</h2><div class=\"card\"><pre>Kubernetes resources modified/created/deleted : NO
+kubectl verbs used                            : get, api-resources, config view/current-context, cluster-info, version (read-only guard on every call)
+Secret values read into the report            : NEVER (only name, change time and tool)
+Audit log hooks executed                      : $([ -n "$K8S_AUDIT_LOG_HOOK$VAULT_AUDIT_LOG_HOOK" ] && echo "YES (your scripts; only their stdout is read)" || echo NO)</pre></div>"
+        echo '</body></html>'
+    } > "$HTML_REPORT"
+
+    if [ "$ARCHIVE_REPORT" = "1" ] && command_exists tar; then
+        tar -czf "${REPORT_DIR%/}.tar.gz" -C "$(dirname "$REPORT_DIR")" "$(basename "$REPORT_DIR")" 2>/dev/null
+    fi
+
+    if [ "$PROGRESS_FD_OPEN" = "1" ]; then
+        progress 100 "Done" s
+        [ "$PROGRESS_TTY" = "1" ] && printf '\n' >&4
+        exec 1>&4 2>&4 4>&-
+        PROGRESS_FD_OPEN=0
+    fi
+    print_changes_only_summary() {
+        local color="$1" tw="${TERMINAL_WIDTH:-}" B="" NC0="" LINE kc_total kc_get kc_other kc_block
+        if [ -z "$tw" ]; then [ -t 1 ] && command_exists tput && tw=$(tput cols 2>/dev/null); tw="${tw:-160}"; fi
+        case "$tw" in ''|*[!0-9]*) tw=160 ;; esac
+        [ "$color" = "1" ] && { B=$'\033[1m'; NC0=$'\033[0m'; }
+        LINE=$(printf '%*s' "$tw" '' | tr ' ' '=')
+        read -r kc_total kc_get kc_other kc_block < <(awk '/^BLOCKED/ {b++; next} NF {t++; if ($1 == "get") g++; else o++} END {print t+0, g+0, o+0, b+0}' "$KCALL_LOG" 2>/dev/null)
+        echo ""; echo "$LINE"
+        echo " ${B}CHANGE HISTORY${NC0}  --  cluster context: $CURRENT_CONTEXT"
+        echo "$LINE"
+        printf ' %-10s: %s -> %s local  (%s -> %s UTC)\n' "Period" "$CHG_START_HUMAN" "$CHG_END_HUMAN" "$CHG_START_UTC" "$CHG_END_UTC"
+        printf ' %-10s: %s\n' "Scope" "$(scope_description)"
+        printf ' %-10s: %s row(s) -- %s by people/kubectl, %s deploy tools, %s secret sync, %s in Vault, %s activity events (restarts, deletions, rollouts, scaling ...)\n' "Found" "$CHG_TOTAL" "$CHG_N_PERSON" "$CHG_N_DEPLOY" "$CHG_N_SECRETS" "$CHG_N_VAULT" "$CHG_N_ACTIVITY"
+        printf ' %-10s: Kubernetes audit log: %s | Vault audit log: %s\n' "User names" "$K8S_AUDIT_STATUS" "$VAULT_AUDIT_STATUS"
+        printf ' %-10s: %s kubectl call(s): get %s, other read-only %s -- guard blocked %s attempt(s); nothing was changed\n' "API calls" "${kc_total:-0}" "${kc_get:-0}" "${kc_other:-0}" "${kc_block:-0}"
+        print_changes_block "$color" "$tw"
+        if [ -s "$STALE_TSV" ]; then
+            echo ""
+            echo "${B}[ PODS RUNNING WITH AN OLD SECRET / CONFIGMAP VALUE ]${NC0}"
+            awk -F'\t' '{ printf "  %s/%s uses %s %s (%s): changed %s via %s, pod started %s%s\n", $1, $2, $3, $4, $8, $5, $6, $7, ($8 == "env" ? "  -> still has the OLD value until restarted" : "") }' "$STALE_TSV"
+        fi
+        echo ""; echo "$LINE"
+        echo " Full list: $(cd "$REPORT_DIR" && pwd)/changes-in-window.txt   HTML: $(cd "$REPORT_DIR" && pwd)/index.html   JSON: $(cd "$REPORT_DIR" && pwd)/changes.json"
+        echo "$LINE"
+        echo " No Kubernetes resource was modified."
+    }
+    print_changes_only_summary 0 > "$REPORT_DIR/changes-summary.txt"
+    if [ -t 1 ]; then print_changes_only_summary 1; else print_changes_only_summary 0; fi
+    if should_exit_after_run; then echo ""; echo "Done (non-interactive or RUN_ONCE=1 run -- not returning to the prompt)."; exit 0; fi
+    echo ""; echo "Returning to the first question... (Ctrl+C to exit)"
+    continue
+fi
 
 ###############################################################################
 # 1. KUBERNETES CONTROL PLANE HEALTH (not just "kubectl get pods worked")
@@ -2469,6 +3366,17 @@ if [ -n "$PVC_PROBLEMS" ]; then
 fi
 
 ###############################################################################
+# 7B. CHANGE HISTORY (optional) -- see "CHANGE HISTORY" near the top for how it works
+###############################################################################
+
+section "7B. CHANGE HISTORY"
+if [ "$CHANGE_AUDIT" = "1" ]; then
+    run_change_history
+else
+    info "Change history not requested for this scan (CHANGE_AUDIT=0)."
+fi
+
+###############################################################################
 # 8. ROOT CAUSE CORRELATION ENGINE
 #
 # Groups every recorded fact by namespace (facts with namespace "-" are
@@ -2532,6 +3440,7 @@ suggest_cmds() {
         POD_CPU_HIGH) echo "kubectl top pod $res -n $ns --containers|kubectl get pod $res -n $ns -o jsonpath='{.spec.containers[*].resources}'|kubectl describe pod $res -n $ns   # review resources.limits.cpu" ;;
         POD_MEM_HIGH) echo "kubectl top pod $res -n $ns --containers|kubectl get pod $res -n $ns -o jsonpath='{.spec.containers[*].resources}'|kubectl describe pod $res -n $ns   # review resources.limits.memory" ;;
         PVC_NOT_BOUND) echo "kubectl describe pvc $res -n $ns|kubectl get storageclass|kubectl get pv" ;;
+        CONFIG_STALE) echo "kubectl get pod $res -n $ns -o jsonpath='{.status.containerStatuses[*].state.running.startedAt}'|kubectl get secret,configmap -n $ns --show-managed-fields -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.metadata.managedFields[*].time}{\"\\n\"}{end}'|See changes-in-window.txt for who changed it" ;;
         *) echo "kubectl describe pod $res -n $ns" ;;
     esac
 }
@@ -2884,6 +3793,8 @@ fact_severity() {
         NODE_OVERSUBSCRIBED)
             case "$detail" in *approaching*) echo WARN ;; *) echo ERR ;; esac ;;
         PARTIAL_NOT_READY|HPA_MAXED|CRONJOB_UNCERTAIN|READINESS_FAIL|RESTART) echo WARN ;;
+        CONFIG_STALE)
+            case "$detail" in *"env vars"*) echo ERR ;; *) echo WARN ;; esac ;;
         *) echo ERR ;;
     esac
 }
@@ -2992,6 +3903,7 @@ expected_cause() {
         HPA_MAXED) echo "Autoscaler is at maxReplicas -- capacity ceiling reached; raise maxReplicas or node capacity if load is still high." ;;
         POD_CPU_HIGH) echo "CPU near the pod's limit -- likely throttling (slow responses); raise the CPU limit or reduce load." ;;
         POD_MEM_HIGH) echo "Memory near the pod's limit -- OOMKill imminent; raise the limit or investigate a leak." ;;
+        CONFIG_STALE) echo "A Secret/ConfigMap this pod uses was changed after the pod started (e.g. a rotated Vault password synced into the Secret) -- the running app still uses the old value, so logins/identity checks against the new value fail. See the CHANGES section for who changed it." ;;
         PVC_NOT_BOUND) echo "No volume bound to this claim -- StorageClass/provisioner problem or no matching PV available." ;;
         F5_BLOCKED) echo "External F5/WAF blocking or failing traffic -- WAF policy violation, pool member/monitor down, or iRule drop; check the support_id on the BIG-IP." ;;
         HAPROXY_5XX) echo "Ingress/proxy saw backend failures (usually a symptom of an unhealthy backend): $(classify_log_cause "$d")" ;;
@@ -3168,8 +4080,11 @@ function mentions(j, i,   txt, pi, n, a, k, s, c) {
     return ""
 }
 function islog(c) { return (c == "LOG_ERROR" || c == "SECURITY" || c == "REDIS_ERROR" || c == "HAPROXY_5XX") }
+function stale_obj(k) { return (match(ER[k], /(Secret|ConfigMap) [^ ]+/) ? substr(ER[k], RSTART, RLENGTH) : "") }
 function causes(i, j,   ci, cj, r) {
     ci = CT[i]; cj = CT[j]
+    # a changed Secret/ConfigMap is caused by a person or a sync, never by a pod problem: only group pods hit by the same change
+    if (cj == "CONFIG_STALE") { if (ci == "CONFIG_STALE" && stale_obj(i) != "" && stale_obj(i) == stale_obj(j) && NS[i] == NS[j]) return "same changed " stale_obj(i); return "" }
     if (ci == "ETCD_SLOW" && (cj == "API_LATENCY" || cj == "CONTROL_PLANE")) return "slow etcd commits slow the API server"
     if (ci == "DNS_ERROR" && islog(cj) && corp[pk[j]] ~ /nxdomain|servfail|no such host|name resolution/) return "DNS errors"
     if (ci ~ /^NODE_/ && pk[j] != "" && pnode[pk[j]] == RE[i]) return "it runs on this node"
@@ -3200,6 +4115,7 @@ function prio(i,   c) {
     if (c == "RESTART" && ER[i] ~ /exitCode=137/) return 8
     if (c == "PENDING_CONTAINER_ERROR") return 8
     if (c == "PENDING_SCHEDULING") return 7
+    if (c == "CONFIG_STALE") return 7
     if (c == "RESTART") return 6
     if (c == "READINESS_FAIL" || c == "PROBE_FAIL" || c == "FAILED" || c == "UNKNOWN") return 5
     if (c == "SECURITY") return 3
@@ -3234,6 +4150,13 @@ function fixtext(i,   cat, ns, res, p, c, ctrl, nf, s, rb, v, nv, code, q, jb) {
         s = add(s, "inspect", "kubectl logs " p nf " -c " (c != "" ? c : "<container>") " --tail=100")
         if (rb != "") s = add(s, "rollback - a healthy older revision is running", "kubectl rollout undo " rb nf)
         if (ctrl != "") s = add(s, "restart pod", "kubectl delete pod " p nf)
+    } else if (cat == "CONFIG_STALE") {
+        obj = ""; if (match(ER[i], /(Secret|ConfigMap) [^ ]+/)) obj = substr(ER[i], RSTART, RLENGTH)
+        s = add(s, "confirm the change", "see CHANGES section / changes-in-window.txt: who changed " (obj != "" ? obj : "the Secret/ConfigMap") " and whether the new value is correct")
+        if (obj ~ /^Secret/) s = add(s, "check the source", "if it is synced from Vault: confirm the new password is right in Vault and that the sync (ExternalSecret / VaultStaticSecret) shows Ready")
+        if (ctrl != "") s = add(s, "load the new value (after confirming it is correct)", "kubectl rollout restart " ctrl nf)
+        else s = add(s, "load the new value (after confirming it is correct)", "kubectl delete pod " p nf "   (bare pod: recreate it from its manifest)")
+        s = add(s, "or roll back the credential", "restore the previous value in Vault / the Secret if the change was not intended")
     } else if (cat == "PENDING_SCHEDULING") {
         s = add(s, "inspect", "kubectl describe pod " p nf)
         s = add(s, "capacity", "kubectl top nodes; kubectl get resourcequota" nf)
@@ -3514,6 +4437,7 @@ print_terminal_summary() {
     printf ' %-10s: %s kubectl call(s): get %s, logs %s, describe %s, top %s -- %s (guard blocked %s other attempt(s))\n' "API calls" "${kc_total:-0}" "${kc_get:-0}" "${kc_logs:-0}" "${kc_desc:-0}" "${kc_top:-0}" "$kc_note" "${kc_block:-0}"
     kc_capped=$(grep -c . "$CAPPED_LOGS_FILE" 2>/dev/null)
     [ "${kc_capped:-0}" -gt 0 ] && printf ' %-10s: %s container log(s) hit LOG_TAIL_LINES=%s -- older lines inside the window were not scanned (raise LOG_TAIL_LINES to scan them)\n' "Log cap" "$kc_capped" "$LOG_TAIL_LINES"
+    printf ' %-10s: %s row(s) in the period -- %s by people/kubectl, %s deploy tools, %s secret sync, %s in Vault, %s activity events; %s running pod(s) use an OLD Secret/ConfigMap value   (K8s audit log: %s | Vault audit log: %s)\n' "Changes" "${CHG_TOTAL:-0}" "${CHG_N_PERSON:-0}" "${CHG_N_DEPLOY:-0}" "${CHG_N_SECRETS:-0}" "${CHG_N_VAULT:-0}" "${CHG_N_ACTIVITY:-0}" "${CHG_N_STALE:-0}" "${K8S_AUDIT_STATUS:-not supplied}" "${VAULT_AUDIT_STATUS:-not supplied}"
     echo " Findings  : ${RD}CRIT $n_crit${NC0}   ${YL}ERR $n_err${NC0}   ${CY}WARN $n_warn${NC0}"
 
     if [ ! -s "$TERM_ROWS_FILE" ]; then
@@ -3544,6 +4468,7 @@ print_terminal_summary() {
         fi
     fi
 
+    print_changes_block "$color" "$tw"
     [ -n "$SEARCH_VALUE" ] && print_trace_block "$color" "$tw"
 
     echo ""
@@ -3561,6 +4486,7 @@ print_terminal_summary() {
     echo "   ${B}$(cd "$REPORT_DIR" 2>/dev/null && pwd)/index.html${NC0}"
     [ -n "$SEARCH_VALUE" ] && echo "   Search matches with context: $(cd "$REPORT_DIR" 2>/dev/null && pwd)/search-matches.txt"
     [ -n "$SEARCH_VALUE" ] && echo "   Chronological trace of the ID: $(cd "$REPORT_DIR" 2>/dev/null && pwd)/search-trace.txt"
+    echo "   Who changed what (full list): $(cd "$REPORT_DIR" 2>/dev/null && pwd)/changes-in-window.txt"
     echo "$LINE"
 }
 # --- v5.2: search-ID aware pieces of the terminal summary ----------------------
@@ -3927,6 +4853,8 @@ fi
 # are scan-machine UTC (kubectl-reported event/log timestamps are shown
 # per-item in the Error Catalog below; this view is for at-a-glance shape
 # of the incident, not authoritative per-event time). ---
+[ "$CHANGE_AUDIT" = "1" ] && changes_html_section
+
 echo "<h2>Node Resource Requests vs. Allocatable</h2>"
 echo '<p style="color:#9aa0aa;font-size:13px">Sum of declared container resource REQUESTS on each node, compared to that node'\''s allocatable capacity -- not live usage (see kubectl top for that). A node near 100% here has little scheduling headroom and is a plausible contributor to contention/slowness for everything on it, independent of what kubectl top shows at any given instant.</p>'
 if [ -s "$REPORT_DIR/data/node-oversubscription.tsv" ]; then
@@ -4087,6 +5015,8 @@ Pods restarted / nodes drained or cordoned    : NO
 kubectl exec diagnostics enabled              : $([ "$ENABLE_POD_NETWORK_TEST" = "1" ] && echo YES || echo "NO (default off)")
 Endpoint GET probes issued (opt-in)           : $([ "$ENABLE_ENDPOINT_PROBE" = "1" ] && echo "YES ($PROBE_TOTAL probe(s), GET only, no Kubernetes object changed)" || echo "NO (default off)")
 F5/external log hook executed (opt-in)        : $([ -n "$F5_LOG_HOOK" ] && echo "YES ($F5_LOG_HOOK -- must be read-only by design of the hook itself; this scanner only reads its stdout)" || echo "NO")
+K8s / Vault audit log hooks executed (opt-in)  : $([ -n "$K8S_AUDIT_LOG_HOOK$VAULT_AUDIT_LOG_HOOK" ] && echo "YES (${K8S_AUDIT_LOG_HOOK}${K8S_AUDIT_LOG_HOOK:+ }${VAULT_AUDIT_LOG_HOOK} -- must be read-only by design of the hook; only stdout is read)" || echo "NO")
+Secret values read into the report            : NEVER (only metadata: name, change time, tool)
 Automatic remediation                         : NEVER
 Public internet access required               : NO (still requires connectivity to the Kubernetes API server via kubeconfig)
 Report written locally to                     : $REPORT_DIR/
@@ -4107,6 +5037,7 @@ API server latency                : a SINGLE-SAMPLE reading taken once during th
 etcd health                       : best-effort and visible ONLY on kubeadm-style clusters running etcd as a static pod in kube-system. Managed clusters (EKS, GKE, AKS) run etcd outside Kubernetes entirely -- "not detected" there is expected, not a failed check.
 Node oversubscription             : computed from declared resource REQUESTS, not live usage -- a node can show high % here while kubectl top shows it mostly idle (over-requested but under-used), or vice versa (under-requested but a burst of real usage). Both readings are meaningful; neither alone is the full picture.
 CPU throttling                    : NOT detectable by this scanner. A container hitting its CPU limit and being throttled is invisible to both 'kubectl top' and the metrics-server API -- that data (container_cpu_cfs_throttled_*) only exists in cAdvisor/Prometheus, which this scanner does not query. This is the single most common invisible-to-this-tool cause of "slow but not crashing".
+Change history (who changed what)  : object metadata records the TOOL that changed an object and only its LATEST change per tool, never the person; deletions leave no object behind. User names, every individual change and deletions come only from the kube-apiserver audit log (K8S_AUDIT_LOG_SOURCE/HOOK). Changes made inside Vault never reach Kubernetes and appear only with the Vault audit log (VAULT_AUDIT_LOG_SOURCE/HOOK).
 Pod CPU/memory usage              : a SINGLE-SAMPLE reading from Metrics Server at scan time, not a trend -- a pod that briefly spikes to 95% of its limit moments before or after this scan runs will not be caught, and a pod caught mid-spike may look worse than its typical behavior. High usage vs. limit is a leading indicator, not a confirmed diagnosis; corroborate with repeat runs, or run 'kubectl top pod --containers' several times a few seconds apart, or use a monitoring system for a real trend.
 </pre></div>
 
@@ -4133,7 +5064,8 @@ Text reports:
   $ROOTCAUSE_REPORT   (ranked root-cause candidates with evidence + commands)
   $REPORT_DIR/terminal-summary.txt   (the per-layer table printed at the end of the scan)
   $REPORT_DIR/search-trace.txt   (chronological trace of the search ID; only with a search value)
-  $REPORT_DIR/findings.json      (every finding, machine-readable: severity, resource, cause, owner, fix)
+  $REPORT_DIR/findings.json      (every finding, machine-readable: severity, resource, cause, owner, fix; plus "changes")
+  $REPORT_DIR/changes-in-window.txt  (who changed what during the window, with the tool, action and object)
 
 Summary:
   Critical           : $CRITICAL
@@ -4170,7 +5102,7 @@ FJ_ERR=$(awk -F'\t' '$3=="ERR"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 FJ_WARN=$(awk -F'\t' '$3=="WARN"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 {
     awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$SCAN_START_UTC" -v we="$SCAN_END_UTC" \
-        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="5.8" '
+        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.1" '
         function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
         BEGIN {
             printf "{\n  \"scanner_version\": %s,\n  \"context\": %s,\n  \"scope\": %s,\n", j(ver), j(ctx), j(scope)
@@ -4187,6 +5119,8 @@ FJ_WARN=$(awk -F'\t' '$3=="WARN"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
                     (NR > 1 ? "," : ""), ($18 != "" ? $18 : NR), j($3), j($1), j($12), j($13), j($6), j($10), ($4 ~ /\*$/ ? "false" : "true"), j($5), j($7), j($8), j($9), ($16 != "" ? $16 : NR), j(fix), ($11 == "yes" ? "true" : "false")
             }'
     fi
+    printf '\n  ],\n  "changes": ['
+    changes_json_array
     printf '\n  ]\n}\n'
 } > "$FINDINGS_JSON"
 
