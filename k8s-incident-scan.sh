@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ###############################################################################
-# Kubernetes Incident Diagnostic Scanner v6.6
+# Kubernetes Incident Diagnostic Scanner v6.7
 #
 # READ-ONLY / NON-MUTATING KUBERNETES RESOURCE SCANNER.
 # (Not "zero side effects": see the kubectl exec note below.)
@@ -117,6 +117,13 @@
 # All prompts now use line editing (Backspace / arrow keys work in every terminal, incl. Windows Terminal / WSL).
 # v6.6: live logs "0 = all" follows each namespace with ONE kubectl stream (scales to hundreds of pods); the per-pod
 # limit (LIVE_LOGS_MAX) is now 50.
+# v6.7: fewer false alarms from real application logs: kubectl timestamps with a local offset (+02:00, k3s on WSL)
+# are converted to UTC; INFO lines in logfmt (lvl=info), Spring/Logback, RabbitMQ, CoreDNS, MongoDB ("s":"I"),
+# klog and Redis/Valkey formats, and HTTP access lines with a 1xx-3xx status, are no longer reported as errors;
+# numbers inside durations / ports (dur=502.1us, :4013) no longer count as HTTP 502/401; a line logged at WARN
+# level is a WARN finding; the most severe line is shown. Containers of several pods that stopped in the same
+# second are reported as ONE node/host restart; ExternalName Services are not "zero endpoints"; a CronJob is
+# flagged only when its last success is older than its last schedule. Live logs drop kubectl throttling notices.
 #
 # It requires NO public internet access -- only connectivity to your
 # Kubernetes API server via the existing kubeconfig, and writes report
@@ -144,7 +151,7 @@ unset _missing _t
 case "${1:-}" in
     -h|--help)
         cat <<'USAGE'
-Kubernetes Incident Diagnostic Scanner v6.6 -- read-only. Run without arguments for the interactive menu.
+Kubernetes Incident Diagnostic Scanner v6.7 -- read-only. Run without arguments for the interactive menu.
 
 Non-interactive use (all optional):
   SCAN_MINUTES=180            minutes back to scan (default 1440)
@@ -428,7 +435,7 @@ if [ "$FIRST_RUN" = "1" ]; then
 fi
 
 echo "============================================================"
-echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.6"
+echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.7"
 echo "============================================================"
 echo ""
 
@@ -579,14 +586,14 @@ if [ "$WANT_LIVE_LOGS" = "y" ] && [ -n "$LIVE_TARGETS" ]; then
         for lns in $LIVE_NS_STREAMS; do
             nsp=$(printf '%s\n' "$LIVE_TARGETS" | grep -c "^$lns/"); mlr=$(( nsp * 4 )); [ "$mlr" -lt 20 ] && mlr=20
             [ -n "$KCALL_LOG" ] && [ -w "$(dirname "$KCALL_LOG")" ] && echo "logs" >> "$KCALL_LOG"
-            ( exec kubectl logs -n "$lns" -l '!k8s-incident-scanner.local/none' "${LIVE_KX[@]}" -f --all-containers --timestamps --prefix --tail=10 --max-log-requests="$mlr" 2>&1 | sed -u "s#^\[pod/#[$lns/#" ) &
+            ( exec kubectl logs -n "$lns" -l '!k8s-incident-scanner.local/none' "${LIVE_KX[@]}" -f --all-containers --timestamps --prefix --tail=10 --max-log-requests="$mlr" 2>&1 | sed -u -e '/client-side throttling/d' -e '/^[[:space:]]*$/d' -e "s#^\[pod/#[$lns/#" ) &
             LIVE_PIDS="$LIVE_PIDS $!"
         done
         [ -n "$LIVE_NS_STREAMS" ] && LIVE_TARGETS=""   # nothing left to follow pod by pod
         while IFS= read -r tgt; do
             [ -z "$tgt" ] && continue
             [ -n "$KCALL_LOG" ] && [ -w "$(dirname "$KCALL_LOG")" ] && echo "logs" >> "$KCALL_LOG"
-            ( exec kubectl logs "${tgt#*/}" -n "${tgt%%/*}" "${LIVE_KX[@]}" -f --all-containers --timestamps --prefix --tail=20 --max-log-requests=20 2>&1 | sed -u "s#^\[pod/#[${tgt%%/*}/#" ) &
+            ( exec kubectl logs "${tgt#*/}" -n "${tgt%%/*}" "${LIVE_KX[@]}" -f --all-containers --timestamps --prefix --tail=20 --max-log-requests=20 2>&1 | sed -u -e '/client-side throttling/d' -e '/^[[:space:]]*$/d' -e "s#^\[pod/#[${tgt%%/*}/#" ) &
             LIVE_PIDS="$LIVE_PIDS $!"
         done <<< "$LIVE_TARGETS"
         live_stop() { local p; for p in $LIVE_PIDS; do pkill -TERM -P "$p" 2>/dev/null; kill -TERM "$p" 2>/dev/null; done; }
@@ -973,7 +980,9 @@ now_ms() {
 if [ -z "${NOISE_EXCLUDE_PATTERN+set}" ]; then
     # v5.1: besides klog Info lines, also ignore logfmt/JSON lines whose level is INFO/DEBUG -- words like
     # 'failure_mode="none"' or 'error_count=0' in a healthy INFO line are not errors.
-    NOISE_EXCLUDE_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z[[:space:]]+I[0-9]{4}[[:space:]]|(^|[[:space:]])level="?(INFO|info|DEBUG|debug)"?([[:space:]]|$)|"level"[[:space:]]*:[[:space:]]*"(INFO|info|DEBUG|debug)"'
+    # v6.7: also logfmt lvl=, klog/kubectl timestamps with a local offset (+02:00), Spring/RabbitMQ/CoreDNS INFO,
+    # MongoDB "s":"I", Redis/Valkey notice lines and HTTP access lines with a 1xx-3xx status.
+    NOISE_EXCLUDE_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9]{2}:?[0-9]{2})[[:space:]]+I[0-9]{4}[[:space:]]|(^|[[:space:]])(level|lvl|severity)=\"?(INFO|info|Info|DEBUG|debug|Debug|dbug|TRACE|trace|NOTICE|notice)\"?([[:space:]]|$)|\"(level|lvl|severity)\"[[:space:]]*:[[:space:]]*\"(INFO|info|Info|DEBUG|debug|Debug|dbug|TRACE|trace|NOTICE|notice)"|\"s\"[[:space:]]*:[[:space:]]*\"(I|D[1-5]?)\"|^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9]{2}:?[0-9]{2})[[:space:]]+([0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9:.,]+(Z|[+-][0-9]{2}:?[0-9]{2})?[[:space:]]+)?\[?(INFO|info|Info|DEBUG|debug|Debug|dbug|TRACE|trace|NOTICE|notice)\]?[[:space:]]|[0-9]+:[A-Z][[:space:]]+[0-9]{1,2}[[:space:]][A-Z][a-z]{2}[[:space:]][0-9]{4}[[:space:]][0-9:.]+[[:space:]][*.-][[:space:]]|\"[A-Z]+ [^\"]* HTTP/[0-9.]+\" [123][0-9]{2} '
 fi
 
 RED='\033[0;31m'; YELLOW='\033[1;33m'; GREEN='\033[0;32m'; CYAN='\033[0;36m'; NC='\033[0m'
@@ -1026,6 +1035,46 @@ record_fact() {
 # to empty (caller then uses "now") if the line has no such prefix.
 extract_log_ts() {
     echo "$1" | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}' | head -1 | tr 'T' ' '
+}
+# v6.7: some runtimes (k3s/containerd on a host with a local time zone, e.g. WSL in Cairo) return the
+# `kubectl logs --timestamps` prefix with a local offset ("2026-12-19T18:35:00.55+02:00") instead of UTC "Z".
+# Rewrite that leading prefix to UTC "Z" in a downloaded log file so time windows, SINCE, traces and
+# noise filters all work the same everywhere. Only the local copy is changed; pure arithmetic, any awk.
+norm_log_ts() {
+    local f="$1" t
+    [ -s "$f" ] || return 0
+    grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+[+-][0-9]{2}:[0-9]{2}[[:space:]]' "$f" 2>/dev/null || return 0
+    t="$f.tsnorm"
+    awk '
+        function dfc(y, m, d,   era, yoe, doy, doe) {   # days from civil (proleptic Gregorian)
+            y -= (m <= 2); era = int((y >= 0 ? y : y - 399) / 400); yoe = y - era * 400
+            doy = int((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1
+            doe = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
+            return era * 146097 + doe - 719468
+        }
+        function cfd(z,   era, doe, yoe, y, doy, mp, d, m) {   # civil from days -> "YYYY-MM-DD"
+            z += 719468; era = int((z >= 0 ? z : z - 146096) / 146097); doe = z - era * 146097
+            yoe = int((doe - int(doe / 1460) + int(doe / 36524) - int(doe / 146096)) / 365)
+            y = yoe + era * 400; doy = doe - (365 * yoe + int(yoe / 4) - int(yoe / 100))
+            mp = int((5 * doy + 2) / 153); d = doy - int((153 * mp + 2) / 5) + 1
+            m = mp + (mp < 10 ? 3 : -9); y += (m <= 2)
+            return sprintf("%04d-%02d-%02d", y, m, d)
+        }
+        {
+            if (match($0, /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.0-9]*[+-][0-9][0-9]:[0-9][0-9][ \t]/)) {
+                ts = substr($0, 1, RLENGTH - 1); rest = substr($0, RLENGTH)
+                L = length(ts); off = substr(ts, L - 5); ts = substr(ts, 1, L - 6)
+                fr = substr(ts, 20)
+                sec = dfc(substr(ts, 1, 4) + 0, substr(ts, 6, 2) + 0, substr(ts, 9, 2) + 0) * 86400 \
+                      + substr(ts, 12, 2) * 3600 + substr(ts, 15, 2) * 60 + substr(ts, 18, 2)
+                o = substr(off, 2, 2) * 3600 + substr(off, 5, 2) * 60
+                sec += (substr(off, 1, 1) == "+") ? -o : o
+                day = int(sec / 86400); if (sec < 0 && sec % 86400 != 0) day--
+                r = sec - day * 86400
+                printf "%sT%02d:%02d:%02d%sZ%s\n", cfd(day), int(r / 3600), int((r % 3600) / 60), r % 60, fr, rest
+            } else print
+        }' "$f" > "$t" 2>/dev/null && mv -f "$t" "$f"
+    rm -f "$t"
 }
 
 # --- v5 helpers: timestamps / durations used by the terminal summary table ---
@@ -1114,6 +1163,17 @@ trace_collect() {
         }' | redact >> "$TRACE_FILE"
 }
 
+# v6.7: the finding shows the first line that carries an explicit ERROR/FATAL level when there is one,
+# otherwise the first matching line (a WARN line should not hide a real ERROR further down).
+ERR_LEVEL_PATTERN='(level|lvl|severity)="?(error|ERROR|eror|EROR|crit|fatal|FATAL|crit|CRIT|critical|CRITICAL|panic|PANIC)|"(level|lvl|severity)"[[:space:]]*:[[:space:]]*"(error|ERROR|Error|fatal|FATAL|critical|CRITICAL)"|"s"[[:space:]]*:[[:space:]]*"[EF]"|\[(error|ERROR|fatal|FATAL|crit|CRIT|emerg|alert)\]|[[:space:]](ERROR|FATAL|SEVERE|CRITICAL)[[:space:]]|^[^[:space:]]+[[:space:]]+[EF][0-9]{4}[[:space:]]'
+WARN_LEVEL_PATTERN='(level|lvl|severity)="?(warn|WARN|warning|WARNING)|"(level|lvl|severity)"[[:space:]]*:[[:space:]]*"(warn|WARN|warning|WARNING)"|"s"[[:space:]]*:[[:space:]]*"W"|\[(warn|WARN|warning|WARNING)\]|[[:space:]](WARN|WARNING)[[:space:]]|^[^[:space:]]+[[:space:]]+W[0-9]{4}[[:space:]]|[0-9]:[A-Z] [0-9]{1,2} [A-Z][a-z]{2} [0-9]{4} [0-9:.]+ # '
+pick_err_line() {
+    local l
+    l=$(printf '%s\n' "$1" | grep -Em1 "$ERR_LEVEL_PATTERN" 2>/dev/null)
+    [ -z "$l" ] && l=$(printf '%s\n' "$1" | head -1)
+    printf '%s\n' "$l"
+}
+
 # --- v5.1: quiet mode + progress bar -----------------------------------------
 # While the scan runs, everything it would print goes to data/scan-console.log and
 # only a one-line progress bar reaches the terminal (via fd 4). SCAN_VERBOSE=1 turns
@@ -1178,11 +1238,12 @@ mask_pii() {
     if [ "$MASK_PII" != "1" ]; then cat; return; fi
     HL_KEEP="$SEARCH_VALUE" awk '
         function stars(n,   s) { s = ""; while (n-- > 0) s = s "*"; return s }
-        function mask(s,   out, run, L) {
+        function mask(s,   out, run, L, frac) {
             out = ""
             while (match(s, /[0-9]+/)) {
                 run = substr(s, RSTART, RLENGTH); L = RLENGTH
-                out = out substr(s, 1, RSTART - 1) ((L >= 9) ? substr(run, 1, 2) stars(L - 4) substr(run, L - 1) : run)
+                frac = (RSTART > 1 && substr(s, RSTART - 1, 1) == ".")
+                out = out substr(s, 1, RSTART - 1) ((L >= 9 && !frac) ? substr(run, 1, 2) stars(L - 4) substr(run, L - 1) : run)
                 s = substr(s, RSTART + RLENGTH)
             }
             return out s
@@ -1213,7 +1274,7 @@ extract_incident_blocks() {
         {
             line=$0
             rest=line
-            sub(/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z[ \t]*/, "", rest)
+            sub(/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9][0-9]:[0-9][0-9])[ \t]*/, "", rest)
             # IGNORECASE is a gawk-only feature (mawk/POSIX awk ignore it
             # silently, breaking case-insensitive matching entirely) --
             # normalize to lowercase instead, since the ERROR_PATTERN terms
@@ -2351,7 +2412,7 @@ else
     for ETCD_POD in $ETCD_PODS; do
         ETCD_POD_COUNT=$((ETCD_POD_COUNT+1))
         ETCD_LOG_FILE="$REPORT_DIR/logs/etcd_${ETCD_POD}.log"
-        kubectl logs "$ETCD_POD" -n kube-system --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$ETCD_LOG_FILE" 2>&1
+        kubectl logs "$ETCD_POD" -n kube-system --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$ETCD_LOG_FILE" 2>&1; norm_log_ts "$ETCD_LOG_FILE"
         ETCD_MATCHES=$(grep -Ei "$ETCD_SLOW_PATTERN" "$ETCD_LOG_FILE" 2>/dev/null)
         if [ -n "$ETCD_MATCHES" ]; then
             THIS_COUNT=$(echo "$ETCD_MATCHES" | grep -c .)
@@ -2714,10 +2775,10 @@ prefetch_one() {
     # $1 ns  $2 pod  $3 container  $4 restarts
     local ns="$1" pod="$2" c="$3" rs="$4"
     local lf="$REPORT_DIR/logs/${ns}_${pod}_${c}.log" pf="$REPORT_DIR/logs/${ns}_${pod}_${c}_previous.log"
-    kubectl logs "$pod" -n "$ns" -c "$c" --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$lf" 2>&1
+    kubectl logs "$pod" -n "$ns" -c "$c" --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$lf" 2>&1; norm_log_ts "$lf"
     : > "$pf"
     if [ "${rs:-0}" -gt 0 ] 2>/dev/null; then
-        kubectl logs "$pod" -n "$ns" -c "$c" --previous --tail="$LOG_TAIL_LINES" --timestamps > "$pf" 2>&1
+        kubectl logs "$pod" -n "$ns" -c "$c" --previous --tail="$LOG_TAIL_LINES" --timestamps > "$pf" 2>&1; norm_log_ts "$pf"
     fi
     : > "$PREFETCH_DIR/${ns}_${pod}_${c}"
 }
@@ -2836,7 +2897,9 @@ for NS in $NAMESPACE_LIST; do
     while IFS=$'\t' read -r -u 3 CJ CJ_SUSPENDED CJ_LAST_SCHEDULE CJ_LAST_SUCCESS; do
         [ -z "$CJ" ] && continue
         for _v in CJ_SUSPENDED CJ_LAST_SCHEDULE CJ_LAST_SUCCESS; do [ "${!_v}" = "-" ] && printf -v "$_v" ''; done
-        if [ "$CJ_SUSPENDED" != "true" ] && [ -n "$CJ_LAST_SCHEDULE" ] && [ "$CJ_LAST_SCHEDULE" != "$CJ_LAST_SUCCESS" ]; then
+        # v6.7: lastSuccessfulTime is when the job FINISHED, so it is normally later than lastScheduleTime;
+        # only a success that is older than the latest schedule (or none at all) means the latest run did not succeed.
+        if [ "$CJ_SUSPENDED" != "true" ] && [ -n "$CJ_LAST_SCHEDULE" ] && { [ -z "$CJ_LAST_SUCCESS" ] || [[ "$CJ_LAST_SUCCESS" < "$CJ_LAST_SCHEDULE" ]]; }; then
             warn "CronJob $NS/$CJ last scheduled ($CJ_LAST_SCHEDULE) does not match last successful run (${CJ_LAST_SUCCESS:-none})."
             fix "kubectl describe cronjob $CJ -n $NS"
             fix "kubectl get jobs -n $NS | grep $CJ"
@@ -2888,8 +2951,12 @@ for NS in $NAMESPACE_LIST; do
             # Explain WHY there are no endpoints: compare the Service's selector
             # with the pods that actually carry those labels (read-only gets).
             SVC_SELECTOR=$(echo "$SVC_SEL_JSON" | sed 's/[{}" ]//g; s/:/=/g')
-            if [ -z "$SVC_SELECTOR" ]; then
-                SEL_NOTE="the Service defines no selector (ExternalName or manually managed Endpoints)"
+            if [ -z "$SVC_SELECTOR" ] && { [ -z "$CLUSTER_IP" ] || [ "$CLUSTER_IP" = "None" ]; }; then
+                # v6.7: ExternalName Service (no selector, no ClusterIP) -- a DNS alias, it never has endpoints
+                echo "  INFO: Service $NS/$SVC has no selector and no ClusterIP (ExternalName / DNS alias) -- no endpoints expected." >> "$REPORT"
+                continue
+            elif [ -z "$SVC_SELECTOR" ]; then
+                SEL_NOTE="the Service defines no selector (manually managed Endpoints) and none are registered"
             else
                 SEL_MATCH=$(kubectl get pods -n "$NS" -l "$SVC_SELECTOR" -o name 2>/dev/null | grep -c .)
                 if [ "${SEL_MATCH:-0}" -eq 0 ] 2>/dev/null; then
@@ -3170,17 +3237,17 @@ for NS in $NAMESPACE_LIST; do
                     : # v5.8: already pulled by the parallel prefetch (current + previous log)
                 else
                     kubectl logs "$POD" -n "$NS" -c "$CONTAINER" \
-                        --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$LOG_FILE" 2>&1
+                        --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$LOG_FILE" 2>&1; norm_log_ts "$LOG_FILE"
                     # v5.4: the previous container's log only exists (and is only worth a call) after a restart
                     : > "$PREV_LOG_FILE"
                     if [ -n "$RESTARTS" ] && [ "$RESTARTS" -gt 0 ] 2>/dev/null; then
                         kubectl logs "$POD" -n "$NS" -c "$CONTAINER" \
-                            --previous --tail="$LOG_TAIL_LINES" --timestamps > "$PREV_LOG_FILE" 2>&1
+                            --previous --tail="$LOG_TAIL_LINES" --timestamps > "$PREV_LOG_FILE" 2>&1; norm_log_ts "$PREV_LOG_FILE"
                     fi
                 fi
                 log_cap_check "$LOG_FILE" "$LOG_TAIL_LINES" "$NS/$POD/$CONTAINER"
 
-                ERROR_PATTERN='error|exception|caused by|traceback|stack trace|fatal|panic|critical|failed|failure|timeout|timed out|connection refused|connection reset|broken pipe|(^|[^[:alnum:]_])oom([^[:alnum:]_]|$)|outofmemory|segmentation fault|permission denied|(^|[^[:alnum:]_])50[234]([^[:alnum:]_]|$)|servfail|nxdomain|certificate'
+                ERROR_PATTERN='error|exception|caused by|traceback|stack trace|fatal|panic|critical|failed|failure|timeout|timed out|connection refused|connection reset|broken pipe|(^|[^[:alnum:]_])oom([^[:alnum:]_]|$)|outofmemory|segmentation fault|permission denied|(^|[^[:alnum:]_.:]|[^0-9]:)50[234]([^[:alnum:]_.:]|[.:][^0-9]|[.:]?$)|servfail|nxdomain|certificate'
                 if [ -n "$NOISE_EXCLUDE_PATTERN" ]; then
                     MATCHES_TXT=$(grep -Ei "$ERROR_PATTERN" "$LOG_FILE" 2>/dev/null | grep -Ev "$NOISE_EXCLUDE_PATTERN" 2>/dev/null)
                 else
@@ -3200,7 +3267,7 @@ for NS in $NAMESPACE_LIST; do
                         { echo ""; echo "POD: $NS/$POD  CONTAINER: $CONTAINER"; echo "$MATCHES_TXT" | redact; } >> "$ERROR_REPORT"
                     fi
                     fix "kubectl logs $POD -n $NS -c $CONTAINER --since=${SCAN_MINUTES}m --timestamps"
-                    FIRST_ERR_LINE=$(echo "$MATCHES_TXT" | head -1 | cut -c1-200 | redact)
+                    FIRST_ERR_LINE=$(pick_err_line "$MATCHES_TXT" | cut -c1-200 | redact)
                     corpus_add "$NS/$POD/$CONTAINER" "$MATCHES_TXT"
                     LOG_TS=$(extract_log_ts "$FIRST_ERR_LINE")
                     record_fact 60 LOG_ERROR "$NS" "$POD/$CONTAINER" "developer" "$FIRST_ERR_LINE" "$LOG_TS"
@@ -3208,7 +3275,7 @@ for NS in $NAMESPACE_LIST; do
 
                 # --- Security-relevant patterns (auth, TLS/certs, RBAC) ---
                 SECURITY_MATCHES=$(grep -Ei \
-                    'unauthorized|forbidden|permission denied|(^|[^[:alnum:]_])40[13]([^[:alnum:]_]|$)|x509|certificate.*(expired|invalid|unknown authority)|tls handshake|ssl.*(error|fail)|no route to host.*(blocked|denied)|access denied|authentication fail|token.*(expired|invalid)' \
+                    'unauthorized|forbidden|permission denied|(^|[^[:alnum:]_.:]|[^0-9]:)40[13]([^[:alnum:]_.:]|[.:][^0-9]|[.:]?$)|x509|certificate.*(expired|invalid|unknown authority)|tls handshake|ssl.*(error|fail)|no route to host.*(blocked|denied)|access denied|authentication fail|token.*(expired|invalid)' \
                     "$LOG_FILE" 2>/dev/null)
                 if [ -n "$NOISE_EXCLUDE_PATTERN" ] && [ -n "$SECURITY_MATCHES" ]; then
                     SECURITY_MATCHES=$(echo "$SECURITY_MATCHES" | grep -Ev "$NOISE_EXCLUDE_PATTERN" 2>/dev/null)
@@ -3216,7 +3283,7 @@ for NS in $NAMESPACE_LIST; do
                 if [ -n "$SECURITY_MATCHES" ]; then
                     error "Security-relevant errors found in $NS/$POD/$CONTAINER logs (last ${SCAN_MINUTES}m)."
                     { echo ""; echo "SECURITY: $NS/$POD/$CONTAINER"; echo "$SECURITY_MATCHES" | redact; } >> "$ERROR_REPORT"
-                    FIRST_SEC_LINE=$(echo "$SECURITY_MATCHES" | head -1 | cut -c1-200 | redact)
+                    FIRST_SEC_LINE=$(pick_err_line "$SECURITY_MATCHES" | cut -c1-200 | redact)
                     corpus_add "$NS/$POD/$CONTAINER" "$SECURITY_MATCHES"
                     SEC_TS=$(extract_log_ts "$FIRST_SEC_LINE")
                     record_fact 38 SECURITY "$NS" "$POD/$CONTAINER" "security" "$FIRST_SEC_LINE" "$SEC_TS"
@@ -3232,10 +3299,14 @@ for NS in $NAMESPACE_LIST; do
                     REDIS_MATCHES=$(grep -Ei \
                         'oom|out of memory|misconf|readonly|loading|noauth|connection refused|connection reset|timeout|timed out|broken pipe|maxmemory|evicted|master|replica|sentinel|cluster.*fail|error|exception' \
                         "$LOG_FILE" 2>/dev/null)
+                    # v6.7: start-up notices ("* Reading RDB ... loading", "master/replica" info) are not problems
+                    if [ -n "$NOISE_EXCLUDE_PATTERN" ] && [ -n "$REDIS_MATCHES" ]; then
+                        REDIS_MATCHES=$(echo "$REDIS_MATCHES" | grep -Ev "$NOISE_EXCLUDE_PATTERN" 2>/dev/null)
+                    fi
                     if [ -n "$REDIS_MATCHES" ]; then
                         error "Redis-related issues found in $NS/$POD/$CONTAINER."
                         { echo ""; echo "REDIS: $NS/$POD/$CONTAINER"; echo "$REDIS_MATCHES" | redact; } >> "$ERROR_REPORT"
-                        FIRST_REDIS_LINE=$(echo "$REDIS_MATCHES" | head -1 | cut -c1-200 | redact)
+                        FIRST_REDIS_LINE=$(pick_err_line "$REDIS_MATCHES" | cut -c1-200 | redact)
                         corpus_add "$NS/$POD/$CONTAINER" "$REDIS_MATCHES"
                         REDIS_TS=$(extract_log_ts "$FIRST_REDIS_LINE")
                         record_fact 35 REDIS_ERROR "$NS" "$POD/$CONTAINER" "infra-or-developer" "$FIRST_REDIS_LINE" "$REDIS_TS"
@@ -3265,7 +3336,7 @@ for NS in $NAMESPACE_LIST; do
             INIT_CONTAINERS=$(kubectl get pod "$POD" -n "$NS" -o jsonpath='{range .spec.initContainers[*]}{.name}{"\n"}{end}' 2>/dev/null)
             for ICONT in $INIT_CONTAINERS; do
                 ILOG="$REPORT_DIR/logs/${NS}_${POD}_${ICONT}_init.log"
-                kubectl logs "$POD" -n "$NS" -c "$ICONT" --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$ILOG" 2>&1
+                kubectl logs "$POD" -n "$NS" -c "$ICONT" --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$ILOG" 2>&1; norm_log_ts "$ILOG"
                 search_context "$ILOG" "current logs: $NS/$POD/$ICONT (init)"
             done
         fi
@@ -3300,7 +3371,7 @@ if [ "$SKIP_CLUSTER_LOGS" = "1" ]; then
 fi
 for DNS_POD in $DNS_PODS; do
     LOG_FILE="$REPORT_DIR/logs/coredns_${DNS_POD}.log"
-    kubectl logs "$DNS_POD" -n kube-system --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$LOG_FILE" 2>&1
+    kubectl logs "$DNS_POD" -n kube-system --since="${SCAN_MINUTES}m" --tail="$LOG_TAIL_LINES" --timestamps > "$LOG_FILE" 2>&1; norm_log_ts "$LOG_FILE"
     DNS_MATCHES=$(grep -Ei 'error|fatal|panic|timeout|plugin/errors|servfail|refused' "$LOG_FILE" 2>/dev/null)
     if [ -n "$DNS_MATCHES" ]; then
         echo "$DNS_MATCHES" >> "$ERROR_REPORT"
@@ -3344,8 +3415,8 @@ if [ -n "$HA_PODS" ]; then
     while read -r NS POD; do
         [ -z "$POD" ] && continue
         LOG_FILE="$REPORT_DIR/logs/${NS}_${POD}_ingress.log"
-        kubectl logs "$POD" -n "$NS" --all-containers --since="${SCAN_MINUTES}m" --tail="$INGRESS_TAIL_LINES" --timestamps > "$LOG_FILE" 2>&1
-        HAPROXY_MATCHES=$(grep -Ei '(^|[^[:alnum:]_])50[234]([^[:alnum:]_]|$)|timeout|connection refused|connection reset|no server|backend.*down|server.*down' "$LOG_FILE" 2>/dev/null)
+        kubectl logs "$POD" -n "$NS" --all-containers --since="${SCAN_MINUTES}m" --tail="$INGRESS_TAIL_LINES" --timestamps > "$LOG_FILE" 2>&1; norm_log_ts "$LOG_FILE"
+        HAPROXY_MATCHES=$(grep -Ei '(^|[^[:alnum:]_.:]|[^0-9]:)50[234]([^[:alnum:]_.:]|[.:][^0-9]|[.:]?$)|timeout|connection refused|connection reset|no server|backend.*down|server.*down' "$LOG_FILE" 2>/dev/null)
         if [ -n "$HAPROXY_MATCHES" ]; then
             error "Proxy/Ingress errors in $NS/$POD (last ${SCAN_MINUTES}m)."
             { echo ""; echo "INGRESS: $NS/$POD"; echo "$HAPROXY_MATCHES" | redact; } >> "$ERROR_REPORT"
@@ -3521,6 +3592,7 @@ suggest_cmds() {
         CONTROL_PLANE) echo "kubectl get --raw='/readyz?verbose'|kubectl get --raw='/livez?verbose'" ;;
         NODE_NOT_READY|NODE_PRESSURE) echo "kubectl describe node $res|kubectl top node $res|kubectl get pods -A -o wide --field-selector spec.nodeName=$res" ;;
         NODE_NETWORK) echo "kubectl describe node $res" ;;
+        NODE_HOST_RESTART) echo "kubectl get node $res -o wide|kubectl get events -A --field-selector involvedObject.kind=Node|On the node: uptime; last -x reboot | head; journalctl -u k3s --since '<SINCE time>' | head -50" ;;
         DNS_ERROR) echo "kubectl logs $res -n kube-system --since=${SCAN_MINUTES}m|kubectl get svc kube-dns -n kube-system" ;;
         SECURITY) echo "kubectl describe pod ${res%%/*} -n $ns   # ServiceAccount/RBAC/mounted secrets|kubectl auth can-i --list --as=system:serviceaccount:$ns:default -n $ns|kubectl get rolebinding,clusterrolebinding -n $ns|kubectl logs ${res%%/*} -n $ns -c ${res##*/} --since=${SCAN_MINUTES}m" ;;
         REDIS_ERROR) echo "kubectl describe pod ${res%%/*} -n $ns|kubectl logs ${res%%/*} -n $ns -c ${res##*/} --since=${SCAN_MINUTES}m|kubectl top pod ${res%%/*} -n $ns" ;;
@@ -3898,7 +3970,9 @@ fact_severity() {
             case "$detail" in *"critical threshold"*) echo CRIT ;; *) echo WARN ;; esac ;;
         NODE_OVERSUBSCRIBED)
             case "$detail" in *approaching*) echo WARN ;; *) echo ERR ;; esac ;;
-        PARTIAL_NOT_READY|HPA_MAXED|CRONJOB_UNCERTAIN|READINESS_FAIL|RESTART) echo WARN ;;
+        PARTIAL_NOT_READY|HPA_MAXED|CRONJOB_UNCERTAIN|READINESS_FAIL|RESTART|NODE_HOST_RESTART) echo WARN ;;
+        LOG_ERROR|REDIS_ERROR|SECURITY)   # v6.7: a line logged at WARN level is a warning
+            if printf '%s\n' "$detail" | grep -Eq "$WARN_LEVEL_PATTERN" 2>/dev/null && ! printf '%s\n' "$detail" | grep -Eq "$ERR_LEVEL_PATTERN" 2>/dev/null; then echo WARN; else echo ERR; fi ;;
         CONFIG_STALE)
             case "$detail" in *"env vars"*) echo ERR ;; *) echo WARN ;; esac ;;
         *) echo ERR ;;
@@ -3958,7 +4032,7 @@ error_text() {
     local cat="$1" d="$2" msg
     case "$cat" in
         LOG_ERROR|REDIS_ERROR|SECURITY|DNS_ERROR|HAPROXY_5XX|F5_BLOCKED)
-            echo "$d" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z[[:space:]]*//' ;;
+            echo "$d" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})[[:space:]]*//' ;;
         PENDING_CONTAINER_ERROR)
             msg=$(echo "$d" | sed -n 's/.*kubelet message: \(.*\) -- already scheduled.*/\1/p')
             if [ -n "$msg" ] && [ "$msg" != "none reported" ]; then
@@ -3988,6 +4062,7 @@ expected_cause() {
         PROBE_FAIL) echo "App does not answer on its own port although Kubernetes sees the pod -- app hung/crashed inside the container, or wrong port/path." ;;
         READINESS_FAIL) echo "Pod is Running but not Ready -- readiness probe failing or app still starting; it is removed from Service endpoints." ;;
         OOM) echo "Container exceeded its memory limit and was killed -- memory leak/spike or limit set too low." ;;
+        NODE_HOST_RESTART) echo "Many containers on this node stopped in the SAME second -- the node itself restarted (reboot, power/sleep, 'wsl --shutdown', k3s/containerd restart), not each app crashing. Kubernetes restarted them afterwards; only a problem if it repeats." ;;
         RESTART)
             code=$(echo "$d" | sed -n 's/.*exitCode=\([0-9]*\).*/\1/p')
             case "$code" in
@@ -4079,11 +4154,34 @@ resolve_since_ts() {
 
 # facts.tsv -> terminal-rows.tsv (one row per finding, sorted by severity, then time)
 # columns: layer sevnum sev since duration resource error cause owner
+# v6.7: containers of DIFFERENT pods on one node that all stopped in the same second were stopped by a node /
+# host restart (reboot, sleep, 'wsl --shutdown', k3s restart), not by N separate app crashes. Add one NODE finding
+# per such moment; the restart rows then chain to it ("it runs on this node") instead of each getting a fix.
+HOST_RESTART_MIN_PODS="${HOST_RESTART_MIN_PODS:-2}"
+detect_host_restarts() {
+    local node fin n pods
+    [ -s "$FACTS_FILE" ] || return 0
+    grep -q $'\tNODE_HOST_RESTART\t' "$FACTS_FILE" 2>/dev/null && return 0
+    awk -F'\t' -v min="$HOST_RESTART_MIN_PODS" '
+        FNR == NR { node[$1] = $2; next }
+        $2 == "RESTART" && match($6, /finishedAt=[^ ]+/) {
+            fin = substr($6, RSTART + 11, RLENGTH - 11); split($4, a, "/"); pk = $3 "/" a[1]
+            nd = node[pk]; if (nd == "" || nd == "-") next
+            k = nd "\t" fin
+            if (!((k, pk) in seen)) { seen[k, pk] = 1; cnt[k]++; lst[k] = lst[k] (lst[k] == "" ? "" : ", ") pk }
+        }
+        END { for (k in cnt) if (cnt[k] >= min) print k "\t" cnt[k] "\t" lst[k] }' "$POD_INFO_FILE" "$FACTS_FILE" 2>/dev/null |
+    while IFS=$'\t' read -r node fin n pods; do
+        record_fact 45 NODE_HOST_RESTART "-" "$node" "infra" "$n pods stopped at the same second ($fin): $pods -- node/host restart" "$(iso_to_ts "$fin")"
+    done
+}
+
 build_terminal_rows() {
     local now_epoch rank cat ns res owner detail ts layer sev sevn since src dur ep disp nsres errtxt cause idm idmsg tl
     now_epoch=$(date +%s)
     : > "$TERM_ROWS_FILE"
     [ -s "$FACTS_FILE" ] || return
+    detect_host_restarts
     while IFS=$'\t' read -r rank cat ns res owner detail ts; do
         [ -z "$rank" ] && continue
         case "$ns" in   # platform namespaces are not the application team's
@@ -4193,6 +4291,7 @@ function causes(i, j,   ci, cj, r) {
     if (cj == "CONFIG_STALE") { if (ci == "CONFIG_STALE" && stale_obj(i) != "" && stale_obj(i) == stale_obj(j) && NS[i] == NS[j]) return "same changed " stale_obj(i); return "" }
     if (ci == "ETCD_SLOW" && (cj == "API_LATENCY" || cj == "CONTROL_PLANE")) return "slow etcd commits slow the API server"
     if (ci == "DNS_ERROR" && islog(cj) && corp[pk[j]] ~ /nxdomain|servfail|no such host|name resolution/) return "DNS errors"
+    if (ci == "NODE_HOST_RESTART") { r = ER[i]; sub(/[ \t]+$/, "", r); if (cj == "RESTART" && pk[j] != "" && index(" " r ",", " " pk[j] ",") > 0) return "stopped in the same second"; return "" }
     if (ci ~ /^NODE_/ && pk[j] != "" && pnode[pk[j]] == RE[i]) return "it runs on this node"
     if (pk[i] != "" && pk[i] == pk[j]) return "same pod"
     if ((cj == "NO_ENDPOINTS" || cj == "PARTIAL_NOT_READY") && pk[i] != "" && NS[i] == NS[j] && index(sbacks[NS[j] "/" RE[j]] " ", " " nm(pk[i]) " ") > 0) return "its pod backs this Service"
@@ -4240,6 +4339,11 @@ function fixtext(i,   cat, ns, res, p, c, ctrl, nf, s, rb, v, nv, code, q, jb) {
         s = add(s, "state", "kubectl get jobs,pods -n kube-system; kubectl get helmchart -A")
         s = add(s, "note", "k3s runs these Helm jobs at start-up and retries them itself; if they end Complete and Traefik works, nothing needs fixing")
         s = add(s, "only if it keeps failing once the node/network is stable", "kubectl delete job " jb " -n kube-system   (k3s recreates it)")
+        return s
+    }
+    if (cat == "NODE_HOST_RESTART") {
+        s = add(s, "confirm", "on the node: uptime; last -x reboot | head; journalctl -u k3s --since \"" substr(SN[i], 1, 16) "\" | head -50")
+        s = add(s, "note", "nothing to fix in the pods; if the host (e.g. WSL) sleeps or shuts down, keep it running or move k3s to an always-on host")
         return s
     }
     if (cat == "OOM" || cat == "POD_MEM_HIGH" || (cat == "RESTART" && ER[i] ~ /exitCode=137/)) {
@@ -4363,7 +4467,7 @@ BEGIN {
 {
     n++
     for (c = 1; c <= 15; c++) F[n, c] = $c
-    CT[n] = $12; NS[n] = $13; RE[n] = $14; ER[n] = $7
+    CT[n] = $12; NS[n] = $13; RE[n] = $14; ER[n] = $7; SN[n] = $10
     cat = CT[n]
     if (cat ~ /^(NODE_|CONTROL_PLANE|API_LATENCY|ETCD_SLOW|DNS_ERROR|F5_BLOCKED|HPA_|PVC_|JOB_|CRONJOB_|STATEFULSET_|NO_ENDPOINTS|PARTIAL_NOT_READY)/) pk[n] = ""
     else { split(RE[n], q, "/"); pk[n] = NS[n] "/" q[1]; hasf[pk[n]] = 1 }
@@ -4582,7 +4686,7 @@ print_terminal_summary() {
     echo " Fix plan: commands are only SUGGESTIONS -- this tool is read-only and never runs them. They are given to the FIRST resource of each failure chain;"
     echo "           later resources say which # to fix instead. Chains are inferred from start times + relationships (same pod, Service backends, node, Deployment, errors that name another service) -- verify before acting."
     [ "$tw" -lt 165 ] && echo " Tip: this terminal is $tw columns wide; widen it to 165+ (or set TERMINAL_WIDTH=200) for the full table layout."
-    if [ "${MASK_PII:-0}" != "1" ] && awk -F'\t' '$7 ~ /[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]/ { f = 1 } END { exit !f }' "$TERM_ROWS_FILE" 2>/dev/null; then
+    if [ "${MASK_PII:-0}" != "1" ] && awk -F'\t' '{ t = $7; gsub(/[0-9]+[.:,][0-9]+/, "", t); if (t ~ /[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]/) f = 1 } END { exit !f }' "$TERM_ROWS_FILE" 2>/dev/null; then
         echo " Privacy: a long number (possible national ID / card number) appears in this output. Re-run with MASK_PII=1 before sharing it outside the team (an ID you searched for stays visible)."
     fi
     [ -n "$SEARCH_VALUE" ] && echo " With a search ID the table is ordered by SINCE (earliest failure first, all layers); ID=yes = the pod/service backend appears in the ID trail; * rows are point-in-time measurements or have an unknown start, so they sort last."
@@ -5208,7 +5312,7 @@ FJ_ERR=$(awk -F'\t' '$3=="ERR"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 FJ_WARN=$(awk -F'\t' '$3=="WARN"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 {
     awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$SCAN_START_UTC" -v we="$SCAN_END_UTC" \
-        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.6" '
+        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.7" '
         function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
         BEGIN {
             printf "{\n  \"scanner_version\": %s,\n  \"context\": %s,\n  \"scope\": %s,\n", j(ver), j(ctx), j(scope)
