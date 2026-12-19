@@ -4791,7 +4791,7 @@ print_terminal_summary() {
     echo "   ${B}$(cd "$REPORT_DIR" 2>/dev/null && pwd)/index.html${NC0}"
     [ -n "$SEARCH_VALUE" ] && echo "   Search matches with context: $(cd "$REPORT_DIR" 2>/dev/null && pwd)/search-matches.txt"
     [ -n "$SEARCH_VALUE" ] && echo "   Chronological trace of the ID: $(cd "$REPORT_DIR" 2>/dev/null && pwd)/search-trace.txt"
-    echo "   Who changed what (full list): $(cd "$REPORT_DIR" 2>/dev/null && pwd)/changes-in-window.txt"
+    [ "$CHANGE_AUDIT" = "1" ] && echo "   Who changed what (full list): $(cd "$REPORT_DIR" 2>/dev/null && pwd)/changes-in-window.txt"
     echo "$LINE"
 }
 # --- v5.2: search-ID aware pieces of the terminal summary ----------------------
