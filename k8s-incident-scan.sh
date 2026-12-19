@@ -3223,7 +3223,10 @@ for NS in $NAMESPACE_LIST; do
 
             echo "CONTAINER $CONTAINER  restarts=$RESTARTS  state=$STATE  lastState=$LAST_STATE  exitCode=$EXIT_CODE reason=$REASON finishedAt=$FINISHED" >> "$REPORT"
 
-            if [ -n "$RESTARTS" ] && [ "$RESTARTS" -gt 0 ] 2>/dev/null; then
+            # v6.7: the last restart happened before the scan window -> history, not a finding for this window
+            if [ -n "$RESTARTS" ] && [ "$RESTARTS" -gt 0 ] 2>/dev/null && [ -n "$FINISHED" ] && [ -n "${SCAN_START_UTC:-}" ] && [[ "$FINISHED" < "$SCAN_START_UTC" ]]; then
+                echo "  INFO: last restart of $NS/$POD/$CONTAINER was at $FINISHED, before the scan window -- not a finding." >> "$REPORT"
+            elif [ -n "$RESTARTS" ] && [ "$RESTARTS" -gt 0 ] 2>/dev/null; then
                 warn "Container $NS/$POD/$CONTAINER restarted $RESTARTS time(s). Last reason=$REASON exitCode=$EXIT_CODE finishedAt=$FINISHED"
                 fix "kubectl logs $POD -n $NS -c $CONTAINER --previous --timestamps"
                 record_fact 50 RESTART "$NS" "$POD/$CONTAINER" "developer" "$RESTARTS restart(s), lastReason=$REASON exitCode=$EXIT_CODE finishedAt=$FINISHED" "$(iso_to_ts "$FINISHED")"
@@ -3960,7 +3963,7 @@ TERMINAL_MAX_ROWS_PER_LAYER="${TERMINAL_MAX_ROWS_PER_LAYER:-20}"
 
 fact_layer() {
     case "$1" in
-        CONTROL_PLANE|API_LATENCY|ETCD_SLOW|DNS_ERROR) echo CLUSTER ;;
+        CONTROL_PLANE|API_LATENCY|ETCD_SLOW|DNS_ERROR|API_RESTART) echo CLUSTER ;;
         NODE_*) echo NODE ;;
         NO_ENDPOINTS) echo SERVICE ;;
         PARTIAL_NOT_READY|PROBE_FAIL|HAPROXY_5XX|F5_BLOCKED) echo ENDPOINT ;;
@@ -3976,9 +3979,10 @@ fact_severity() {
             case "$detail" in *"critical threshold"*) echo CRIT ;; *) echo WARN ;; esac ;;
         NODE_OVERSUBSCRIBED)
             case "$detail" in *approaching*) echo WARN ;; *) echo ERR ;; esac ;;
-        PARTIAL_NOT_READY|HPA_MAXED|CRONJOB_UNCERTAIN|READINESS_FAIL|RESTART|NODE_HOST_RESTART) echo WARN ;;
-        LOG_ERROR|REDIS_ERROR|SECURITY)   # v6.7: a line logged at WARN level is a warning
-            if printf '%s\n' "$detail" | grep -Eq "$WARN_LEVEL_PATTERN" 2>/dev/null && ! printf '%s\n' "$detail" | grep -Eq "$ERR_LEVEL_PATTERN" 2>/dev/null; then echo WARN; else echo ERR; fi ;;
+        PARTIAL_NOT_READY|HPA_MAXED|CRONJOB_UNCERTAIN|READINESS_FAIL|RESTART|NODE_HOST_RESTART|API_RESTART) echo WARN ;;
+        LOG_ERROR|REDIS_ERROR|SECURITY|DNS_ERROR)   # v6.7: a line logged at WARN level, or a lost API watch (transient), is a warning
+            if printf '%s\n' "$detail" | grep -Eiq "$API_WATCH_PATTERN" 2>/dev/null; then echo WARN
+            elif printf '%s\n' "$detail" | grep -Eq "$WARN_LEVEL_PATTERN" 2>/dev/null && ! printf '%s\n' "$detail" | grep -Eq "$ERR_LEVEL_PATTERN" 2>/dev/null; then echo WARN; else echo ERR; fi ;;
         CONFIG_STALE)
             case "$detail" in *"env vars"*) echo ERR ;; *) echo WARN ;; esac ;;
         *) echo ERR ;;
@@ -4005,7 +4009,9 @@ owner_short() {
 classify_log_cause() {
     local m
     m=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-    if printf '%s' "$m" | grep -Eq 'no repositories configured'; then
+    if printf '%s' "$m" | grep -Eq "$API_WATCH_PATTERN"; then
+        echo "Lost its watch on the Kubernetes API -- usually the API server / k3s restarting (RBAC and tokens are not ready for a few seconds); transient unless it keeps repeating."
+    elif printf '%s' "$m" | grep -Eq 'no repositories configured'; then
         echo "Helm job could not find a chart repository -- typical of k3s' bundled Helm jobs that ran while the node/network was still starting; they normally retry and finish on their own."
     elif printf '%s' "$m" | grep -Eq 'x509|certificate|tls handshake|ssl handshake'; then
         echo "TLS/certificate problem -- expired or untrusted certificate/CA, or hostname mismatch."
@@ -4056,7 +4062,12 @@ expected_cause() {
         CONTROL_PLANE) echo "kube-apiserver /readyz or /livez check failing -- unhealthy API server, etcd or an admission/aggregated API; impacts every workload." ;;
         API_LATENCY) echo "Slow control-plane response -- overloaded API server or slow etcd (disk fsync latency). Single sample: re-run to confirm." ;;
         ETCD_SLOW) echo "etcd is slow to commit -- disk I/O latency or leader instability on the etcd node; degrades the whole API." ;;
-        DNS_ERROR) echo "CoreDNS is logging errors -- upstream resolver unreachable/timing out, DNS loop, or CoreDNS overloaded; pods see slow or failed lookups." ;;
+        DNS_ERROR)
+            if printf '%s' "$d" | grep -Eiq "$API_WATCH_PATTERN"; then
+                echo "CoreDNS lost its watch on the Kubernetes API (API server restart or RBAC) -- Service names may resolve to stale IPs until it reconnects; usually transient."
+            else
+                echo "CoreDNS is logging errors -- upstream resolver unreachable/timing out, DNS loop, or CoreDNS overloaded; pods see slow or failed lookups."
+            fi ;;
         NODE_NOT_READY) echo "Node stopped reporting Ready -- kubelet/container runtime down, node crashed or lost network; its pods become unavailable." ;;
         NODE_PRESSURE) echo "Node is short of memory, disk or PIDs -- kubelet will evict pods; look for a runaway pod, log/image build-up or missing limits." ;;
         NODE_NETWORK) echo "CNI has not set up networking on this node -- CNI pod crashed or node route/config problem." ;;
@@ -4068,6 +4079,7 @@ expected_cause() {
         PROBE_FAIL) echo "App does not answer on its own port although Kubernetes sees the pod -- app hung/crashed inside the container, or wrong port/path." ;;
         READINESS_FAIL) echo "Pod is Running but not Ready -- readiness probe failing or app still starting; it is removed from Service endpoints." ;;
         OOM) echo "Container exceeded its memory limit and was killed -- memory leak/spike or limit set too low." ;;
+        API_RESTART) echo "The Kubernetes API server (k3s) restarted or was briefly unavailable: every controller lost its watch at once and logged forbidden / Unauthorized / connection errors until it reconnected. Normally gone within a minute; only a problem if it keeps repeating." ;;
         NODE_HOST_RESTART) echo "Many containers on this node stopped in the SAME second -- the node itself restarted (reboot, power loss, sleep, k3s/containerd restart), not each app crashing. Kubernetes restarted them afterwards; only a problem if it repeats." ;;
         RESTART)
             code=$(echo "$d" | sed -n 's/.*exitCode=\([0-9]*\).*/\1/p')
@@ -4168,6 +4180,13 @@ detect_host_restarts() {
     local node fin n pods
     [ -s "$FACTS_FILE" ] || return 0
     grep -q $'\tNODE_HOST_RESTART\t' "$FACTS_FILE" 2>/dev/null && return 0
+    # running containers: ns/pod <tab> node <tab> startedAt  (from the bulk pod read; no extra API call)
+    local runf="$REPORT_DIR/data/running-since.tsv"
+    awk '$1 == "@@P" { pk = $2 "/" $3; n = 0; next }
+         $1 == "@@END" { pk = ""; next }
+         pk != "" { n++; if (n == 3) nd[pk] = $0
+                    if (match($0, /"running":\{"startedAt":"[^"]+"/)) { t = substr($0, RSTART + 24, RLENGTH - 25); print pk "\t" nd[pk] "\t" t } }' \
+        "${BULK_DIR:-/nonexistent}/pods.txt" > "$runf" 2>/dev/null
     awk -F'\t' -v min="$HOST_RESTART_MIN_PODS" '
         FNR == NR { node[$1] = $2; next }
         $2 == "RESTART" && match($6, /finishedAt=[^ ]+/) {
@@ -4178,7 +4197,49 @@ detect_host_restarts() {
         }
         END { for (k in cnt) if (cnt[k] >= min) print k "\t" cnt[k] "\t" lst[k] }' "$POD_INFO_FILE" "$FACTS_FILE" 2>/dev/null |
     while IFS=$'\t' read -r node fin n pods; do
+        # a container on this node that has been running since BEFORE that second (and is not in the group) proves
+        # the node did not restart then -- it was a rollout / manual restart of those pods instead
+        if awk -F'\t' -v nd="$node" -v fin="$fin" -v pods=", $pods," '
+               { t = $3; sub(/Z$/, "", t); f = fin; sub(/Z$/, "", f) }
+               $2 == nd && index(pods, ", " $1 ",") == 0 && t < f { found = 1 } END { exit !found }' "$runf" 2>/dev/null; then
+            echo "  INFO: $n pod(s) stopped at $fin on $node, but other containers kept running -- not a node restart." >> "$REPORT"
+            continue
+        fi
         record_fact 45 NODE_HOST_RESTART "-" "$node" "infra" "$n pods stopped at the same second ($fin): $pods -- node/host restart" "$(iso_to_ts "$fin")"
+    done
+}
+
+# v6.7: one log line can match several checks (DNS + LOG_ERROR + SECURITY); show it once, under the most
+# specific category (lowest rank number).
+dedupe_facts() {
+    [ -s "$FACTS_FILE" ] || return 0
+    awk -F'\t' '
+        function key(   a, m) { split($4, a, "/"); m = $6; sub(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9:.]*Z[ \t]*/, "", m); return $3 "/" a[1] "\t" m }
+        NR == FNR { k = key(); if (!(k in best) || $1 + 0 < best[k] + 0) { best[k] = $1; line[k] = FNR }; next }
+        { k = key(); if ($2 ~ /^(LOG_ERROR|SECURITY|DNS_ERROR|REDIS_ERROR)$/ && line[k] != FNR) next; print }' \
+        "$FACTS_FILE" "$FACTS_FILE" > "$FACTS_FILE.dedup" 2>/dev/null && [ -s "$FACTS_FILE.dedup" ] && mv -f "$FACTS_FILE.dedup" "$FACTS_FILE"
+    rm -f "$FACTS_FILE.dedup"
+}
+
+# v6.7: when the API server (k3s) restarts, every controller logs "Failed to watch ... forbidden / Unauthorized /
+# connection refused" for a moment. Several components doing that within 2 minutes = ONE cluster event.
+API_WATCH_PATTERN='failed to watch|reflector\.go|failed to list \*?v1|watch of \*?v1|unable to sync caches|the server has asked for the client to provide credentials|apiserver not ready|starting.*informer'
+detect_api_restarts() {
+    [ -s "$FACTS_FILE" ] || return 0
+    grep -q $'\tAPI_RESTART\t' "$FACTS_FILE" 2>/dev/null && return 0
+    awk -F'\t' -v pat="$API_WATCH_PATTERN" '
+        ($2 == "LOG_ERROR" || $2 == "SECURITY" || $2 == "DNS_ERROR") && tolower($6) ~ pat && $7 ~ /^[0-9]/ {
+            split($4, a, "/"); pk = $3 "/" a[1]; t = $7; sub(/\*$/, "", t)
+            if (!(pk in first) || t < first[pk]) first[pk] = t
+        }
+        END { for (k in first) print first[k] "\t" k }' "$FACTS_FILE" | sort | awk -F'\t' '
+        function ep(t,   d) { d = t; gsub(/[-:]/, " ", d); return mktime(d) }
+        { e = ep($1)
+          if (n == 0 || e - last > 120) { if (n >= 2) print start "\t" n "\t" lst; start = $1; n = 0; lst = "" }
+          last = e; n++; lst = lst (lst == "" ? "" : ", ") $2 }
+        END { if (n >= 2) print start "\t" n "\t" lst }' 2>/dev/null |
+    while IFS=$'\t' read -r t n pods; do
+        record_fact 25 API_RESTART "-" "kube-apiserver" "infra" "$n components lost their API watch at the same moment ($t UTC): $pods -- API server / k3s restart" "$t"
     done
 }
 
@@ -4188,6 +4249,8 @@ build_terminal_rows() {
     : > "$TERM_ROWS_FILE"
     [ -s "$FACTS_FILE" ] || return
     detect_host_restarts
+    detect_api_restarts
+    dedupe_facts
     while IFS=$'\t' read -r rank cat ns res owner detail ts; do
         [ -z "$rank" ] && continue
         case "$ns" in   # platform namespaces are not the application team's
@@ -4291,12 +4354,13 @@ function mentions(j, i,   txt, pi, n, a, k, s, c) {
 }
 function islog(c) { return (c == "LOG_ERROR" || c == "SECURITY" || c == "REDIS_ERROR" || c == "HAPROXY_5XX") }
 function stale_obj(k) { return (match(ER[k], /(Secret|ConfigMap) [^ ]+/) ? substr(ER[k], RSTART, RLENGTH) : "") }
-function causes(i, j,   ci, cj, r) {
+function causes(i, j,   ci, cj, r, q2) {
     ci = CT[i]; cj = CT[j]
     # a changed Secret/ConfigMap is caused by a person or a sync, never by a pod problem: only group pods hit by the same change
     if (cj == "CONFIG_STALE") { if (ci == "CONFIG_STALE" && stale_obj(i) != "" && stale_obj(i) == stale_obj(j) && NS[i] == NS[j]) return "same changed " stale_obj(i); return "" }
     if (ci == "ETCD_SLOW" && (cj == "API_LATENCY" || cj == "CONTROL_PLANE")) return "slow etcd commits slow the API server"
     if (ci == "DNS_ERROR" && islog(cj) && corp[pk[j]] ~ /nxdomain|servfail|no such host|name resolution/) return "DNS errors"
+    if (ci == "API_RESTART") { r = ER[i]; sub(/[ \t]+$/, "", r); split(RE[j], q2, "/"); if (index(" " r ",", " " NS[j] "/" q2[1] ",") > 0) return "lost its API watch at the same moment"; return "" }
     if (ci == "NODE_HOST_RESTART") { r = ER[i]; sub(/[ \t]+$/, "", r); if (cj == "RESTART" && pk[j] != "" && index(" " r ",", " " pk[j] ",") > 0) return "stopped in the same second"; return "" }
     if (ci ~ /^NODE_/ && pk[j] != "" && pnode[pk[j]] == RE[i]) return "it runs on this node"
     if (pk[i] != "" && pk[i] == pk[j]) return "same pod"
@@ -4345,6 +4409,12 @@ function fixtext(i,   cat, ns, res, p, c, ctrl, nf, s, rb, v, nv, code, q, jb) {
         s = add(s, "state", "kubectl get jobs,pods -n kube-system; kubectl get helmchart -A")
         s = add(s, "note", "k3s runs these Helm jobs at start-up and retries them itself; if they end Complete and Traefik works, nothing needs fixing")
         s = add(s, "only if it keeps failing once the node/network is stable", "kubectl delete job " jb " -n kube-system   (k3s recreates it)")
+        return s
+    }
+    if (cat == "API_RESTART") {
+        s = add(s, "confirm", "on the server: journalctl -u k3s --since \"" substr(SN[i], 1, 16) "\" | grep -iE 'Starting k3s|Running kube-apiserver' | head")
+        s = add(s, "check it recovered", "kubectl get --raw='/readyz?verbose' | tail -3")
+        s = add(s, "note", "nothing to fix in the listed pods if their errors stopped after the restart")
         return s
     }
     if (cat == "NODE_HOST_RESTART") {
