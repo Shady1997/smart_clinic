@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ###############################################################################
-# Kubernetes Incident Diagnostic Scanner v6.4
+# Kubernetes Incident Diagnostic Scanner v6.5
 #
 # READ-ONLY / NON-MUTATING KUBERNETES RESOURCE SCANNER.
 # (Not "zero side effects": see the kubectl exec note below.)
@@ -111,6 +111,10 @@
 # v6.4: FIX -- the HTTP result of an audit entry is now read correctly (real entries nest {} before "code"), so failed
 # requests show as FAILED (no change made), and deletes of objects that did not exist (404) are hidden as no-ops
 # (CHANGE_AUDIT_SHOW_NOOPS=1 to list them).
+# v6.5: MULTIPLE NAMESPACES -- the namespace prompt (scan, change history, live logs) takes several numbers or ranges
+# ("5,7" or "5-7"); SCAN_NAMESPACE="a,b". Reads run per selected namespace; audit/event filters use the whole list.
+# Live logs can follow several pods at once (from several namespaces), each line prefixed [namespace/pod/container].
+# All prompts now use line editing (Backspace / arrow keys work in every terminal, incl. Windows Terminal / WSL).
 #
 # It requires NO public internet access -- only connectivity to your
 # Kubernetes API server via the existing kubeconfig, and writes report
@@ -138,18 +142,18 @@ unset _missing _t
 case "${1:-}" in
     -h|--help)
         cat <<'USAGE'
-Kubernetes Incident Diagnostic Scanner v6.4 -- read-only. Run without arguments for the interactive menu.
+Kubernetes Incident Diagnostic Scanner v6.5 -- read-only. Run without arguments for the interactive menu.
 
 Non-interactive use (all optional):
   SCAN_MINUTES=180            minutes back to scan (default 1440)
-  SCAN_NAMESPACE=all|<ns>     scope;  SCAN_POD_SELECTION=all|pod1,pod2
+  SCAN_NAMESPACE=all|<ns>|<ns1,ns2,...>   scope (one or more namespaces);  SCAN_POD_SELECTION=all|pod1,pod2 (one namespace)
   SEARCH_VALUE=<id/ip/text>   trace this value through the logs
   KUBE_CONTEXT=<context>      pin the scan to this kubeconfig context
   RUN_ONCE=1                  exit after one scan (automatic when stdin is not a terminal)
   FAIL_ON=none|warn|err|crit  exit 1/2/3 when findings of that severity or worse exist (4 = scan could not run)
   REPORT_DIR=<dir>            output folder;  ARCHIVE_REPORT=1 also writes <dir>.tar.gz
   LOG_PARALLELISM=4           parallel log pulls (1-16);  KUBECTL_REQUEST_TIMEOUT=30s (0 = none)
-  LIVE_LOGS_POD=<ns>/<pod>    just stream one pod's logs, no scan
+  LIVE_LOGS_POD=<ns>/<pod>[,<ns>/<pod>...]   just stream logs of one or more pods, no scan (LIVE_LOGS_MAX=30)
   MASK_PII=1  SCAN_VERBOSE=1  TERMINAL_WIDTH=200  LOG_TAIL_LINES=5000  SEARCH_TABLE_ALL=1
   SCAN_MODE=scan|changes|live  skip the start menu (changes = change history only, no health scan)
 Change history (who changed what, what happened):  CHANGE_AUDIT=1|0 (asked when not set),
@@ -339,6 +343,47 @@ parse_period() {
 epoch_utc()   { date -u -d "@$1" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -r "$1" '+%Y-%m-%dT%H:%M:%SZ'; }
 epoch_local() { date -d "@$1" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -r "$1" '+%Y-%m-%d %H:%M:%S'; }
 
+# --- v6.5: MULTI-NAMESPACE HELPERS ----------------------------------------------------------------------------------
+# parse_number_list "1,3,5-7" MAX -> prints the valid 1-based numbers (one per line, in order, no duplicates)
+parse_number_list() {
+    local input="$1" max="$2" part a b i
+    local -A seen=()
+    input=$(printf '%s' "$input" | tr ' ;' ',,')
+    IFS=',' read -ra _parts <<< "$input"
+    for part in "${_parts[@]}"; do
+        [ -z "$part" ] && continue
+        if [[ "$part" =~ ^([0-9]+)-([0-9]+)$ ]]; then a=${BASH_REMATCH[1]}; b=${BASH_REMATCH[2]}
+        elif [[ "$part" =~ ^[0-9]+$ ]]; then a=$part; b=$part
+        else continue; fi
+        [ "$a" -gt "$b" ] && { i=$a; a=$b; b=$i; }
+        for ((i=a; i<=b; i++)); do
+            [ "$i" -ge 1 ] && [ "$i" -le "$max" ] && [ -z "${seen[$i]:-}" ] && { seen[$i]=1; echo "$i"; }
+        done
+    done
+}
+# kscope VERB ARGS... : a namespaced read over the scan scope -- the whole cluster (-A), or each selected namespace
+# in turn (-n ns), output concatenated. Returns non-zero if any of the reads failed. Read-only like every other call.
+kscope() {
+    local rc=0 ns
+    if [ -z "${SELECTED_NS_LIST:-}" ]; then
+        kubectl "$@" -A
+        return $?
+    fi
+    for ns in $SELECTED_NS_LIST; do
+        kubectl "$@" -n "$ns" || rc=1
+    done
+    return $rc
+}
+ns_in_scope() {   # $1 namespace -> true when it is in scope (always true for a whole-cluster scan)
+    [ -z "${SELECTED_NS_LIST:-}" ] && return 0
+    case " $SELECTED_NS_LIST " in *" $1 "*) return 0 ;; esac
+    return 1
+}
+ns_scope_label() {   # "namespace 'a'" / "namespaces 'a', 'b'"
+    local n; n=$(echo "$SELECTED_NS_LIST" | wc -w | tr -d ' ')
+    if [ "$n" -le 1 ]; then echo "namespace '$SELECTED_NS_LIST'"; else echo "namespaces $(echo "$SELECTED_NS_LIST" | sed "s/[^ ][^ ]*/'&'/g; s/ /, /g")"; fi
+}
+
 # The whole script body runs inside this loop: after a scan (or a live-log
 # session) finishes, execution falls through to "done" at the very bottom
 # and loops back here -- no need to relaunch the script. Ctrl+C at any
@@ -381,7 +426,7 @@ if [ "$FIRST_RUN" = "1" ]; then
 fi
 
 echo "============================================================"
-echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.4"
+echo " KUBERNETES INCIDENT DIAGNOSTIC SCANNER v6.5"
 echo "============================================================"
 echo ""
 
@@ -418,7 +463,7 @@ elif [ -t 0 ]; then
     echo "     (deploys, restarts, deletions, scaling, config / Secret / RBAC changes, Vault changes)"
     echo "  3. Watch LIVE LOGS of one pod"
     echo ""
-    if ! read -r -p "Enter 1, 2 or 3 [default: 1]: " MODE_CHOICE; then
+    if ! read -e -r -p "Enter 1, 2 or 3 [default: 1]: " MODE_CHOICE; then
         echo ""; echo "Input closed (Ctrl+D) -- exiting."; exit 0   # never loop on a closed terminal
     fi
     case "$MODE_CHOICE" in
@@ -432,9 +477,11 @@ else
 fi
 
 if [ "$WANT_LIVE_LOGS" = "y" ]; then
+    # v6.5: one or more pods, from one or more namespaces. LIVE_TARGETS = "ns/pod" lines.
+    LIVE_TARGETS=""
     if [ -n "$LIVE_LOGS_POD" ]; then
-        LIVE_NS="${LIVE_LOGS_POD%%/*}"
-        LIVE_POD="${LIVE_LOGS_POD#*/}"
+        LIVE_TARGETS=$(printf '%s' "$LIVE_LOGS_POD" | tr ', ' '\n\n' | awk -F/ 'NF == 2 && $1 != "" && $2 != ""')
+        [ -z "$LIVE_TARGETS" ] && { echo "LIVE_LOGS_POD must be namespace/pod[,namespace/pod...] -- continuing to the normal scan instead."; WANT_LIVE_LOGS="n"; }
     else
         echo ""
         echo "Discovering namespaces..."
@@ -444,90 +491,92 @@ if [ "$WANT_LIVE_LOGS" = "y" ]; then
             echo "Continuing to the normal scan instead."
             WANT_LIVE_LOGS="n"
         else
-            LIVE_NS_ARRAY=()
-            while IFS= read -r live_ns; do
-                [ -n "$live_ns" ] && LIVE_NS_ARRAY+=("$live_ns")
-            done <<< "$LIVE_NS_DISCOVERY"
+            mapfile -t LIVE_NS_ARRAY < <(printf '%s\n' "$LIVE_NS_DISCOVERY" | awk 'NF')
             echo ""
-            for i in "${!LIVE_NS_ARRAY[@]}"; do
-                printf "  %d. %s\n" "$((i+1))" "${LIVE_NS_ARRAY[$i]}"
-            done
+            for i in "${!LIVE_NS_ARRAY[@]}"; do printf "  %d. %s\n" "$((i+1))" "${LIVE_NS_ARRAY[$i]}"; done
             echo ""
-            read -r -p "Enter a namespace number [Enter to cancel]: " LIVE_NS_NUM
-            case "$LIVE_NS_NUM" in
-                ''|*[!0-9]*)
-                    echo "No namespace selected -- continuing to the normal scan instead."
-                    WANT_LIVE_LOGS="n"
-                    ;;
-                *)
-                    LIVE_NS_IDX=$((LIVE_NS_NUM-1))
-                    if [ "$LIVE_NS_IDX" -ge 0 ] && [ "$LIVE_NS_IDX" -lt "${#LIVE_NS_ARRAY[@]}" ]; then
-                        LIVE_NS="${LIVE_NS_ARRAY[$LIVE_NS_IDX]}"
-                    else
-                        echo "Number out of range -- continuing to the normal scan instead."
-                        WANT_LIVE_LOGS="n"
-                    fi
-                    ;;
-            esac
-
-            if [ "$WANT_LIVE_LOGS" = "y" ] && [ -n "${LIVE_NS:-}" ]; then
+            read -e -r -p "Enter namespace number(s), e.g. 5 or 5,7 or 5-7 [Enter to cancel]: " LIVE_NS_NUM
+            LIVE_NS_SEL=""
+            for n in $(parse_number_list "$LIVE_NS_NUM" "${#LIVE_NS_ARRAY[@]}"); do LIVE_NS_SEL="$LIVE_NS_SEL ${LIVE_NS_ARRAY[$((n-1))]}"; done
+            if [ -z "$LIVE_NS_SEL" ]; then
+                echo "No namespace selected -- continuing to the normal scan instead."
+                WANT_LIVE_LOGS="n"
+            else
                 echo ""
-                echo "Discovering pods in namespace: $LIVE_NS ..."
-                LIVE_POD_DISCOVERY=$(kubectl get pods -n "$LIVE_NS" -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null | sort)
-                if [ -z "$LIVE_POD_DISCOVERY" ]; then
-                    echo "No pods found in namespace '$LIVE_NS'. Continuing to the normal scan instead."
+                echo "Discovering pods in:$LIVE_NS_SEL ..."
+                LIVE_POD_ARRAY=()
+                for lns in $LIVE_NS_SEL; do
+                    while IFS= read -r lp; do [ -n "$lp" ] && LIVE_POD_ARRAY+=("$lns/$lp"); done < <(kubectl get pods -n "$lns" -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null | sort)
+                done
+                if [ "${#LIVE_POD_ARRAY[@]}" -eq 0 ]; then
+                    echo "No pods found. Continuing to the normal scan instead."
                     WANT_LIVE_LOGS="n"
                 else
-                    LIVE_POD_ARRAY=()
-                    while IFS= read -r live_p; do
-                        [ -n "$live_p" ] && LIVE_POD_ARRAY+=("$live_p")
-                    done <<< "$LIVE_POD_DISCOVERY"
                     echo ""
-                    for i in "${!LIVE_POD_ARRAY[@]}"; do
-                        printf "  %d. %s\n" "$((i+1))" "${LIVE_POD_ARRAY[$i]}"
-                    done
+                    echo "  0. ALL ${#LIVE_POD_ARRAY[@]} pods listed below"
+                    for i in "${!LIVE_POD_ARRAY[@]}"; do printf "  %d. %s\n" "$((i+1))" "${LIVE_POD_ARRAY[$i]}"; done
                     echo ""
-                    read -r -p "Enter the number of the pod to watch [Enter to cancel]: " LIVE_POD_NUM
-                    case "$LIVE_POD_NUM" in
-                        ''|*[!0-9]*)
-                            echo "No pod selected -- continuing to the normal scan instead."
-                            WANT_LIVE_LOGS="n"
-                            ;;
-                        *)
-                            LIVE_IDX=$((LIVE_POD_NUM-1))
-                            if [ "$LIVE_IDX" -ge 0 ] && [ "$LIVE_IDX" -lt "${#LIVE_POD_ARRAY[@]}" ]; then
-                                LIVE_POD="${LIVE_POD_ARRAY[$LIVE_IDX]}"
-                            else
-                                echo "Invalid selection -- continuing to the normal scan instead."
-                                WANT_LIVE_LOGS="n"
-                            fi
-                            ;;
-                    esac
+                    read -e -r -p "Enter pod number(s) to watch, e.g. 2 or 1,4 or 2-6, 0 = all [Enter to cancel]: " LIVE_POD_NUM
+                    if [ "$LIVE_POD_NUM" = "0" ]; then
+                        LIVE_TARGETS=$(printf '%s\n' "${LIVE_POD_ARRAY[@]}")
+                    else
+                        for n in $(parse_number_list "$LIVE_POD_NUM" "${#LIVE_POD_ARRAY[@]}"); do
+                            LIVE_TARGETS="${LIVE_TARGETS:+$LIVE_TARGETS$'\n'}${LIVE_POD_ARRAY[$((n-1))]}"
+                        done
+                    fi
+                    if [ -z "$LIVE_TARGETS" ]; then
+                        echo "No pod selected -- continuing to the normal scan instead."
+                        WANT_LIVE_LOGS="n"
+                    fi
                 fi
             fi
         fi
     fi
 fi
 
-if [ "$WANT_LIVE_LOGS" = "y" ] && [ -n "${LIVE_NS:-}" ] && [ -n "${LIVE_POD:-}" ]; then
+if [ "$WANT_LIVE_LOGS" = "y" ] && [ -n "$LIVE_TARGETS" ]; then
+    LIVE_MAX="${LIVE_LOGS_MAX:-30}"
+    LIVE_COUNT=$(printf '%s\n' "$LIVE_TARGETS" | grep -c .)
+    if [ "$LIVE_COUNT" -gt "$LIVE_MAX" ]; then
+        echo "Watching the first $LIVE_MAX of $LIVE_COUNT pods (LIVE_LOGS_MAX=$LIVE_MAX limits the load on the API server)."
+        LIVE_TARGETS=$(printf '%s\n' "$LIVE_TARGETS" | head -n "$LIVE_MAX"); LIVE_COUNT=$LIVE_MAX
+    fi
     echo ""
     echo "============================================================"
-    echo " LIVE LOGS: $LIVE_NS/$LIVE_POD  (read-only: kubectl logs -f)"
+    if [ "$LIVE_COUNT" -eq 1 ]; then
+        echo " LIVE LOGS: $LIVE_TARGETS  (read-only: kubectl logs -f)"
+    else
+        echo " LIVE LOGS: $LIVE_COUNT pods (read-only: kubectl logs -f). Each line starts with"
+        echo " [namespace/pod/container]."
+        printf '%s\n' "$LIVE_TARGETS" | sed 's/^/   - /'
+    fi
     echo " Press Ctrl+C to stop watching. No scan will run."
     echo "============================================================"
     echo ""
-    # NOTE: the trap does not call exit -- exit inside a trap always
-    # terminates the whole process, not just this loop iteration, which
-    # would defeat "return to the first question" below. It just prints
-    # and returns; kubectl logs -f itself receives the same SIGINT and
-    # terminates on its own, so execution naturally continues to the
-    # "continue" statement right after either way (Ctrl+C or a natural
-    # end of the log stream).
-    trap 'echo ""; echo "Stopped watching logs."' INT
-    kubectl logs -f -n "$LIVE_NS" "$LIVE_POD" --all-containers --timestamps --max-log-requests=20
-    trap - INT
+    if [ "$LIVE_COUNT" -eq 1 ]; then
+        # NOTE: the trap does not call exit -- exit inside a trap ends the whole script, not this loop iteration.
+        trap 'echo ""; echo "Stopped watching logs."' INT
+        kubectl logs "${LIVE_TARGETS#*/}" -n "${LIVE_TARGETS%%/*}" -f --all-containers --timestamps --max-log-requests=20
+        trap - INT
+    else
+        # Several streams at once. Each one is its own `kubectl logs -f --prefix` process (verb fixed to "logs", so
+        # read-only; counted in the call log). Background processes ignore Ctrl+C in a script, so the trap stops them.
+        LIVE_PIDS=""
+        LIVE_KX=(); [ -n "$KUBE_CONTEXT" ] && LIVE_KX+=("--context=$KUBE_CONTEXT")
+        while IFS= read -r tgt; do
+            [ -z "$tgt" ] && continue
+            [ -n "$KCALL_LOG" ] && [ -w "$(dirname "$KCALL_LOG")" ] && echo "logs" >> "$KCALL_LOG"
+            ( exec kubectl logs "${tgt#*/}" -n "${tgt%%/*}" "${LIVE_KX[@]}" -f --all-containers --timestamps --prefix --tail=20 --max-log-requests=20 2>&1 | sed -u "s#^\[pod/#[${tgt%%/*}/#" ) &
+            LIVE_PIDS="$LIVE_PIDS $!"
+        done <<< "$LIVE_TARGETS"
+        live_stop() { local p; for p in $LIVE_PIDS; do pkill -TERM -P "$p" 2>/dev/null; kill -TERM "$p" 2>/dev/null; done; }
+        trap 'echo ""; echo "Stopped watching logs."; live_stop' INT
+        wait $LIVE_PIDS 2>/dev/null
+        live_stop; wait 2>/dev/null
+        trap - INT
+    fi
     echo ""
-    echo "Log stream ended (pod may have restarted or the container exited)."
+    echo "Log stream ended (Ctrl+C, or the pod(s) restarted / exited)."
     if should_exit_after_run; then exit 0; fi
     echo "Returning to the first question..."
     continue
@@ -555,7 +604,7 @@ if [ "$SCAN_MODE" = "changes" ]; then
     [ -z "$CHANGES_PERIOD" ] && [ -n "$SCAN_MINUTES" ] && CHANGES_PERIOD="$SCAN_MINUTES"
     if [ -z "$CHANGES_PERIOD" ] && [ -t 0 ]; then
         for _try in 1 2 3; do
-            read -r -p "Enter period [default: ${DEFAULT_MINUTES:-1440} minutes]: " CHANGES_PERIOD
+            read -e -r -p "Enter period [default: ${DEFAULT_MINUTES:-1440} minutes]: " CHANGES_PERIOD
             CHANGES_PERIOD="${CHANGES_PERIOD:-1440}"
             parse_period "$CHANGES_PERIOD" && break
             echo "  Not understood: '$CHANGES_PERIOD'. $PERIOD_HELP"; CHANGES_PERIOD=""
@@ -575,7 +624,7 @@ echo "Examples: 15=15min  60=1h  180=3h  720=12h  1440=24h"
 echo ""
 
 if [ -t 0 ] && [ -z "$SCAN_MINUTES" ]; then
-    read -r -p "Enter minutes back to scan [default: ${DEFAULT_MINUTES}]: " INPUT_MINUTES
+    read -e -r -p "Enter minutes back to scan [default: ${DEFAULT_MINUTES}]: " INPUT_MINUTES
     SCAN_MINUTES="${INPUT_MINUTES:-$DEFAULT_MINUTES}"
 elif [ -z "$SCAN_MINUTES" ]; then
     SCAN_MINUTES="$DEFAULT_MINUTES"
@@ -600,19 +649,20 @@ echo "------------------------------------------------------------"
 # companion log-search tool's scope picker.
 #
 # Non-interactive overrides (for cron / CI use):
-#   SCAN_NAMESPACE       "all"/"full", or a literal namespace name
+#   SCAN_NAMESPACE       "all"/"full", or one or more namespace names (comma-separated: "a,b,c")
 #   SCAN_POD_SELECTION   "all", or a comma-separated list of literal pod
 #                         names within that namespace (ignored when
 #                         SCAN_NAMESPACE is "all"/"full")
 SCAN_NAMESPACE="${SCAN_NAMESPACE:-}"
 SCAN_POD_SELECTION="${SCAN_POD_SELECTION:-}"
-SELECTED_NS=""
+SELECTED_NS=""          # the namespace when exactly ONE is selected (pod picker, single-namespace wording)
+SELECTED_NS_LIST=""     # v6.5: every selected namespace, space-separated; empty = whole cluster
 SELECTED_PODS=""
 SCOPE_MODE="FULL"
 
 if [ -n "$SCAN_NAMESPACE" ] && [ "$SCAN_NAMESPACE" != "all" ] && [ "$SCAN_NAMESPACE" != "full" ]; then
-    SELECTED_NS="$SCAN_NAMESPACE"
-    echo "Namespace scope set via SCAN_NAMESPACE env var: $SELECTED_NS"
+    SELECTED_NS_LIST=$(printf '%s' "$SCAN_NAMESPACE" | tr ', ' '\n\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/ *$//')
+    echo "Namespace scope set via SCAN_NAMESPACE env var: $SELECTED_NS_LIST"
 elif [ -n "$SCAN_NAMESPACE" ]; then
     echo "Namespace scope set via SCAN_NAMESPACE env var: ALL NAMESPACES"
 elif [ -t 0 ]; then
@@ -632,22 +682,22 @@ elif [ -t 0 ]; then
             printf "  %d. %s\n" "$((i+1))" "${NS_ARRAY[$i]}"
         done
         echo ""
-        read -r -p "Enter a namespace number [default: 0 = ALL NAMESPACES]: " NS_CHOICE
+        read -e -r -p "Enter namespace number(s), e.g. 5 or 5,7 or 5-7 [default: 0 = ALL NAMESPACES]: " NS_CHOICE
         if [ -n "$NS_CHOICE" ] && [ "$NS_CHOICE" != "0" ]; then
-            case "$NS_CHOICE" in
-                *[!0-9]*)
-                    echo "Invalid selection -- defaulting to ALL NAMESPACES."
-                    ;;
-                *)
-                    if [ "$NS_CHOICE" -ge 1 ] 2>/dev/null && [ "$NS_CHOICE" -le "${#NS_ARRAY[@]}" ] 2>/dev/null; then
-                        SELECTED_NS="${NS_ARRAY[$((NS_CHOICE-1))]}"
-                    else
-                        echo "Number out of range -- defaulting to ALL NAMESPACES."
-                    fi
-                    ;;
-            esac
+            for n in $(parse_number_list "$NS_CHOICE" "${#NS_ARRAY[@]}"); do SELECTED_NS_LIST="$SELECTED_NS_LIST ${NS_ARRAY[$((n-1))]}"; done
+            SELECTED_NS_LIST="${SELECTED_NS_LIST# }"
+            [ -z "$SELECTED_NS_LIST" ] && echo "No valid namespace number recognized -- defaulting to ALL NAMESPACES."
         fi
     fi
+fi
+# exactly one namespace -> the single-namespace behaviour (incl. picking pods); several -> all pods of each
+NS_SEL_COUNT=$(echo "$SELECTED_NS_LIST" | wc -w | tr -d ' ')
+if [ "$NS_SEL_COUNT" -eq 1 ]; then
+    SELECTED_NS="$SELECTED_NS_LIST"
+elif [ "$NS_SEL_COUNT" -gt 1 ]; then
+    SCOPE_MODE="NAMESPACE_MULTI"
+    echo "Selected $NS_SEL_COUNT namespaces: $SELECTED_NS_LIST (all pods in each)"
+    [ -n "$SCAN_POD_SELECTION" ] && [ "$SCAN_POD_SELECTION" != "all" ] && echo "Note: SCAN_POD_SELECTION applies to a single namespace only -- ignored."
 fi
 
 if [ -n "$SELECTED_NS" ] && [ "$SCAN_MODE" = "changes" ]; then
@@ -682,17 +732,11 @@ elif [ -n "$SELECTED_NS" ]; then
                 printf "  %d. %s\n" "$((i+1))" "${POD_ARRAY[$i]}"
             done
             echo ""
-            read -r -p "Enter pod number(s), comma-separated, or 0 for all [default: 0 = ALL PODS]: " POD_SELECTION
+            read -e -r -p "Enter pod number(s), e.g. 2 or 1,4 or 2-6, or 0 for all [default: 0 = ALL PODS]: " POD_SELECTION
             if [ -n "$POD_SELECTION" ] && [ "$POD_SELECTION" != "0" ]; then
                 PICKED=""
-                IFS=',' read -ra POD_NUMS <<< "$POD_SELECTION"
-                for n in "${POD_NUMS[@]}"; do
-                    n=$(echo "$n" | tr -d '[:space:]')
-                    case "$n" in ''|*[!0-9]*) continue ;; esac
-                    idx=$((n-1))
-                    if [ "$idx" -ge 0 ] && [ "$idx" -lt "${#POD_ARRAY[@]}" ]; then
-                        PICKED="$PICKED ${POD_ARRAY[$idx]}"
-                    fi
+                for n in $(parse_number_list "$POD_SELECTION" "${#POD_ARRAY[@]}"); do   # v6.5: ranges too (2-5)
+                    PICKED="$PICKED ${POD_ARRAY[$((n-1))]}"
                 done
                 PICKED=$(echo "$PICKED" | sed 's/^ *//')
                 if [ -n "$PICKED" ]; then
@@ -722,7 +766,7 @@ echo "Leave empty for a full cluster scan."
 echo ""
 
 if [ -t 0 ] && [ -z "$SEARCH_VALUE" ]; then
-    read -r -p "Enter search value [default: FULL SCAN]: " INPUT_SEARCH
+    read -e -r -p "Enter search value [default: FULL SCAN]: " INPUT_SEARCH
     SEARCH_VALUE="$INPUT_SEARCH"
 fi
 
@@ -734,14 +778,14 @@ echo "List who changed what and what happened (deploys, restarts, deletions, sca
 echo "config / Secret / RBAC changes, Vault changes) during a period of your choice."
 echo ""
 if [ -z "$CHANGE_AUDIT" ] && [ -t 0 ]; then
-    read -r -p "Include the change history? [Y/n]: " CHG_CHOICE
+    read -e -r -p "Include the change history? [Y/n]: " CHG_CHOICE
     case "$CHG_CHOICE" in [Nn]*) CHANGE_AUDIT=0 ;; *) CHANGE_AUDIT=1 ;; esac
 fi
 CHANGE_AUDIT="${CHANGE_AUDIT:-1}"
 if [ "$CHANGE_AUDIT" = "1" ] && [ -z "$CHANGES_PERIOD" ] && [ -t 0 ]; then
     echo "$PERIOD_HELP"
     for _try in 1 2 3; do
-        read -r -p "Change history period [default: same as the scan window]: " CHANGES_PERIOD
+        read -e -r -p "Change history period [default: same as the scan window]: " CHANGES_PERIOD
         [ -z "$CHANGES_PERIOD" ] && break
         parse_period "$CHANGES_PERIOD" && break
         echo "  Not understood: '$CHANGES_PERIOD'."; CHANGES_PERIOD=""
@@ -786,6 +830,7 @@ scope_description() {
     case "$SCOPE_MODE" in
         NAMESPACE_ALL_PODS) echo "Namespace '$SELECTED_NS', ALL pods" ;;
         NAMESPACE_SELECTED) echo "Namespace '$SELECTED_NS', pod(s):$SELECTED_PODS" ;;
+        NAMESPACE_MULTI) echo "$NS_SEL_COUNT namespaces ($SELECTED_NS_LIST), ALL pods" ;;
         *) echo "Full infrastructure (all namespaces, all pods)" ;;
     esac
 }
@@ -1599,7 +1644,6 @@ run_change_history() {
         return (op == "Apply" ? "apply" : "update")
     }'
 
-    CHG_SCOPE="$BULK_SCOPE"
     if true; then
         progress "${CHG_PROGRESS:-92}" "Reading change history (who changed what)" s
         CHG_AVAILABLE=$(kubectl api-resources -o name 2>/dev/null)
@@ -1616,11 +1660,12 @@ run_change_history() {
         for k in $CHG_KIND_LIST; do
             CHG_OUT="$CHG_DIR/mf-${k}.tsv"; CHG_ERR="$CHG_DIR/mf-${k}.err"
             CHG_SEL=""; [ "$k" = "secrets" ] && CHG_SEL="-l owner!=helm"
-            case " $CHG_CLUSTER_KINDS " in *" $k "*) CHG_KSCOPE="" ;; *) CHG_KSCOPE="$CHG_SCOPE" ;; esac
+            case " $CHG_CLUSTER_KINDS " in *" $k "*) CHG_KSCOPE="cluster" ;; *) CHG_KSCOPE="ns" ;; esac
             # --show-managed-fields keeps managedFields in the output (kubectl >= 1.21); retried without it for older kubectl
-            if ! kubectl get "$k" $CHG_KSCOPE $CHG_SEL --show-managed-fields -o jsonpath="$MF_JP" > "$CHG_OUT" 2> "$CHG_ERR"; then
+            if [ "$CHG_KSCOPE" = "cluster" ]; then CHG_GET=kubectl; else CHG_GET=kscope; fi   # v6.5: per selected namespace
+            if ! $CHG_GET get "$k" $CHG_SEL --show-managed-fields -o jsonpath="$MF_JP" > "$CHG_OUT" 2> "$CHG_ERR"; then
                 if grep -qi 'unknown flag' "$CHG_ERR"; then
-                    kubectl get "$k" $CHG_KSCOPE $CHG_SEL -o jsonpath="$MF_JP" > "$CHG_OUT" 2> "$CHG_ERR"
+                    $CHG_GET get "$k" $CHG_SEL -o jsonpath="$MF_JP" > "$CHG_OUT" 2> "$CHG_ERR"
                 fi
             fi
             if grep -qiE 'forbidden|cannot list' "$CHG_ERR" 2>/dev/null; then
@@ -1676,7 +1721,7 @@ run_change_history() {
     esac
     if [ -s "$CHG_K8S_AUDIT_RAW" ]; then
         CHG_AUD_LINES=$(grep -c . "$CHG_K8S_AUDIT_RAW" 2>/dev/null)
-        awk -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" -v sel="$SELECTED_NS" -v showsys="$AUDIT_SHOW_SYSTEM_USERS" -v shownoop="$CHANGE_AUDIT_SHOW_NOOPS" -v noopf="$CHG_DIR/audit-noops.count" "$CHG_CLASSIFY_AWK"'
+        awk -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" -v sellist="$SELECTED_NS_LIST" -v showsys="$AUDIT_SHOW_SYSTEM_USERS" -v shownoop="$CHANGE_AUDIT_SHOW_NOOPS" -v noopf="$CHG_DIR/audit-noops.count" "$CHG_CLASSIFY_AWK"'
             function grab(s, key,   m) { if (match(s, "\"" key "\":\"[^\"]*\"")) { m = substr(s, RSTART, RLENGTH); sub("^\"" key "\":\"", "", m); sub(/"$/, "", m); return m } return "" }
             function uname(s, obj,   m) { if (match(s, "\"" obj "\":\\{\"username\":\"[^\"]*\"")) { m = substr(s, RSTART, RLENGTH); sub(/.*"username":"/, "", m); sub(/"$/, "", m); return m } return "" }
             /"stage":"ResponseComplete"/ {
@@ -1689,7 +1734,7 @@ run_change_history() {
                 res = grab(obj, "resource"); ns = grab(obj, "namespace"); nm = grab(obj, "name"); sr = grab(obj, "subresource")
                 if (res ~ /^(leases|events|tokenreviews|subjectaccessreviews|selfsubjectaccessreviews|selfsubjectrulesreviews|localsubjectaccessreviews|endpoints|endpointslices|serviceaccounts\/token)$/) next
                 if (sr == "status" || sr == "token" || sr == "binding" || sr == "eviction" && u ~ /^system:/) next
-                if (sel != "" && ns != "" && ns != sel) next
+                if (sellist != "" && ns != "" && index(" " sellist " ", " " ns " ") == 0) next
                 if (res == "namespaces") ns = ""   # a Namespace is cluster-level: show namespaces/<name>, not <name>/namespaces/<name>
                 if (!showsys && (u ~ /^system:(node|kube-|apiserver|volume-scheduler|k3s|rke2)/ || u ~ /^system:serviceaccount:kube-system:/)) next
                 # v6.4: real audit entries look like "responseStatus":{"metadata":{},"status":"Failure",...,"details":{...},"code":404}
@@ -1761,7 +1806,7 @@ run_change_history() {
     # short time by the cluster (default 1 hour), so older activity is visible only in the audit log.
     if [ "$CHANGE_EVENTS" = "1" ]; then
         CHG_EVT_JP='{range .items[*]}{.lastTimestamp}{"\t"}{.eventTime}{"\t"}{.firstTimestamp}{"\t"}{.metadata.creationTimestamp}{"\t"}{.type}{"\t"}{.reason}{"\t"}{.involvedObject.kind}{"\t"}{.involvedObject.namespace}{"\t"}{.involvedObject.name}{"\t"}{.source.component}{"\t"}{.reportingComponent}{"\t"}{.count}{"\t"}{.message}{"\n"}{end}'
-        kubectl get events $CHG_SCOPE -o jsonpath="$CHG_EVT_JP" > "$CHG_DIR/events.tsv" 2> "$CHG_DIR/events.err"
+        kscope get events -o jsonpath="$CHG_EVT_JP" > "$CHG_DIR/events.tsv" 2> "$CHG_DIR/events.err"
         CHG_EVT_OLDEST=$(awk -F'\t' 'NF >= 13 { t = ($1 != "") ? $1 : (($2 != "") ? $2 : $4); if (t != "" && (o == "" || t < o)) o = t } END { print substr(o, 1, 19) }' "$CHG_DIR/events.tsv")
         awk -F'\t' -v OFS='\t' -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" -v all="$CHANGE_EVENTS_ALL" '
             function plural(k) {
@@ -1860,7 +1905,7 @@ run_change_history() {
     # --- STALE CONFIG: pods started before a Secret/ConfigMap they use was last changed -----------------------------
     if [ -s "$CHG_OBJ_ALL" ]; then
         POD_REFS_JP='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.status.phase}{"\t"}{.status.startTime}{"\t"}{range .status.containerStatuses[*]}{.state.running.startedAt}{","}{end}{"\t"}{range .spec.containers[*]}{range .env[*]}{.valueFrom.secretKeyRef.name}{","}{end}{range .envFrom[*]}{.secretRef.name}{","}{end}{end}{"\t"}{range .spec.containers[*]}{range .env[*]}{.valueFrom.configMapKeyRef.name}{","}{end}{range .envFrom[*]}{.configMapRef.name}{","}{end}{end}{"\t"}{range .spec.volumes[*]}{.secret.secretName}{","}{end}{range .spec.volumes[*].projected.sources[*]}{.secret.name}{","}{end}{"\t"}{range .spec.volumes[*]}{.configMap.name}{","}{end}{range .spec.volumes[*].projected.sources[*]}{.configMap.name}{","}{end}{"\n"}{end}'
-        kubectl get pods $BULK_SCOPE -o jsonpath="$POD_REFS_JP" 2>/dev/null > "$CHG_DIR/pod-refs.tsv"
+        kscope get pods -o jsonpath="$POD_REFS_JP" 2>/dev/null > "$CHG_DIR/pod-refs.tsv"
         if [ "$SCOPE_MODE" = "NAMESPACE_SELECTED" ]; then
             awk -F'\t' -v keep=" $SELECTED_PODS " 'index(keep, " " $2 " ") > 0' "$CHG_DIR/pod-refs.tsv" > "$CHG_DIR/pod-refs.tmp" && mv "$CHG_DIR/pod-refs.tmp" "$CHG_DIR/pod-refs.tsv"
         fi
@@ -2102,8 +2147,7 @@ echo "$CLUSTER_INFO_OUT" >> "$REPORT"
 # logs you supply) -- no health checks, no container logs -- and exits or returns to the menu.
 ###############################################################################
 if [ "$SCAN_MODE" = "changes" ]; then
-    NS_ONLY=0; [ -n "$SELECTED_NS" ] && NS_ONLY=1
-    BULK_SCOPE="-A"; [ -n "$SELECTED_NS" ] && BULK_SCOPE="-n $SELECTED_NS"
+    NS_ONLY=0; [ -n "$SELECTED_NS_LIST" ] && NS_ONLY=1
     section "CHANGE HISTORY"
     CHG_PROGRESS=10 run_change_history
     progress 90 "Writing the change report" s
@@ -2113,7 +2157,7 @@ if [ "$SCAN_MODE" = "changes" ]; then
         awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$CHG_START_UTC" -v we="$CHG_END_UTC" \
             -v k8s="$K8S_AUDIT_STATUS" -v vlt="$VAULT_AUDIT_STATUS" -v evo="${CHG_EVT_OLDEST:-}" '
             function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
-            BEGIN { printf "{\n  \"scanner_version\": \"6.4\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
+            BEGIN { printf "{\n  \"scanner_version\": \"6.5\",\n  \"mode\": \"changes\",\n  \"context\": %s,\n  \"scope\": %s,\n  \"period_start_utc\": %s,\n  \"period_end_utc\": %s,\n  \"k8s_audit_log\": %s,\n  \"vault_audit_log\": %s,\n  \"oldest_event_utc\": %s,\n  \"changes\": [", j(ctx), j(scope), j(ws), j(we), j(k8s), j(vlt), j(evo) }'
         changes_json_array
         printf '\n  ],\n  "stale_config": ['
         awk -F'\t' '
@@ -2273,8 +2317,8 @@ if [ -z "$ETCD_PODS" ]; then
 fi
 
 SKIP_CLUSTER_LOGS=0
-if [ -n "$SELECTED_NS" ] && [ "$SCOPE_INCLUDE_CLUSTER_COMPONENTS" != "1" ] && [ "$SELECTED_NS" != "kube-system" ]; then SKIP_CLUSTER_LOGS=1; fi
-NS_ONLY=0; if [ -n "$SELECTED_NS" ] && [ "$SCOPE_INCLUDE_CLUSTER_COMPONENTS" != "1" ]; then NS_ONLY=1; fi
+if [ -n "$SELECTED_NS_LIST" ] && [ "$SCOPE_INCLUDE_CLUSTER_COMPONENTS" != "1" ] && ! ns_in_scope kube-system; then SKIP_CLUSTER_LOGS=1; fi
+NS_ONLY=0; if [ -n "$SELECTED_NS_LIST" ] && [ "$SCOPE_INCLUDE_CLUSTER_COMPONENTS" != "1" ]; then NS_ONLY=1; fi
 ETCD_SLOW_PATTERN='slow fdatasync|took too long|apply request took|waiting for readindex|failed to send out heartbeat|elected leader|lost leader|slow request'
 ETCD_MATCH_COUNT=0
 ETCD_POD_COUNT=0
@@ -2317,7 +2361,6 @@ fi
 # =============================================================================================================
 POD_JP_BODY='{.status.phase}{"\n"}{.status.podIP}{"\n"}{.spec.nodeName}{"\n"}{range .status.conditions[?(@.type=="Ready")]}{.status}{end}{"\n"}{range .status.conditions[?(@.type=="Ready")]}{.lastTransitionTime}{end}{"\n"}{.metadata.ownerReferences[0].kind}{"\n"}{.metadata.ownerReferences[0].name}{"\n"}{.spec.containers[*].readinessProbe.periodSeconds}{"\n"}{range .spec.containers[*]}{.resources.requests.cpu}{" "}{end}{"\n"}{range .spec.containers[*]}{.resources.limits.cpu}{" "}{end}{"\n"}{range .spec.containers[*]}{.resources.requests.memory}{" "}{end}{"\n"}{range .spec.containers[*]}{.resources.limits.memory}{" "}{end}{"\n"}{range .status.containerStatuses[*]}{.state.waiting.reason}{" "}{end}{"\n"}{.metadata.deletionTimestamp}{"\n"}{"@@C\n"}{range .spec.containers[*]}{.name}{"\n"}{.image}{"\n"}{.ports[*].containerPort}{"\n"}{end}{"@@S\n"}{range .status.containerStatuses[*]}{.name}{"\n"}{.restartCount}{"\n"}{.state}{"\n"}{.lastState}{"\n"}{.lastState.terminated.exitCode}{"\n"}{.lastState.terminated.reason}{"\n"}{.lastState.terminated.finishedAt}{"\n"}{end}'
 BULK_DIR="$REPORT_DIR/data/bulk"; mkdir -p "$BULK_DIR/pods" "$BULK_DIR/eps"
-BULK_SCOPE="-A"; [ -n "$SELECTED_NS" ] && BULK_SCOPE="-n $SELECTED_NS"
 TPL_DEPLOY='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.replicas}{"\t"}{.status.readyReplicas}{"\n"}{end}'
 TPL_STS='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.replicas}{"\t"}{.status.readyReplicas}{"\n"}{end}'
 TPL_HPA='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.status.currentReplicas}{"\t"}{.spec.minReplicas}{"\t"}{.spec.maxReplicas}{"\t"}{.spec.scaleTargetRef.name}{"\t"}{range .status.conditions[?(@.type=="ScalingActive")]}{.status}{end}{"\n"}{end}'
@@ -2325,7 +2368,7 @@ TPL_JOBS='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.st
 TPL_CRONJOBS='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.suspend}{"\t"}{.status.lastScheduleTime}{"\t"}{.status.lastSuccessfulTime}{"\n"}{end}'
 TPL_SVC='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.clusterIP}{"\t"}{.spec.ports[*].port}{"\t"}{.spec.selector}{"\n"}{end}'
 # bulk_read KIND TEMPLATE-VAR FILE : one read for the whole scope; FILE.ok marks that the read SUCCEEDED (an empty file then means "none exist")
-bulk_read() { if kubectl get "$1" $BULK_SCOPE -o jsonpath="${!2}" > "$3" 2>/dev/null; then : > "$3.ok"; fi; }
+bulk_read() { if kscope get "$1" -o jsonpath="${!2}" > "$3" 2>/dev/null; then : > "$3.ok"; fi; }
 # nsrows FILE KIND TEMPLATE-VAR : this namespace's rows (without the namespace column); if the bulk read failed, read just this namespace instead
 nsrows() {
     if [ -f "$1.ok" ]; then
@@ -2336,7 +2379,7 @@ nsrows() {
 }
 
 POD_JP_BULK='{range .items[*]}{"@@P "}{.metadata.namespace}{" "}{.metadata.name}{"\n"}'"$POD_JP_BODY"'{"@@END\n"}{end}'
-kubectl get pods $BULK_SCOPE -o jsonpath="$POD_JP_BULK" 2>/dev/null > "$BULK_DIR/pods.txt"
+kscope get pods -o jsonpath="$POD_JP_BULK" 2>/dev/null > "$BULK_DIR/pods.txt"
 POD_BULK_OK=0
 if [ -s "$BULK_DIR/pods.txt" ]; then
     POD_BULK_OK=1
@@ -2351,13 +2394,13 @@ bulk_read hpa TPL_HPA "$BULK_DIR/hpa.tsv"
 bulk_read jobs TPL_JOBS "$BULK_DIR/jobs.tsv"
 bulk_read cronjobs TPL_CRONJOBS "$BULK_DIR/cronjobs.tsv"
 bulk_read svc TPL_SVC "$BULK_DIR/svc.tsv"
-kubectl get endpointslices $BULK_SCOPE -o jsonpath='{range .items[*]}{"@@S\t"}{.metadata.namespace}{"\t"}{.metadata.labels.kubernetes\.io/service-name}{"\n"}{range .endpoints[*]}{.addresses[0]}{"\t"}{.conditions.ready}{"\t"}{.targetRef.name}{"\t"}{.conditions.terminating}{"\n"}{end}{end}' 2>/dev/null > "$BULK_DIR/eps.txt"
+kscope get endpointslices -o jsonpath='{range .items[*]}{"@@S\t"}{.metadata.namespace}{"\t"}{.metadata.labels.kubernetes\.io/service-name}{"\n"}{range .endpoints[*]}{.addresses[0]}{"\t"}{.conditions.ready}{"\t"}{.targetRef.name}{"\t"}{.conditions.terminating}{"\n"}{end}{end}' 2>/dev/null > "$BULK_DIR/eps.txt"
 if [ -s "$BULK_DIR/eps.txt" ]; then
     awk -F'\t' -v dir="$BULK_DIR/eps" '
         $1 == "@@S" { if (out != "") close(out); out = dir "/" $2 "__" $3 ".txt"; printf "" >> out; next }
         out != "" && NF { print >> out }' "$BULK_DIR/eps.txt"
 fi
-{ echo "Ingresses:"; kubectl get ingress $BULK_SCOPE -o wide 2>&1; echo "NetworkPolicies:"; kubectl get networkpolicy $BULK_SCOPE 2>&1; } >> "$REPORT"
+{ echo "Ingresses:"; kscope get ingress -o wide 2>&1; echo "NetworkPolicies:"; kscope get networkpolicy 2>&1; } >> "$REPORT"
 section "2. NODE HEALTH"
 
 kubectl get nodes -o wide > "$REPORT_DIR/data/nodes.txt" 2>&1
@@ -2379,9 +2422,9 @@ if [ "$NS_ONLY" = "1" ]; then
     if [ "$POD_BULK_OK" = "1" ]; then
         NODE_LIST=$(awk '$1 == "@@P" { k = 0; next } { k++; if (k == 3 && $0 != "") print $0 }' "$BULK_DIR/pods.txt" | sort -u)
     else
-        NODE_LIST=$(kubectl get pods -n "$SELECTED_NS" -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' 2>/dev/null | awk 'NF' | sort -u)
+        NODE_LIST=$(kscope get pods -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' 2>/dev/null | awk 'NF' | sort -u)
     fi
-    info "Node checks limited to the node(s) hosting pods of namespace $SELECTED_NS: $(echo $NODE_LIST)"
+    info "Node checks limited to the node(s) hosting pods of $(ns_scope_label): $(echo $NODE_LIST)"
 fi
 
 # --- Kubernetes quantity parsing for the oversubscription check below.
@@ -2435,7 +2478,7 @@ if [ "$NS_ONLY" = "1" ]; then
         kubectl get pods -A --field-selector "spec.nodeName=$NODE,status.phase!=Succeeded,status.phase!=Failed" -o jsonpath="$REQ_JP" 2>/dev/null >> "$NODE_REQ_RAW"
     done
 else
-    if [ "$POD_BULK_OK" = "1" ] && [ -z "$SELECTED_NS" ]; then
+    if [ "$POD_BULK_OK" = "1" ] && [ -z "$SELECTED_NS_LIST" ]; then
         # whole cluster was already read: node name, CPU requests and memory requests are lines 3, 9 and 11 of each pod block
         awk '$1 == "@@P" { k = 0; ph = ""; n = ""; c = ""; m = ""; next } $1 == "@@END" { print ph "|" n "|" c "|" m; next } { k++; if (k == 1) ph = $0; if (k == 3) n = $0; if (k == 9) c = $0; if (k == 11) m = $0 }' "$BULK_DIR/pods.txt" > "$NODE_REQ_RAW"
     else
@@ -2514,9 +2557,9 @@ fix "  journalctl -u kubelet --since \"${SCAN_MINUTES} minutes ago\""
 ###############################################################################
 
 section "3. CLUSTER EVENTS"
-EVT_SCOPE="-A"; [ "$NS_ONLY" = "1" ] && EVT_SCOPE="-n $SELECTED_NS"
+evt_get() { if [ "$NS_ONLY" = "1" ]; then kscope get events "$@"; else kubectl get events -A "$@"; fi; }
 
-kubectl get events $EVT_SCOPE --sort-by=.lastTimestamp > "$REPORT_DIR/data/all-events.txt" 2>&1
+evt_get --sort-by=.lastTimestamp > "$REPORT_DIR/data/all-events.txt" 2>&1
 cat "$REPORT_DIR/data/all-events.txt" >> "$REPORT"
 search_context "$REPORT_DIR/data/all-events.txt" "cluster events"
 
@@ -2528,7 +2571,7 @@ cat "$REPORT_DIR/data/warning-events.txt" >> "$REPORT"
 # v5.8: events written through the events.k8s.io API often have an empty lastTimestamp (only eventTime / series), so
 # they were silently left out of the window counts. Fall back to eventTime, then creationTimestamp; normalise to
 # second precision (YYYY-MM-DDTHH:MM:SSZ) so string comparison against the window works. Messages are flattened.
-kubectl get events $EVT_SCOPE -o jsonpath='{range .items[*]}{.lastTimestamp}{"\t"}{.eventTime}{"\t"}{.metadata.creationTimestamp}{"\t"}{.type}{"\t"}{.involvedObject.namespace}{"\t"}{.involvedObject.name}{"\t"}{.reason}{"\t"}{.message}{"\n"}{end}' 2>/dev/null \
+evt_get -o jsonpath='{range .items[*]}{.lastTimestamp}{"\t"}{.eventTime}{"\t"}{.metadata.creationTimestamp}{"\t"}{.type}{"\t"}{.involvedObject.namespace}{"\t"}{.involvedObject.name}{"\t"}{.reason}{"\t"}{.message}{"\n"}{end}' 2>/dev/null \
     | awk -F'\t' -v OFS='\t' 'NF >= 8 {
         t = ($1 != "") ? $1 : (($2 != "") ? $2 : $3)
         if (t != "") t = substr(t, 1, 19) "Z"
@@ -2545,14 +2588,14 @@ EVENTS_IN_WINDOW=${EVENTS_IN_WINDOW:-0}
 
 # When a single namespace was selected, only that namespace's events (plus
 # cluster-level events with no namespace, e.g. node events) are listed.
-awk -F'\t' -v s="$SCAN_START_UTC" -v e="$SCAN_END_UTC" -v sel="$SELECTED_NS" -v OFS='\t' \
-    '$1!="" && $1>=s && $1<=e && $2=="Warning" && (sel=="" || $3=="" || $3==sel)' \
+awk -F'\t' -v s="$SCAN_START_UTC" -v e="$SCAN_END_UTC" -v sel="$SELECTED_NS_LIST" -v OFS='\t' \
+    '$1!="" && $1>=s && $1<=e && $2=="Warning" && (sel=="" || $3=="" || index(" " sel " ", " " $3 " ") > 0)' \
     "$REPORT_DIR/data/events_raw.tsv" > "$REPORT_DIR/data/warning-events-in-window.tsv" 2>/dev/null
 WARN_EVT_COUNT=$(wc -l < "$REPORT_DIR/data/warning-events-in-window.tsv" 2>/dev/null | tr -d ' ')
 WARN_EVT_COUNT=${WARN_EVT_COUNT:-0}
 
 if [ "$WARN_EVT_COUNT" -gt 0 ] 2>/dev/null; then
-    warn "Found $WARN_EVT_COUNT Warning event(s) inside the requested ${SCAN_MINUTES}-minute window${SELECTED_NS:+ for namespace $SELECTED_NS (plus cluster-level events)} (of $TOTAL_RETAINED_EVENTS total events currently retained by the API server)."
+    warn "Found $WARN_EVT_COUNT Warning event(s) inside the requested ${SCAN_MINUTES}-minute window$([ -n "$SELECTED_NS_LIST" ] && echo " for $(ns_scope_label) (plus cluster-level events)") (of $TOTAL_RETAINED_EVENTS total events currently retained by the API server)."
     echo "    Most recent Warning events (newest first, max 15; full list in errors-and-warnings.txt):"
     sort -t$'\t' -k1,1r "$REPORT_DIR/data/warning-events-in-window.tsv" | head -15 | awk -F'\t' '{
         ts=$1; sub(/^[0-9-]+T/, "", ts); sub(/Z$/, "", ts)
@@ -2585,7 +2628,8 @@ POD_METRICS_AVAILABLE=0
 fetch_pod_metrics() {
     # same 4-column format (namespace pod cpu memory) in both modes
     if [ "$NS_ONLY" = "1" ]; then
-        kubectl top pods -n "$SELECTED_NS" --no-headers 2>/dev/null | awk -v ns="$SELECTED_NS" 'NF {print ns " " $0}'
+        local tns
+        for tns in $SELECTED_NS_LIST; do kubectl top pods -n "$tns" --no-headers 2>/dev/null | awk -v ns="$tns" 'NF {print ns " " $0}'; done
     else
         kubectl top pods -A --no-headers 2>/dev/null
     fi
@@ -2618,6 +2662,10 @@ case "$SCOPE_MODE" in
     NAMESPACE_ALL_PODS)
         NAMESPACE_LIST="$SELECTED_NS"
         info "Scan scope restricted to namespace: $SELECTED_NS (all pods)"
+        ;;
+    NAMESPACE_MULTI)
+        NAMESPACE_LIST="$SELECTED_NS_LIST"
+        info "Scan scope restricted to $(ns_scope_label) (all pods)"
         ;;
     NAMESPACE_SELECTED)
         NAMESPACE_LIST="$SELECTED_NS"
@@ -3247,10 +3295,8 @@ done
 ###############################################################################
 
 section "6. INGRESS / HAPROXY / PROXY"
-HA_SCOPE_ARGS="-A"
-if [ -n "$SELECTED_NS" ]; then
-    HA_SCOPE_ARGS="-n $SELECTED_NS"
-    info "Ingress/proxy scan limited to namespace $SELECTED_NS (namespace-scoped scan)."
+if [ -n "$SELECTED_NS_LIST" ]; then
+    info "Ingress/proxy scan limited to $(ns_scope_label) (namespace-scoped scan)."
 fi
 
 # v5.8: "controller" was removed from the name pattern -- it matched kube-controller-manager, cert-manager, operators etc.
@@ -3267,7 +3313,7 @@ if [ "$POD_BULK_OK" = "1" ]; then
         $1 == "@@END" { print ns " " name " " imgs; next }
         mode == "C"   { idx++; if (idx % 3 == 2) imgs = imgs $0 "," }' "$BULK_DIR/pods.txt")
 else
-    HA_RAW=$(kubectl get pods $HA_SCOPE_ARGS -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{" "}{range .spec.containers[*]}{.image}{","}{end}{"\n"}{end}' 2>/dev/null)
+    HA_RAW=$(kscope get pods -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{" "}{range .spec.containers[*]}{.image}{","}{end}{"\n"}{end}' 2>/dev/null)
 fi
 HA_PODS_BY_NAME=$(echo "$HA_RAW" | awk 'NF {print $1" "$2}' | grep -Ei 'haproxy|ingress|nginx|traefik|envoy|gateway|edge-proxy|(^|[^[:alnum:]_])lb([^[:alnum:]_]|$)|router' || true)
 HA_PODS_BY_IMAGE=$(echo "$HA_RAW" | grep -Ei 'haproxy|nginx|traefik|envoyproxy|/envoy|ingress-nginx' | awk '{print $1" "$2}' || true)
@@ -3380,7 +3426,7 @@ fi
 
 # (v5.4: the PVC list is read once below and written to the report from there)
 if [ "$NS_ONLY" = "1" ]; then
-    PVC_ALL=$(kubectl get pvc -n "$SELECTED_NS" --no-headers 2>/dev/null | awk -v ns="$SELECTED_NS" 'NF {print ns " " $0}')
+    PVC_ALL=$(for pns in $SELECTED_NS_LIST; do kubectl get pvc -n "$pns" --no-headers 2>/dev/null | awk -v ns="$pns" 'NF {print ns " " $0}'; done)
 else
     PVC_ALL=$(kubectl get pvc -A --no-headers 2>/dev/null)
 fi
@@ -3393,8 +3439,8 @@ if [ -n "$PVC_PROBLEMS" ]; then
     while read -r pvc_ns pvc_name pvc_status pvc_rest; do
         [ -z "$pvc_name" ] && continue
         PVC_SCOPE_NOTE=""
-        if [ -n "$SELECTED_NS" ] && [ "$pvc_ns" != "$SELECTED_NS" ]; then
-            PVC_SCOPE_NOTE="  (outside selected scope: $SELECTED_NS)"
+        if ! ns_in_scope "$pvc_ns"; then
+            PVC_SCOPE_NOTE="  (outside selected scope: $SELECTED_NS_LIST)"
         fi
         echo "    $pvc_ns/$pvc_name  status=$pvc_status$PVC_SCOPE_NOTE"
         echo "  $pvc_ns/$pvc_name  status=$pvc_status$PVC_SCOPE_NOTE" >> "$ERROR_REPORT"
@@ -4467,7 +4513,7 @@ print_terminal_summary() {
     printf ' %-10s: %s\n' "Scope" "$(scope_description)"
     [ -n "$SEARCH_VALUE" ] && printf ' %-10s: "%s" -> %s occurrence(s) in %s source(s); %s timestamped trace line(s) from %s source(s)\n' "Search" "$SEARCH_VALUE" "$SEARCH_OCCURRENCES" "$MATCHES" "${TRACE_N:-0}" "${TRACE_SRC_N:-0}"
     printf ' %-10s: control plane %s | CoreDNS %s | API latency %sms | etcd: %s\n' "Cluster" "$CONTROL_PLANE_STATUS" "$COREDNS_STATE" "$API_LATENCY_MS" "$ETCD_STATUS_TEXT"
-    printf ' %-10s: %s total%s, %s NotReady, %s with findings\n' "Nodes" "$nodes_total" "$([ "$NS_ONLY" = "1" ] && echo " (hosting pods of this namespace)")" "$nodes_notready" "$nodes_with"
+    printf ' %-10s: %s total%s, %s NotReady, %s with findings\n' "Nodes" "$nodes_total" "$([ "$NS_ONLY" = "1" ] && echo " (hosting pods of the selected namespace(s))")" "$nodes_notready" "$nodes_with"
     printf ' %-10s: %s total, %s with findings\n' "Services" "$svc_total" "$svc_with"
     printf ' %-10s: %s ready, %s not-ready   (live probes: %s | F5/external LB: %s)\n' "Endpoints" "${ep_ready:-0}" "${ep_notready:-0}" "$PROBE_STATUS_TEXT" "$F5_STATUS_TEXT"
     printf ' %-10s: %s scanned, %s with findings%s\n' "Pods" "$POD_TOTAL" "$pods_with" "$([ "${POD_UNREAD:-0}" -gt 0 ] && echo ", ${POD_UNREAD} COULD NOT BE READ -- check kubectl access (results incomplete)")"
@@ -5142,7 +5188,7 @@ FJ_ERR=$(awk -F'\t' '$3=="ERR"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 FJ_WARN=$(awk -F'\t' '$3=="WARN"' "$TERM_ROWS_FILE" 2>/dev/null | grep -c .)
 {
     awk -v ctx="$CURRENT_CONTEXT" -v scope="$(scope_description)" -v ws="$SCAN_START_UTC" -v we="$SCAN_END_UTC" \
-        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.4" '
+        -v sv="$SEARCH_VALUE" -v nc="$FJ_CRIT" -v ne="$FJ_ERR" -v nw="$FJ_WARN" -v pods="$POD_TOTAL" -v ver="6.5" '
         function j(s,   o, i, c) { gsub(/[\001-\037]/, " ", s); o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "\\" || c == "\"") o = o "\\" c; else o = o c } return "\"" o "\"" }
         BEGIN {
             printf "{\n  \"scanner_version\": %s,\n  \"context\": %s,\n  \"scope\": %s,\n", j(ver), j(ctx), j(scope)
